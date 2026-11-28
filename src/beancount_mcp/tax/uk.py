@@ -78,6 +78,11 @@ def _round(value: Decimal) -> Decimal:
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
 
 
+def _percent(rate: Decimal) -> str:
+    """A rate as a percentage a person reads, never in exponent form (`20`, `10.75`)."""
+    return format(rate * 100, "f").rstrip("0").rstrip(".") or "0"
+
+
 def _stack(start: Decimal, amount: Decimal, rates: Rates) -> list[tuple[str, Decimal]]:
     """Split a slice of income that sits on top of `start` of taxable income between the bands."""
     edges = [("basic", rates.basic_band), ("higher", rates.additional_threshold), ("additional", None)]
@@ -104,6 +109,13 @@ def _taxed(parts: list[tuple[str, Decimal]], free: Decimal, table: dict[str, Dec
     return out
 
 
+def _rate_tier(rates: Rates, taxable: Decimal) -> str:
+    """The band the last pound of taxable income falls in; the savings allowance and the rates are keyed on it."""
+    if taxable <= rates.basic_band:
+        return "basic"
+    return "higher" if taxable <= rates.additional_threshold else "additional"
+
+
 def estimate(rates: Rates, nonsavings: Decimal, savings: Decimal, dividends: Decimal, paid: Decimal) -> TaxEstimate:
     income = nonsavings + savings + dividends
     allowance = max(ZERO, rates.personal_allowance - max(ZERO, income - rates.taper_threshold) * rates.taper_rate)
@@ -116,7 +128,7 @@ def estimate(rates: Rates, nonsavings: Decimal, savings: Decimal, dividends: Dec
 
     starting = min(taxable_sv, max(ZERO, rates.starting_savings_band - taxable_ns))
     non_dividend = taxable_ns + taxable_sv
-    tier = "basic" if non_dividend <= rates.basic_band else "higher" if non_dividend <= rates.additional_threshold else "additional"
+    tier = _rate_tier(rates, non_dividend + taxable_dv)
     psa = min(taxable_sv - starting, rates.psa[tier])
 
     lines: list[TaxLine] = []
@@ -124,7 +136,7 @@ def estimate(rates: Rates, nonsavings: Decimal, savings: Decimal, dividends: Dec
     def add(label: str, rows: list[tuple[str, Decimal, Decimal]]) -> None:
         for name, amount, rate in rows:
             if amount > 0:
-                lines.append(TaxLine(label=f"{label} at the {name} rate", taxable=str(_round(amount)), rate=str((rate * 100).normalize()), tax=str(_round(amount * rate))))
+                lines.append(TaxLine(label=f"{label} at the {name} rate", taxable=str(_round(amount)), rate=_percent(rate), tax=str(_round(amount * rate))))
 
     add("Income", [(n, a, rates.rates[n]) for n, a in _stack(ZERO, taxable_ns, rates)])
     add("Savings", _taxed(_stack(taxable_ns, taxable_sv, rates), starting + psa, rates.savings_rates))
@@ -189,7 +201,8 @@ class UkRegime:
             return summary
         nonsavings = sum((totals.get(k, ZERO) for k in common.INCOME_KINDS if k not in ("interest", "dividends")), ZERO)
         savings, dividends = totals.get("interest", ZERO), totals.get("dividends", ZERO)
-        summary.estimate = estimate(rates, nonsavings, savings, dividends, paid)
+        result = estimate(rates, nonsavings, savings, dividends, paid)
+        summary.estimate = result
         summary.sources, summary.unverified = rates.sources, rates.unverified
         allowances = []
         if rates.isa_limit is not None or wrapper:
@@ -199,8 +212,8 @@ class UkRegime:
                 note=None if rates.isa_limit is not None else "the limit for this year is not on file",
             ))
         allowances.append(AllowanceUse(name="Dividend allowance", used=str(_round(min(dividends, rates.dividend_allowance))), limit=str(rates.dividend_allowance), remaining=str(_round(max(ZERO, rates.dividend_allowance - dividends)))))
-        taxable_other = max(ZERO, nonsavings + savings - rates.personal_allowance)
-        tier = "basic" if taxable_other <= rates.basic_band else "higher" if taxable_other <= rates.additional_threshold else "additional"
+        taxable_total = max(ZERO, nonsavings + savings + dividends - Decimal(result.personal_allowance))
+        tier = _rate_tier(rates, taxable_total)
         psa = rates.psa[tier]
         allowances.append(AllowanceUse(name="Personal savings allowance", used=str(_round(min(savings, psa))), limit=str(psa), remaining=str(_round(max(ZERO, psa - savings))), note=f"{tier} rate taxpayer"))
         summary.allowances = allowances

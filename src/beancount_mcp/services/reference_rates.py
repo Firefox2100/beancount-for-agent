@@ -182,7 +182,7 @@ class ReferenceRateService:
     def _read(self) -> dict[str, dict]:
         with self._lock:
             try:
-                value = json.loads(self._path.read_text())
+                value = json.loads(self._path.read_text(encoding="utf-8"))
                 return value if isinstance(value, dict) else {}
             except (FileNotFoundError, json.JSONDecodeError, OSError):
                 return {}
@@ -190,7 +190,7 @@ class ReferenceRateService:
     def _write(self, rows: dict[str, dict]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(rows, sort_keys=True))
+        temporary.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
         os.replace(temporary, self._path)
 
     def _store(self, key: str, row: dict) -> None:

@@ -80,7 +80,8 @@ def suggest(entries: list, existing: dict[str, Budget], today: dt.date) -> list[
         currency, amounts = max(by_currency.items(), key=lambda item: sum(item[1]))
         if len(amounts) < 2:
             continue
-        average = sum(amounts, Decimal(0)) / SUGGEST_MONTHS
+        # The average is over the months that actually have spending, so a young ledger is not halved.
+        average = sum(amounts, Decimal(0)) / len(amounts)
         if average < 10:
             continue
         found.append(BudgetSuggestion(

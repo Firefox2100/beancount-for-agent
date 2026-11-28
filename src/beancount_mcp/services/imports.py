@@ -14,7 +14,7 @@ from decimal import Decimal
 from beancount_mcp.imports.base import ImportFailed
 from beancount_mcp.imports.registry import ImporterRegistry
 from beancount_mcp.ledger import receipts
-from beancount_mcp.ledger.errors import ImportRefused, IncompleteCategories, ReceiptRefused, RecipeError
+from beancount_mcp.ledger.errors import ApprovalRequired, ImportRefused, IncompleteCategories, ReceiptRefused, RecipeError
 from beancount_mcp.ledger.imports import ImportStore
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.models import (
@@ -75,8 +75,16 @@ class ImportService:
     def _items(self, ledger_id: str) -> ImportStore:
         return ImportStore(self._store.open(ledger_id).root)
 
-    async def upload(self, ledger_id: str, account: str, filename: str, data: bytes, format_id: str | None) -> list[StatementImport]:
-        """Read a file for one account. A file holding several statements becomes several imports."""
+    async def upload(
+        self, ledger_id: str, account: str, filename: str, data: bytes, format_id: str | None, caller: Caller
+    ) -> list[StatementImport]:
+        """Read a file for one account. A file holding several statements becomes several imports.
+
+        The gate lives here, not only in the router: a statement is the one input that has not passed through
+        the approval gate, so no adapter may add one on an agent's behalf.
+        """
+        if caller.actor == "agent":
+            raise ApprovalRequired("statements are uploaded by the user")
         if len(data) > self._max_bytes:
             raise ImportRefused(f"the file is {len(data):,} bytes; at most {self._max_bytes:,} are accepted")
         accounts = {a.name: a for a in await self._ledgers.list_accounts(ledger_id)}
@@ -128,7 +136,10 @@ class ImportService:
         items = await asyncio.to_thread(lambda: self._items(ledger_id).list())
         return [await self._summary(ledger_id, item, await self._statuses(ledger_id, item)) for item in items]
 
-    async def delete(self, ledger_id: str, import_id: str) -> None:
+    async def delete(self, ledger_id: str, import_id: str, caller: Caller) -> None:
+        """A person deletes a statement; an agent may not."""
+        if caller.actor == "agent":
+            raise ApprovalRequired("statements are deleted by the user")
         await asyncio.to_thread(lambda: self._items(ledger_id).delete(import_id))
 
     async def review(self, ledger_id: str, import_id: str, only_new: bool = False, limit: int = 200) -> ImportReview:
@@ -161,23 +172,34 @@ class ImportService:
             end=max(l.date for l in lines) + window, limit=100_000,
         )
         currency = item.statement.currency
-        # An entry another statement cleared is that statement's; one this statement cleared still matches it.
         ends = (item.statement.end or max(l.date for l in lines)).isoformat()
         references: dict[str, str] = {}
         candidates: list[tuple[dt.date, Decimal, str]] = []
         for transaction in page.items:
             posted = sum((p.units.number for p in transaction.postings if p.account == item.account and p.units and p.units.currency == currency), Decimal(0))
             if transaction.meta.get(BANK_REFERENCE):
+                # A different statement's reference must not hide the entry from duplicate detection: the same
+                # line can arrive again from another format, or after a corrected statement.
                 references[transaction.meta[BANK_REFERENCE]] = transaction.id
-            elif transaction.meta.get("cleared") in (None, "", ends):
-                candidates.append((transaction.date, posted, transaction.id))
+            if transaction.meta.get("cleared") not in (None, "", ends):
+                continue
+            candidates.append((transaction.date, posted, transaction.id))
         used: set[str] = set()
         result: dict[int, tuple[LineStatus, str | None]] = {}
         for line in lines:
             if line.reference and line.reference in references:
+                used.add(references[line.reference])
                 result[line.number] = (LineStatus.IMPORTED, references[line.reference])
                 continue
-            match = next((c for c in candidates if c[2] not in used and c[1] == line.amount and abs(c[0] - line.date) <= window), None)
+            # Nearest first: two purchases of the same amount on different days must not swap.
+            match = min(
+                (
+                    c for c in candidates
+                    if c[2] not in used and c[1] == line.amount and abs(c[0] - line.date) <= window
+                ),
+                key=lambda c: abs(c[0] - line.date),
+                default=None,
+            )
             if match is not None:
                 used.add(match[2])
                 result[line.number] = (LineStatus.POSSIBLE_DUPLICATE, match[2])

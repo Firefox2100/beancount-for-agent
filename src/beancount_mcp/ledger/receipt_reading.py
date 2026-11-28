@@ -28,6 +28,9 @@ MAX_SLICES = 12
 MAX_PICTURES = 4
 RENDER_DPI = 200
 IMAGE_EDGE = 1600
+# A receipt is a page, not a poster: a rendered bitmap over this many pixels is refused rather than turned into
+# gigabytes of memory (a 20,000 × 20,000 pt PDF page would render to 55,000 × 55,000 pixels at 200 DPI).
+MAX_PIXELS = 40_000_000
 _WORD = re.compile(r"[A-Za-z0-9一-鿿]")
 _BROKEN = re.compile(r"�|\(cid:\d+\)")
 
@@ -119,11 +122,28 @@ def _page_from_ocr(number: int, backend: OcrBackend, image) -> ReceiptPage:
 def _open_image(content: bytes):
     try:
         from PIL import Image, ImageOps
+        from PIL.Image import DecompressionBombError
     except ImportError as error:
         raise OcrUnavailable("reading receipts needs the optional packages: install beancount-mcp with the `receipts` extra") from error
-    image = Image.open(io.BytesIO(content))
-    image.load()
+    Image.MAX_IMAGE_PIXELS = None  # the explicit bound below is the one that decides; Pillow's own guard stays off
+    try:
+        image = Image.open(io.BytesIO(content))
+        width, height = image.size
+        if width * height > MAX_PIXELS:
+            raise ReceiptRefused(f"the picture is {width}×{height} pixels, too large to read safely")
+        image.load()
+    except DecompressionBombError as error:
+        raise ReceiptRefused("the picture is too large to read safely: export it at a smaller size") from error
     return ImageOps.exif_transpose(image)
+
+
+def _render(page, number: int):
+    """Render one PDF page for OCR, refusing a page whose bitmap would be enormous."""
+    width, height = page.get_size()
+    scale = RENDER_DPI / 72
+    if width * height * scale * scale > MAX_PIXELS:
+        raise ReceiptRefused(f"page {number} is {width:.0f}×{height:.0f} points, too large to read safely: export it at a smaller size")
+    return page.render(scale=scale).to_pil()
 
 
 def _open_pdf(content: bytes):
@@ -160,7 +180,7 @@ def read(content: bytes, path: str, ocr: OcrRegistry, backend_id: str, max_pages
         elif backend is None:
             pages.append(ReceiptPage(number=index + 1, source="none", note="This page is a picture and OCR is switched off."))
         else:
-            pages.append(_page_from_ocr(index + 1, backend, page.render(scale=RENDER_DPI / 72).to_pil()))
+            pages.append(_page_from_ocr(index + 1, backend, _render(page, index + 1)))
             used_ocr = True
     if total > max_pages and pages:
         pages[-1].note = (pages[-1].note + " " if pages[-1].note else "") + f"Only the first {max_pages} of {total} pages were read."
@@ -176,7 +196,7 @@ def pictures(content: bytes, max_pages: int = 3) -> list[tuple[bytes, str]]:
     try:
         if kind == "pdf":
             document = _open_pdf(content)
-            images = [document[i].render(scale=RENDER_DPI / 72).to_pil() for i in range(min(len(document), max_pages))]
+            images = [_render(document[i], i + 1) for i in range(min(len(document), max_pages))]
         else:
             image = _open_image(content)
             if max(image.size) <= IMAGE_EDGE and image.size[1] <= image.size[0] * TALL:
@@ -211,7 +231,7 @@ class ReadingCache:
         if not target.is_file():
             return None
         try:
-            return ReceiptReading.model_validate(json.loads(target.read_text())).model_copy(update={"path": path})
+            return ReceiptReading.model_validate(json.loads(target.read_text(encoding="utf-8"))).model_copy(update={"path": path})
         except ValueError:
             return None
 
@@ -219,5 +239,5 @@ class ReadingCache:
         self._dir.mkdir(parents=True, exist_ok=True)
         target = self._dir / f"{key}.json"
         temp = target.with_suffix(".tmp")
-        temp.write_text(reading.model_dump_json(indent=2))
+        temp.write_text(reading.model_dump_json(indent=2), encoding="utf-8")
         os.replace(temp, target)

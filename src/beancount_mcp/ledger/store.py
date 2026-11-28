@@ -20,7 +20,9 @@ class LedgerStore:
     """Ledgers on the file system: one directory per ledger under `data_dir`."""
 
     def __init__(self, data_dir: Path, layout: Layout):
-        self.data_dir = data_dir
+        # Absolute from here on: a ledger's root is compared with the paths Beancount reports, and those are absolute
+        # (the default `data_dir` is the relative `data`), so a relative root would make every document look missing.
+        self.data_dir = Path(data_dir).resolve()
         self.layout = layout
         self._locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.RLock()
@@ -51,7 +53,7 @@ class LedgerStore:
             for name, content in files.items():
                 target = staging / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(content)
+                target.write_text(content, encoding="utf-8", newline="\n")
             sidecar.write_layout(staging, self.layout)
             staging.rename(root)
         except BaseException:

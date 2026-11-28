@@ -171,7 +171,13 @@ class ViewService:
         profile = ProfileStore(ledger.root).load()[0]
         rules = tax.regime(profile.tax_regime)
         year = year or rules.year_of(today)
-        if not re.fullmatch(r"\d{4}-\d{2}", year) or (int(year[:4]) + 1) % 100 != int(year[5:]):
+        # A tax year is `YYYY-YY` whose closing year follows the opening one, and whose two calendar years exist:
+        # `0000-01` matches the shape but has no 6 April to start from.
+        if (
+            not re.fullmatch(r"\d{4}-\d{2}", year)
+            or not 1 <= int(year[:4]) <= 9998
+            or (int(year[:4]) + 1) % 100 != int(year[5:])
+        ):
             raise RecipeError(f"{year!r} is not a tax year: write it like {rules.year_of(today)}")
         return rules.summarise(ledger.load()[0], ledger_id, profile, year)
 

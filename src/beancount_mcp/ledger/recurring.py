@@ -71,6 +71,7 @@ def candidates(rid: str, item: Recurring, transactions: list[Transaction]) -> li
 def status(rid: str, item: Recurring, transactions: list[Transaction], today: dt.date, within_days: int, lookback_days: int) -> RecurringStatus:
     matching = candidates(rid, item, transactions)
     claimed: set[str] = set()
+    paid: set[dt.date] = set()
     open_dates = []
     for due in dates(item, today - dt.timedelta(days=lookback_days), today + dt.timedelta(days=within_days)):
         exact = next((t for t in matching if t.id not in claimed and t.meta.get("recurring") == rid and t.meta.get("due") == due.isoformat()), None)
@@ -81,9 +82,11 @@ def status(rid: str, item: Recurring, transactions: list[Transaction], today: dt
         match = exact or loose
         if match is not None:
             claimed.add(match.id)
+            paid.add(due)
         else:
             open_dates.append(due)
-    upcoming = dates(item, today, today + dt.timedelta(days=400))
+    # `next_due` must be the first date still owed: today counts only while it has not been paid.
+    upcoming = [d for d in dates(item, today, today + dt.timedelta(days=400)) if d not in paid]
     return RecurringStatus(
         id=rid, title=item.title, schedule=schedule_text(item), from_account=item.from_account, to_account=item.to_account,
         amount=item.amount, variable=item.variable, payee=item.payee, narration=item.narration, next_due=upcoming[0] if upcoming else None,

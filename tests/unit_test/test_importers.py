@@ -128,3 +128,13 @@ def test_a_plugin_that_cannot_identify_does_not_break_recognition():
     registry = default_importers(load_plugins=False)
     registry.register(Broken())
     assert registry.find("a.ofx", OFX_SGML.encode()).id == "ofx"
+
+def test_a_comma_is_a_decimal_mark_or_a_thousands_separator_by_position():
+    from beancount_mcp.imports.base import number
+
+    assert number("1234,56") == Decimal("1234.56")
+    assert number("1.234,56") == Decimal("1234.56")
+    assert number("1,234.56") == Decimal("1234.56")
+    assert number("1,234") == Decimal("1234"), "three digits after a lone comma group thousands"
+    assert number("12,50") == Decimal("12.50")
+    assert number("-1,234.56") == Decimal("-1234.56")

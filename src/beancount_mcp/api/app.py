@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from beancount_mcp.api.auth import BearerTokenMiddleware
+from beancount_mcp.api.body_limit import BodyLimitMiddleware, body_cap
 from beancount_mcp.api.routers import accounts, actions, agent as agent_routes, changes, directives, budgets as budget_routes, goals as goal_routes, receipts as receipt_routes, imports as import_routes, ledgers, recurring as recurring_routes, tax as tax_routes, transactions, views
 from beancount_mcp.config import Settings, load_settings
 from beancount_mcp.imports import default_importers
@@ -121,4 +122,7 @@ def create_app(settings: Settings | None = None, registry: RecipeRegistry | None
         app.mount("/", mcp_app)
     if token is not None:
         app.add_middleware(BearerTokenMiddleware, token=token, exempt_prefix="/ui")
+    # Added last, so it is the outermost layer: an over-large body is refused before a handler (or a parser) sees it,
+    # and before the token check reads anything more than the headers.
+    app.add_middleware(BodyLimitMiddleware, limit=body_cap(settings.import_max_bytes, settings.receipts_max_bytes))
     return app

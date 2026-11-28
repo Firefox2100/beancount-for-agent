@@ -228,8 +228,11 @@ def _render_directive(directive: Directive, identifier: str, stage: Path | None 
         case NoteDirective():
             entry = data.Note(meta, directive.date, directive.account, directive.comment, None, None)
         case DocumentDirective():
-            # Beancount reads a document's path relative to the file it is written in.
-            filename = os.path.relpath(stage / directive.path, target.parent)  # type: ignore[operator]
+            # Beancount reads a document's path relative to the file it is written in, and reads it as a
+            # Beancount string: on Windows a backslash there is an escape, so the path goes in as written by
+            # `as_posix`, the way `read._relative` gives it back.
+            relative = Path(os.path.relpath(stage / directive.path, target.parent))  # type: ignore[operator]
+            filename = relative.as_posix()
             entry = data.Document(meta, directive.date, directive.account, filename, None, None)
         case QueryDirective():
             entry = data.Query(meta, directive.date, directive.name, directive.query)
@@ -263,7 +266,7 @@ _OPTION_LINE = re.compile(r'^option\s+"([^"]+)"\s+"([^"]*)"\s*$')
 def _set_option(stage: Path, operation: SetOption) -> dict:
     """Edit the option lines of the entry-point file, leaving every other line as it is."""
     main = stage / MAIN_FILE
-    lines = main.read_text().split("\n")
+    lines = main.read_text(encoding="utf-8").split("\n")
     found = [(i, m.group(2)) for i, line in enumerate(lines) if (m := _OPTION_LINE.match(line)) and m.group(1) == operation.name]
     new_line = f'option "{operation.name}" "{operation.value}"'
     if operation.name == "operating_currency":
@@ -283,7 +286,7 @@ def _set_option(stage: Path, operation: SetOption) -> dict:
         lines = [new_line if i == first else line for i, line in enumerate(lines) if i == first or i not in {j for j, _ in found}]
     else:
         lines.insert(_after_options(lines), new_line)
-    main.write_text("\n".join(lines))
+    main.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     return {}
 
 
@@ -377,11 +380,11 @@ def _render_close(operation: CloseAccount) -> str:
 
 def _append(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    existing = path.read_text() if path.exists() else ""
+    existing = path.read_text(encoding="utf-8") if path.exists() else ""
     if existing and not existing.endswith("\n"):
         existing += "\n"
     separator = "\n" if existing.strip() and text.count("\n") > 1 else ""
-    path.write_text(existing + separator + text)
+    path.write_text(existing + separator + text, encoding="utf-8", newline="\n")
 
 
 def _span(lines: list[str], lineno: int) -> tuple[int, int]:
@@ -395,14 +398,14 @@ def _span(lines: list[str], lineno: int) -> tuple[int, int]:
 
 
 def _remove_span(path: Path, lineno: int) -> None:
-    lines = path.read_text().splitlines(keepends=True)
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     start, end = _span(lines, lineno)
-    path.write_text("".join(lines[:start] + lines[end:]))
+    path.write_text("".join(lines[:start] + lines[end:]), encoding="utf-8", newline="\n")
 
 
 def _replace_span(path: Path, lineno: int, text: str) -> None:
-    lines = path.read_text().splitlines(keepends=True)
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     start, end = _span(lines, lineno)
     rest = lines[end:]
     separator = "\n" if rest else ""
-    path.write_text("".join(lines[:start]) + text + separator + "".join(rest))
+    path.write_text("".join(lines[:start]) + text + separator + "".join(rest), encoding="utf-8", newline="\n")

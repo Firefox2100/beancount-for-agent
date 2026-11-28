@@ -146,6 +146,14 @@ def test_long_pdfs_are_cut_and_say_so():
     assert len(reading.pages) == 2 and "first 2 of 5 pages" in reading.pages[-1].note
 
 
+def test_a_picture_bigger_than_the_pixel_budget_is_refused_before_it_is_loaded():
+    # A receipt is a page, not a poster: 48 million pixels would be read into memory as ~144 MB of RGB.
+    buffer = io.BytesIO()
+    Image.new("RGB", (8000, 6000), "white").save(buffer, "PNG")
+    with pytest.raises(ReceiptRefused, match="too large to read safely"):
+        read(buffer.getvalue(), "documents/a.png", registry(Fake()), "fake", 10)
+
+
 def test_a_broken_or_unsupported_file_and_a_missing_backend_are_refused_with_a_reason():
     with pytest.raises(ReceiptRefused, match="not an image or PDF"):
         read(b"hello", "documents/a.txt", registry(Fake()), "fake", 10)

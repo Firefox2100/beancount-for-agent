@@ -100,3 +100,10 @@ def test_varying_amounts_are_marked_variable():
     ledger = [tx(f"2026-0{m}-10", amount, to="Expenses:Power", payee="Power Co", ident=f"p{m}") for m, amount in ((1, "80"), (2, "95"), (3, "70"))]
     (found,) = suggest(ledger, {}, D("2026-03-20"))
     assert found.recurring.variable and found.recurring.amount.number == Decimal("70")
+
+def test_a_paid_occurrence_is_not_offered_again_as_next_due():
+    paid_today = status("rent", item(), [tx("2026-03-01")], D("2026-03-01"), 0, 30)
+    assert [o.date for o in paid_today.occurrences] == [D("2026-02-01")], "February is still owed, today is not"
+    assert paid_today.next_due == D("2026-04-01")
+    unpaid_today = status("rent", item(), [], D("2026-03-01"), 0, 30)
+    assert unpaid_today.next_due == D("2026-03-01")

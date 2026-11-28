@@ -47,6 +47,15 @@ def test_savings_in_the_starting_band_use_up_the_band_but_are_not_taxed():
     assert next(l for l in result.lines if l.label.startswith("Savings")).tax == "86.00" and result.total_tax == "772.00"
 
 
+def test_dividends_push_the_savings_allowance_into_the_higher_band():
+    # £60,000 of dividends on top of £30,000 of interest is £90,000 of income: the higher rate applies, so the savings
+    # allowance is £500 rather than £1,000, even though the non-dividend income alone stays inside the basic band.
+    savings = next(l for l in tax(0, 30000, 60000).lines if l.label.startswith("Savings"))
+    assert (savings.taxable, savings.tax) == ("11930.00", "2386.00")
+    alone = next(l for l in tax(0, 30000).lines if l.label.startswith("Savings"))
+    assert (alone.taxable, alone.tax) == ("11430.00", "2286.00")  # £1,000 of allowance, not £500
+
+
 def test_dividends_sit_on_top_of_other_income_and_a_higher_band_pays_more():
     result = tax(60000, 0, 10000)
     assert [l.label for l in result.lines] == ["Income at the basic rate", "Income at the higher rate", "Dividends at the higher rate"]
@@ -143,3 +152,8 @@ def test_marks_apply_to_sub_accounts_and_an_unmarked_ledger_says_so():
     assert empty.income == [] and any("nothing is counted" in n for n in empty.notes)
     assert {u.account: u.suggestion for u in empty.unmarked}["Income:Salary"] == "employment"
     assert {u.account: u.suggestion for u in empty.unmarked}["Income:Interest:Bond"] == "interest"
+
+def test_rates_read_as_percentages_never_in_exponent_form():
+    rates = [(l.label, l.rate) for l in tax(0, 30000, 0).lines]
+    assert rates == [("Savings at the basic rate", "20")]
+    assert [l.rate for l in tax(0, 0, 60000).lines] == ["10.75", "35.75"]

@@ -11,8 +11,28 @@ import re
 from beancount_mcp.imports.base import ImportFailed, Importer, clean, decode, number
 from beancount_mcp.models.imports import Statement, StatementLine
 
-_STATEMENT = re.compile(r"<(STMTRS|CCSTMTRS)>(.*?)</\1>", re.DOTALL | re.IGNORECASE)
+_STATEMENT_OPEN = re.compile(r"<(STMTRS|CCSTMTRS)>", re.IGNORECASE)
+_STATEMENT_CLOSE = re.compile(r"</(STMTRS|CCSTMTRS)>", re.IGNORECASE)
 _TRANSACTION = re.compile(r"<STMTTRN>(.*?)(?:</STMTTRN>|(?=<STMTTRN>)|$)", re.DOTALL | re.IGNORECASE)
+
+
+def _statements(text: str) -> list[str]:
+    """The body of every bank or credit-card statement, pairing each closing tag with the last opener before it.
+
+    A lazy `(.*?)</\\1>` scans to the end of the file for every unclosed opener, so a file that repeats the
+    opening tag without closing it costs quadratic time on a worker thread. This walks the text once.
+    """
+    bodies: list[str] = []
+    start = 0
+    for close in _STATEMENT_CLOSE.finditer(text):
+        opening = None
+        for opening in _STATEMENT_OPEN.finditer(text, start, close.start()):
+            pass
+        if opening is None:
+            continue
+        bodies.append(text[opening.end() : close.start()])
+        start = close.end()
+    return bodies
 
 
 def _leaf(block: str, tag: str) -> str | None:
@@ -40,7 +60,7 @@ class OfxImporter(Importer):
     def parse(self, data: bytes) -> list[Statement]:
         text = decode(data)
         statements = []
-        for _, body in _STATEMENT.findall(text):
+        for body in _statements(text):
             currency = _leaf(body, "CURDEF")
             if currency is None:
                 raise ImportFailed("the OFX statement does not say its currency (CURDEF)")
@@ -52,7 +72,7 @@ class OfxImporter(Importer):
                 name, memo = clean(_leaf(block, "NAME")), clean(_leaf(block, "MEMO"))
                 lines.append(StatementLine(
                     date=posted, amount=number(amount), payee=name or None,
-                    description=memo if memo and memo != name else name, reference=_leaf(block, "FITID"),
+                    description=memo if memo and memo != name else name, reference=clean(_leaf(block, "FITID")) or None,
                 ))
             balance = re.search(r"<LEDGERBAL>(.*?)(?:</LEDGERBAL>|$)", body, re.DOTALL | re.IGNORECASE)
             closing = _leaf(balance.group(1), "BALAMT") if balance else None

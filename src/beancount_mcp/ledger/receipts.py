@@ -9,6 +9,7 @@ import datetime as dt
 import hashlib
 import os
 import re
+import tempfile
 from pathlib import Path
 
 from beancount.core import data
@@ -52,10 +53,13 @@ def describe(root: Path, path: Path, linked: set[str], used_by: dict[str, list[s
     content = path.read_bytes()
     relative = path.relative_to(root).as_posix()
     extension = sniff(content)
+    # Windows and macOS resolve `Lunch.JPG` and `lunch.jpg` to one file, so compare the names the same way.
+    folded = {name.casefold() for name in linked}
+    named = {name.casefold(): ids for name, ids in (used_by or {}).items()}
     return Receipt(
         path=relative, name=path.name, size=len(content), sha256=hashlib.sha256(content).hexdigest(),
-        kind=EXTENSIONS.get(extension or "", "other"), linked=relative in linked or bool((used_by or {}).get(path.name)),
-        transactions=(used_by or {}).get(path.name, []),
+        kind=EXTENSIONS.get(extension or "", "other"), linked=relative.casefold() in folded or bool(named.get(path.name.casefold())),
+        transactions=named.get(path.name.casefold(), []),
         added=dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC),
     )
 
@@ -94,9 +98,16 @@ def save(root: Path, filename: str, content: bytes, max_bytes: int, today: dt.da
     stem = _SAFE.sub("-", Path(filename).stem).strip("-.")[:60] or "receipt"
     target = root / RECEIPTS_DIR / str((today or dt.date.today()).year) / f"{digest}-{stem}.{extension}"
     target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_name(target.name + ".tmp")
-    temp.write_bytes(content)
-    os.replace(temp, target)
+    # A private temp name: two uploads of the same bytes must not fight over one, and a leftover must not look like a
+    # stored receipt to the dedupe scan above.
+    handle, temporary = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(content)
+        os.replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
     return target.relative_to(root).as_posix()
 
 

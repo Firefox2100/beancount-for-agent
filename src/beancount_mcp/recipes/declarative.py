@@ -64,6 +64,9 @@ def parameter_model(recipe_id: str, definition: RecipeDefinition) -> type[BaseMo
 
 
 def _text(value) -> str:
+    if value is None:
+        # An optional parameter with no default is absent, not the word "None" in the narration.
+        return ""
     if isinstance(value, Amount):
         return f"{value.number} {value.currency}"
     if isinstance(value, Decimal):

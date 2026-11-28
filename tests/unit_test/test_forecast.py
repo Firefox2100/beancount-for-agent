@@ -141,3 +141,30 @@ def test_an_opening_balance_is_not_the_start_of_history():
 def test_a_few_days_of_history_are_not_extended_into_a_month():
     with pytest.raises(RecipeError, match="not enough history"):
         build(ledger_text(9, 9), profile=Profile(), today=dt.date(2026, 9, 5))
+
+def test_a_young_ledger_with_exactly_three_months_still_forecasts():
+    result = build(ledger_text(5, 8))
+    assert result.months_of_history == 3, "the month a ledger starts in is partial, so June, July and August are the whole ones"
+    assert result.method == "median" and result.confidence == "low", "three months cannot be back-tested, so the typical month stands in"
+    assert float(result.monthly_spending) > 0
+
+
+def test_explicit_methods_that_have_no_history_are_refused_not_crashed():
+    with pytest.raises(RecipeError, match="at least one whole month"):
+        build(ledger_text(9, 9), request=ForecastRequest(method="median"), today=dt.date(2026, 9, 8))
+    with pytest.raises(RecipeError, match="at least one whole month"):
+        build(ledger_text(1, 0), request=ForecastRequest(method="ewma"), today=dt.date(2026, 1, 3))
+
+
+def test_seasonal_needs_a_window_for_every_month_not_only_two_whole_years():
+    h = fc.History(
+        first_day=dt.date(2024, 1, 1),
+        months=[(2024 + n // 12, 1 + n % 12) for n in range(24)],
+        out=[0.0] * 13 + [100.0] * 11,
+        inflow=[0.0] * 24,
+        daily_out=[1.0],
+        run_days=10,
+        run_out=10.0,
+    )
+    with pytest.raises(RecipeError, match="24 whole months with spending"):
+        fc.monthly_rates("seasonal", h, Profile(), "GBP", [dt.date(2026, 1, 1)])

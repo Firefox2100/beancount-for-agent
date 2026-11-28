@@ -112,3 +112,8 @@ def test_conversion_counts_towards_state_projection_and_history():
     result = status("food", budget("100"), entries, D("2026-02-10"), {"EUR": (Decimal("2"), "ledger")})
     assert result.spent == "200.00" and result.state == "over" and result.converted[0].source == "ledger"
     assert result.history[0].spent == "800.00" and result.history[0].over
+
+def test_a_suggestion_averages_the_months_with_spending_not_the_window():
+    entries = ledger(("2026-01-10", "Expenses:Travel", "100"), ("2026-02-10", "Expenses:Travel", "200"))
+    found = {s.id: s for s in suggest(entries, {}, D("2026-03-10"))}
+    assert found["travel"].average == "150.00" and found["travel"].months == 2 and found["travel"].budget.amount.number == Decimal(150)

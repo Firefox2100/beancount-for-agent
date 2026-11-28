@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from beancount import loader
 from beancount.core import data
@@ -84,7 +86,7 @@ def book(client, narration, account="Assets:Bank", day="2026-03-02"):
 
 def documents(ledger_dir):
     entries, errors, _ = loader.load_file(str(ledger_dir / MAIN))
-    return errors, [(e.account, e.filename.rsplit("/", 1)[-1]) for e in entries if isinstance(e, data.Document)]
+    return errors, [(e.account, Path(e.filename).name) for e in entries if isinstance(e, data.Document)]
 
 
 @pytest.mark.parametrize("layout", [Layout.SINGLE, Layout.YEARLY])

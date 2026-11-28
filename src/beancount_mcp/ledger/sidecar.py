@@ -24,7 +24,7 @@ def read_layout(root: Path) -> Layout | None:
     if not path.is_file():
         return None
     try:
-        return LayoutRecord.model_validate_json(path.read_text()).layout
+        return LayoutRecord.model_validate_json(path.read_text(encoding="utf-8")).layout
     except ValidationError:
         return None
 
@@ -34,5 +34,5 @@ def write_layout(root: Path, layout: Layout) -> None:
     directory.mkdir(exist_ok=True)
     target = directory / LAYOUT_FILE
     temp = target.with_suffix(".tmp")
-    temp.write_text(LayoutRecord(layout=layout).model_dump_json(indent=2))
+    temp.write_text(LayoutRecord(layout=layout).model_dump_json(indent=2), encoding="utf-8")
     os.replace(temp, target)

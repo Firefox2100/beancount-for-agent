@@ -102,7 +102,7 @@ $$
 B_{\text{start}} = \max\left(0,\ 5000 - N_t\right), \qquad F_{\text{start}} = \min\left(S_t,\ B_{\text{start}}\right)
 $$
 
-- **Personal savings allowance:** £1,000, £500 or £0, depending on whether taxable income other than dividends, $N_t + S_t$, ends in the basic, higher or additional band:
+- **Personal savings allowance:** £1,000, £500 or £0, depending on whether total taxable income, $N_t + S_t + D_t$, ends in the basic, higher or additional band:
 
 $$
 F_{\text{psa}} = \min\left(S_t - F_{\text{start}},\ \mathrm{PSA}\right)

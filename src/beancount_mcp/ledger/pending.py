@@ -24,19 +24,19 @@ class PendingStore:
         self._dir.mkdir(parents=True, exist_ok=True)
         target = self._dir / f"{change.id}.json"
         temp = target.with_suffix(".tmp")
-        temp.write_text(change.model_dump_json(indent=2))
+        temp.write_text(change.model_dump_json(indent=2), encoding="utf-8")
         os.replace(temp, target)
 
     def get(self, change_id: str) -> PendingChange:
         path = self._dir / f"{change_id}.json"
         if not _ID_RE.match(change_id) or not path.is_file():
             raise ChangeNotFound(change_id)
-        return PendingChange.model_validate_json(path.read_text())
+        return PendingChange.model_validate_json(path.read_text(encoding="utf-8"))
 
     def list(self, status: ChangeStatus | None = None) -> list[PendingChange]:
         if not self._dir.is_dir():
             return []
-        changes = [PendingChange.model_validate_json(p.read_text()) for p in self._dir.glob("*.json")]
+        changes = [PendingChange.model_validate_json(p.read_text(encoding="utf-8")) for p in self._dir.glob("*.json")]
         if status is not None:
             changes = [change for change in changes if change.status is status]
         return sorted(changes, key=lambda change: change.created_at)

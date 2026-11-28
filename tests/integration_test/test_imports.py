@@ -121,3 +121,15 @@ def test_the_size_limit_is_enforced(tmp_path):
         small.post("/ledgers/main/accounts", json={"account": "Assets:Bank", "date": "2026-01-01"})
         response = upload(small)
         assert response.status_code == 422 and "at most 100" in response.json()["detail"]
+
+def test_the_same_statement_with_other_references_is_still_recognised(client, banked):
+    (first,) = upload(client).json()
+    proposal = client.post(f"/agent/imports/{first['id']}/proposal", json={"categories": CATEGORIES, "assert_balance": True}, headers=AGENT)
+    assert proposal.status_code == 201, proposal.text
+    assert client.post(f"/ledgers/main/changes/{proposal.json()['id']}/approve", json={}).status_code == 200
+
+    # Another bank or another format names the same movements differently: the reference cannot hide them.
+    renamed = (SAMPLES / "checking.ofx").read_bytes().replace(b"A1", b"B1").replace(b"A2", b"B2").replace(b"A3", b"B3")
+    (second,) = client.post("/ledgers/main/imports", data={"account": "Assets:Bank"}, files={"file": ("again.ofx", renamed, "application/octet-stream")}).json()
+    review = client.get(f"/ledgers/main/imports/{second['id']}").json()
+    assert [i["status"] for i in review["items"]] == ["possible_duplicate"] * 3 and review["new"] == 0

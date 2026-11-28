@@ -50,12 +50,17 @@ def decode(data: bytes) -> str:
 
 
 def number(text: str, what: str = "amount") -> Decimal:
-    """A decimal from a bank file, which may use a comma as the decimal separator (`1234,56`)."""
+    """A decimal from a bank file, which may use a comma as the decimal separator (`1234,56`) or as a thousands separator (`1,234.56`, `1.234,56`)."""
     value = text.strip()
-    if "," in value and "." not in value:
-        value = value.replace(",", ".")
-    else:
-        value = value.replace(",", "")
+    comma, dot = value.rfind(","), value.rfind(".")
+    if comma >= 0 and dot >= 0:
+        # Both appear: the last one is the decimal point and the other groups thousands.
+        thousands, decimal = (",", ".") if dot > comma else (".", ",")
+        value = value.replace(thousands, "").replace(decimal, ".")
+    elif comma >= 0:
+        # A comma alone is a thousands separator in `1,234` and a decimal mark in `1234,56`.
+        grouped = re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+", value) is not None
+        value = value.replace(",", "") if grouped else value.replace(",", ".")
     try:
         result = Decimal(value)
     except InvalidOperation:

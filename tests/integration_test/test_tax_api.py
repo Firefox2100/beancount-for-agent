@@ -42,6 +42,13 @@ def test_marks_regime_summary_and_the_agent_view(client, wide_ledger):
     assert old["estimate"] is None and any("no rates on file" in n for n in old["notes"])
 
 
+def test_a_year_without_a_6_april_is_refused_rather_than_crashing(client, wide_ledger):
+    # `0000-01` matches the shape YYYY-YY and its second year follows the first, but there is no year 0 to start in.
+    for year in ("0000-01", "9999-00"):
+        response = client.get("/ledgers/wide/tax/summary", params={"year": year})
+        assert response.status_code == 422, response.text
+        assert "is not a tax year" in response.json()["detail"]
+
 def test_the_tax_page_marks_accounts_and_shows_the_summary(client, ledger):
     page = client.get("/ui/ledgers/main/tax")
     assert page.status_code == 200 and "not advice" in page.text and "UK personal income tax" in page.text

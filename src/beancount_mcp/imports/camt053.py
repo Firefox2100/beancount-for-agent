@@ -5,6 +5,7 @@ DTD or entities are refused, which closes the usual XML expansion attacks withou
 """
 
 import datetime as dt
+import re
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 
@@ -12,6 +13,8 @@ from beancount_mcp.imports.base import ImportFailed, Importer, clean, decode, nu
 from beancount_mcp.models.imports import Statement, StatementLine
 
 Element = ET.Element
+# A DOCTYPE or an ENTITY declaration, wherever it sits and in either case; `re` so the check costs no copy.
+_DECLARATION = re.compile(rb"<!\s*(?i:doctype|entity)")
 
 
 def _name(element: Element) -> str:
@@ -62,8 +65,9 @@ class Camt053Importer(Importer):
         return "camt.05" in head or ("<BkToCstmrStmt" in head)
 
     def parse(self, data: bytes) -> list[Statement]:
-        lowered = data[:65536].lower()
-        if b"<!doctype" in lowered or b"<!entity" in lowered:
+        # The whole payload, not a prefix: a comment may run for pages before the DTD, and expat would then
+        # expand entities (bounded only by its own amplification limit) for a file inside max_bytes.
+        if _DECLARATION.search(data):
             raise ImportFailed("the XML declares a DTD or entities, which are not accepted")
         try:
             root = ET.fromstring(decode(data))
@@ -116,4 +120,4 @@ class Camt053Importer(Importer):
         references = [_text(entry, "AcctSvcrRef"), _text(entry, "NtryRef")]
         references += [_text(d, "Refs", "TxId") or _text(d, "Refs", "EndToEndId") for d in details]
         reference = next((r for r in references if r and r != "NOTPROVIDED"), None)
-        return StatementLine(date=posted, amount=amount, payee=clean(payee) or None, description=description or clean(payee), reference=reference)
+        return StatementLine(date=posted, amount=amount, payee=clean(payee) or None, description=description or clean(payee), reference=clean(reference) or None)

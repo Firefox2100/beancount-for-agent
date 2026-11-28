@@ -206,7 +206,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
     textTool('record', 'finance_income', 'Propose money received into an account from an income account, such as interest or a gift. For pay with deductions use finance_recipe with the salary action.', {
       to_account: string('Where the money arrived.', true),
       income_account: string('Where it came from.', true),
-      amount: string('Such as "100 GBP".', true),
+      amount: string('Such as "100 GBP". A formula is accepted here too, for a total you would otherwise add up: "3 * 250 GBP".', true),
       date: string('YYYY-MM-DD. Defaults to today.'),
       payee: string('Who paid.'),
       narration: string('A few words about it.'),
@@ -230,7 +230,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
 
     textTool('record', 'finance_reconcile', 'Propose a balance check: this account held exactly this amount on this date, as a statement shows. It is refused if the books disagree.', {
       account: string('The account.', true),
-      amount: string('The balance, such as "1200.50 GBP".', true),
+      amount: string('The balance, such as "1200.50 GBP", or a formula when the statement gives parts: "1100 + 100.50 GBP".', true),
       date: string('YYYY-MM-DD. Defaults to today.'),
       pad_account: string('Where a difference is booked instead of being refused, such as an adjustments expense.'),
       note: string('Why, for the user who approves it.'),
@@ -245,7 +245,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
     textTool('record', 'finance_recipe', 'Propose an account-specific action. `params` follows the parameters shown by finance_recipes for that action.', {
       account: string('The account the action is on.', true),
       recipe: string('The action id from finance_recipes.', true),
-      params: { type: 'object', additionalProperties: true, description: 'The action\'s parameters.', required: true },
+      params: { type: 'object', additionalProperties: true, description: 'The action\'s parameters. Amount-like ones take a formula, such as "18.65 + 6.60 + 7.40 GBP", so a sum is worked out exactly here.', required: true },
       note: string('Why, for the user who approves it.'),
       receipt: string('A receipt to attach to this entry, so the user can check it against the receipt: "attached" for the image the user attached to the chat, or the path or file name of one already stored.'),
     }, async ({ args, agent, session, ledger, signal }) =>

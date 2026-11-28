@@ -40,7 +40,7 @@ async def upload_statement(
     if caller.actor == "agent":
         raise ApprovalRequired("statements are uploaded by the user")
     data = await file.read(service.max_bytes + 1)
-    created = await service.upload(ledger_id, account, file.filename or "statement", data, format or None)
+    created = await service.upload(ledger_id, account, file.filename or "statement", data, format or None, caller)
     ids = {item.id for item in created}
     return [summary for summary in await service.summaries(ledger_id) if summary.id in ids]
 
@@ -60,7 +60,7 @@ async def get_import(
 async def delete_import(ledger_id: str, import_id: str, service: ImportServiceDep, caller: CallerDep) -> Response:
     if caller.actor == "agent":
         raise ApprovalRequired("statements are deleted by the user")
-    await service.delete(ledger_id, import_id)
+    await service.delete(ledger_id, import_id, caller)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

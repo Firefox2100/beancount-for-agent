@@ -10,7 +10,7 @@ import asyncio
 import datetime as dt
 from decimal import Decimal
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import ApprovalRequired, RecipeError
 from beancount_mcp.models import Caller, ClearEntries, PendingChange, Provenance, SubmitChangeRequest
 from beancount_mcp.models.common import Amount
 from beancount_mcp.models.imports import ImportReview, LineStatus, Statement, StatementImport
@@ -133,7 +133,9 @@ class ReconciliationService:
         return ClearEntries(account=view.account, ids=ids, cleared_on=view.end, closing_balance=closing), view
 
     async def complete(self, ledger_id: str, import_id: str, assert_balance: bool, caller: Caller) -> WriteResult:
-        """A person completes the reconciliation: the entries are marked cleared at once."""
+        """A person completes the reconciliation: the entries are marked cleared at once. An agent proposes it instead."""
+        if caller.actor == "agent":
+            raise ApprovalRequired("a reconciliation is completed by the user")
         operation, _ = await self._operation(ledger_id, import_id, assert_balance)
         return await self._ledgers.apply(ledger_id, operation, caller, None)
 

@@ -133,3 +133,10 @@ def test_the_summary_reads_in_plain_lines():
     assert "for: checking" in text and "parameter fee (amount; required)" in text
     assert "posting: @self  -$fee" in text and "posting: Expenses:Fees  $fee" in text and "payee: Barclays" in text
     assert Decimal  # keep the import honest
+
+def test_an_optional_text_with_no_default_leaves_no_None_in_the_narration():
+    item = definition(
+        params={"fee": {"type": "amount"}, "why": {"type": "text", "required": False}},
+        narration="Fee {why}",
+    )
+    assert perform(item, {"fee": "5 GBP"}).transaction.narration == "Fee", "an absent parameter is left out, not written as None"

@@ -24,19 +24,19 @@ class ImportStore:
         self._dir.mkdir(parents=True, exist_ok=True)
         target = self._dir / f"{item.id}.json"
         temp = target.with_suffix(".tmp")
-        temp.write_text(item.model_dump_json(indent=2))
+        temp.write_text(item.model_dump_json(indent=2), encoding="utf-8")
         os.replace(temp, target)
 
     def get(self, import_id: str) -> StatementImport:
         path = self._dir / f"{import_id}.json"
         if not _ID_RE.match(import_id) or not path.is_file():
             raise ImportNotFound(import_id)
-        return StatementImport.model_validate_json(path.read_text())
+        return StatementImport.model_validate_json(path.read_text(encoding="utf-8"))
 
     def list(self) -> list[StatementImport]:
         if not self._dir.is_dir():
             return []
-        return sorted((StatementImport.model_validate_json(p.read_text()) for p in self._dir.glob("*.json")), key=lambda i: i.created_at)
+        return sorted((StatementImport.model_validate_json(p.read_text(encoding="utf-8")) for p in self._dir.glob("*.json")), key=lambda i: i.created_at)
 
     def delete(self, import_id: str) -> None:
         self.get(import_id)

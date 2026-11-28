@@ -50,7 +50,7 @@ Rate = Annotated[Decimal, BeforeValidator(_rate_formula), Field(allow_inf_nan=Fa
 class Amount(BaseModel):
     """A number and a currency. Also accepted as text: "12.50 USD", or a formula: "18.65 + 6.60 + 7.40 GBP"."""
 
-    number: FiniteDecimal
+    number: Number
     currency: CurrencyCode
 
     @model_validator(mode="before")

@@ -19,6 +19,10 @@ const OWN_PREFIX = 'finance_'
 const PROSE = new Set([
   'content', 'contents', 'text', 'old_string', 'new_string', 'old_str', 'new_str', 'replacement', 'message',
   'description', 'prompt', 'body', 'summary', 'title', 'note', 'comment', 'comments',
+  // Words a person reads or a search engine receives. They are as harmless as `content`: refusing a question or a web
+  // search only because it names the file format would teach the model nothing and block ordinary work.
+  'question', 'questions', 'header', 'label', 'labels', 'options', 'queries', 'hint', 'reason', 'why',
+  'objective', 'intent', 'justification',
 ])
 
 // The names are assembled from fragments so that this file does not contain the strings it refuses: an agent

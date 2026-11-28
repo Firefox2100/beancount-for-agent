@@ -514,7 +514,7 @@ async def upload_import(request: Request, ledger: str, cookie: str | None = Depe
         return back(path, "Choose a statement file first.", "error")
     try:
         data = await upload.read(service.max_bytes + 1)
-        created = await service.upload(ledger, fields.get("account", ""), upload.filename, data, fields.get("format") or None)
+        created = await service.upload(ledger, fields.get("account", ""), upload.filename, data, fields.get("format") or None, USER)
     except LedgerStoreError as exc:
         return back(path, str(exc), "error")
     return back(path, f"Read {sum(len(c.statement.lines) for c in created)} transactions from {upload.filename}. Ask the agent to propose them.")
@@ -543,7 +543,7 @@ async def reconcile(request: Request, ledger: str, import_id: str, form: dict = 
 @protected.post("/ledgers/{ledger}/imports/{import_id}/delete")
 async def delete_import(request: Request, ledger: str, import_id: str, form: dict = Depends(checked_form)):
     try:
-        await request.app.state.import_service.delete(ledger, import_id)
+        await request.app.state.import_service.delete(ledger, import_id, USER)
     except LedgerStoreError as exc:
         return back(f"/ui/ledgers/{ledger}/imports", str(exc), "error")
     return back(f"/ui/ledgers/{ledger}/imports", "Statement removed.")

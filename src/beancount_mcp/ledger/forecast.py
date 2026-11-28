@@ -142,12 +142,16 @@ def choose(h: History, method: str, profile: Profile, currency: str) -> tuple[st
         raise RecipeError(f"the budget method needs budgets in {currency}: the user can set them in the web interface, or use auto")
     if method == "run_rate" and not h.first_day:
         raise RecipeError("there is no history to take a run rate from")
+    if method in ("median", "ewma") and n < 1:
+        raise RecipeError(f"the {method} method needs at least one whole month of history and there is none yet: use run_rate until a month has passed, or auto")
     if method != "auto":
         return method, "chosen by the caller", method in ("run_rate", "budget") or n < 3
     if n >= 3:
         scores = backtest(h.out)
-        best = min(scores, key=lambda s: (s[2], s[0] != "median"))[0]
-        return best, f"lowest average miss when tested on the last months ({n} whole months of history)", False
+        if scores:
+            best = min(scores, key=lambda s: (s[2], s[0] != "median"))[0]
+            return best, f"lowest average miss when tested on the last months ({n} whole months of history)", False
+        return "median", f"only {n} whole months of history, so the typical month is used with low confidence", True
     if n >= 1:
         return "median", f"only {n} whole month(s) of history, so the typical month is used with low confidence", True
     days = (h.run_days or 0)
@@ -164,7 +168,8 @@ def monthly_rates(method: str, h: History, profile: Profile, currency: str, days
         return [h.run_out / h.run_days] * len(days)
     if method == "seasonal":
         idx = seasonal_indices(h.out)
-        assert idx is not None
+        if idx is None:
+            raise RecipeError(f"the seasonal method needs 24 whole months with spending in each of them and there are {len(h.out)}: use auto, median or ewma")
         level = statistics.fmean(h.out[-12:])
         start = _month_index(dt.date(*h.months[0], 1))
         return [level * idx[(_month_index(d) - start) % 12] / calendar.monthrange(d.year, d.month)[1] for d in days]

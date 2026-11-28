@@ -53,6 +53,15 @@ describe('the approval card', () => {
     expect(reviewRequest(purchase, 'klingon').options).toEqual([{ label: 'Approve' }, { label: 'Reject' }])
   })
 
+  it('says the header, the table and the closing line in the chosen language', () => {
+    const chinese = approvalDetail(purchase, undefined, CARD_TEXT.zh)
+    expect(chinese).toMatch(/账本 `personal` 中的提案 `c1`。/)
+    expect(chinese).toMatch(/\| 账户 \| 金额 \|/)
+    expect(chinese).toMatch(/拒绝不会改动账本。/)
+    expect(chinese).not.toMatch(/Approving records exactly this/)
+    expect(approvalDetail(purchase)).toMatch(/\| account \| amount \|/)
+  })
+
   it('has two different buttons in every language, and neither is empty', () => {
     for (const language of LANGUAGES) {
       const text = CARD_TEXT[language]

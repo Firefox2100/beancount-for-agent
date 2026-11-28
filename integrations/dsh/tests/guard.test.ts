@@ -44,4 +44,13 @@ describe('guard', () => {
     expect(judge('write', { file_path: `/repo/${ledger}` }, options)).toMatch(/finance tools instead/)
     expect(judge('edit', { paths: ['/repo', sidecar] }, options)).toMatch(/finance tools instead/)
   })
+
+  it('lets a question or a search name the file format', () => {
+    const ledger = ['main', '.bea', 'ncount'].join('')
+    expect(judge('ask_user_question', { questions: [{ question: `Which file is site${ledger}?`, header: 'Ledger' }] }, options)).toBeUndefined()
+    expect(judge('web_search', { queries: [`how does a ${ledger} file look`] }, options)).toBeUndefined()
+    expect(judge('todo_write', { todos: [{ content: `check the ${ledger}`, status: 'pending' }] }, options)).toBeUndefined()
+    // The same words in a place that names a file are still refused.
+    expect(judge('read', { file_path: `/repo/${ledger}` }, options)).toMatch(/finance tools instead/)
+  })
 })

@@ -1,7 +1,9 @@
 import hashlib
 import os
+import shutil
 import tempfile
 import threading
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
@@ -172,7 +174,12 @@ class Ledger:
         documents = self.root / DOCUMENTS_DIR
         if documents.is_dir():
             # Linked files are not copied: the stage only has to see them, so a missing file is still an error.
-            (stage / DOCUMENTS_DIR).symlink_to(documents, target_is_directory=True)
+            try:
+                (stage / DOCUMENTS_DIR).symlink_to(documents, target_is_directory=True)
+            except OSError:
+                # Windows without Developer Mode refuses a directory symlink (WinError 1314), and so do FAT volumes
+                # and some network shares. Copying costs time and disk, but reading is all the stage needs.
+                shutil.copytree(documents, stage / DOCUMENTS_DIR)
         for path in self.ledger_files():
             target = stage / path.relative_to(self.root)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -188,11 +195,27 @@ class Ledger:
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_name(target.name + ".tmp")
             temp.write_bytes(content)
-            os.replace(temp, target)
+            _replace(temp, target)
 
 
 class _ChangedUnderneath(Exception):
     """The ledger files changed between staging a change and committing it."""
+
+
+def _replace(temp: Path, target: Path, tries: int = 10) -> None:
+    """Put the new file in place, waiting out a reader that has the old one open.
+
+    Windows refuses to replace a file while any process holds a handle on it (a Fava window, an editor, a virus
+    scanner), and the lock lasts as long as the reader keeps it; POSIX never fails, so the retry costs nothing there.
+    """
+    for attempt in range(tries):
+        try:
+            os.replace(temp, target)
+            return
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 def _introduced_errors(baseline: list, current: list) -> list:
