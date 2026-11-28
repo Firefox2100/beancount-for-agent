@@ -8,7 +8,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const url = (process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+function serviceUrl(value) {
+  const parsed = new URL(value);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("The service URL must use HTTP or HTTPS.");
+  return parsed;
+}
+
+const url = serviceUrl(process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000");
 const token = process.env.BEANCOUNT_MCP_AUTH_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_API_TOKEN || "";
 const EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
 
@@ -33,7 +39,15 @@ export function latestAttachedImage(transcript) {
 }
 
 async function call(path, init = {}) {
-  const response = await fetch(url + path, {
+  if (!path.startsWith("/") || path.startsWith("//")) throw new Error("The service path is invalid.");
+  const endpoint = new URL(url);
+  let basePath = endpoint.pathname;
+  while (basePath.endsWith("/")) basePath = basePath.slice(0, -1);
+  endpoint.pathname = basePath + path;
+  endpoint.search = "";
+  endpoint.hash = "";
+  if (endpoint.origin !== url.origin) throw new Error("The service path must stay on the configured service.");
+  const response = await fetch(endpoint, {
     ...init,
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "x-client-id": "claude-code-hook", ...init.headers },
     signal: AbortSignal.timeout(20000),
@@ -65,6 +79,7 @@ async function main() {
       if (!Array.isArray(ledgers) || ledgers.length !== 1) return refuse("Several ledgers exist: name the ledger when attaching a receipt.");
       ledger = ledgers[0].id;
     }
+    if (typeof ledger !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(ledger)) return refuse("The ledger name is invalid.");
     const form = new FormData();
     form.set("file", new Blob([image.bytes], { type: image.mediaType }), `attached.${extension}`);
     const stored = await call(`/ledgers/${encodeURIComponent(ledger)}/receipts`, { method: "POST", body: form });

@@ -13,8 +13,11 @@ const skillPath = new URL('skills/finance/SKILL.md', here)
 const BEGIN = '<!-- tools:begin -->'
 const END = '<!-- tools:end -->'
 
-const catalogue = /export const CATALOGUE[^=]*= \{([\s\S]*?)\n\}/.exec(source)?.[1]
-if (catalogue === undefined) throw new Error('src/tools.ts has no CATALOGUE literal to read')
+const declaration = source.indexOf('export const CATALOGUE')
+const openingBrace = declaration === -1 ? -1 : source.indexOf('{', declaration)
+const closingBrace = openingBrace === -1 ? -1 : source.indexOf('\n}', openingBrace)
+if (openingBrace === -1 || closingBrace === -1) throw new Error('src/tools.ts has no CATALOGUE literal to read')
+const catalogue = source.slice(openingBrace + 1, closingBrace)
 
 const groups = new Map()
 for (const [, name, body] of catalogue.matchAll(/(\w+):\s*\[([^\]]*)\]/g)) {

@@ -111,6 +111,16 @@ test("with several ledgers the call must name one, and the named one is used", a
   await service.close();
 });
 
+test("an invalid ledger name is refused without contacting the service", async () => {
+  const service = await stubService({});
+  const result = await call(service, transcript([{ image: PNG }]), { receipt: "attached", ledger: "https://example.com" });
+  await service.close();
+  const output = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(output.permissionDecision, "deny");
+  assert.match(output.permissionDecisionReason, /ledger name is invalid/);
+  assert.equal(service.requests.length, 0);
+});
+
 test("a service that cannot be reached refuses this one call and nothing else", async () => {
   const file = transcript([{ image: PNG }]);
   const result = await run(HOOK, [], {

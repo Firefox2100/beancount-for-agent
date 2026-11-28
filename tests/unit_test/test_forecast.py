@@ -58,7 +58,9 @@ def test_planned_items_are_placed_on_their_dates_and_the_range_is_ordered():
 
 
 def test_the_same_question_gets_the_same_answer():
-    assert build(ledger_text()).model_dump() == build(ledger_text()).model_dump()
+    first = build(ledger_text()).model_dump()
+    second = build(ledger_text()).model_dump()
+    assert first == second
 
 
 def test_a_payment_that_does_not_fit_is_a_no_and_a_small_one_a_yes():

@@ -2,7 +2,8 @@
 // SessionStart: tell the model what needs attention (bills due soon, proposals waiting for the user).
 // Fails open: with the service down, or a request failing, the session just starts without it.
 // Settings arrive as plugin options in the hook's environment.
-const url = (process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+let url = process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000";
+while (url.endsWith("/")) url = url.slice(0, -1);
 const token = process.env.BEANCOUNT_MCP_AUTH_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_API_TOKEN || "";
 
 async function get(path) {

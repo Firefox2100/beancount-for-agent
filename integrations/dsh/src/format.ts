@@ -64,7 +64,7 @@ export function overview(input: OverviewInput): string {
   const counted = roots
     .map((root) => [root, input.accounts.filter((account) => account.name.split(':')[0] === root).length] as const)
     .filter(([, count]) => count > 0)
-  const currencies = [...new Set(input.accounts.flatMap((account) => account.currencies))].sort()
+  const currencies = [...new Set(input.accounts.flatMap((account) => account.currencies))].sort((left, right) => left.localeCompare(right))
   const count = input.accounts.length
   const lines = [
     `Ledger ${input.ledger}: ${String(count)} open ${count === 1 ? 'account' : 'accounts'} (${counted.map(([root, perRoot]) => `${root} ${String(perRoot)}`).join(', ') || 'none'}), in ${currencies.length === 0 ? 'no currency yet' : currencies.join(', ')}.`,

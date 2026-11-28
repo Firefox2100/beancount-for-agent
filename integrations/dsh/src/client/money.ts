@@ -1,7 +1,10 @@
 /** A decimal written with commas between thousands (`-1,234,567.80`). Works on the text, so nothing passes through a float. */
 export function grouped(value: string | number): string {
   const match = /^([+-]?)(\d+)(\.\d+)?$/.exec(String(value))
-  return match === null ? String(value) : `${match[1]}${match[2]!.replace(/\B(?=(\d{3})+$)/g, ',')}${match[3] ?? ''}`
+  if (match === null) return String(value)
+  const groups: string[] = []
+  for (let end = match[2]!.length; end > 0; end -= 3) groups.unshift(match[2]!.slice(Math.max(0, end - 3), end))
+  return `${match[1]}${groups.join(',')}${match[3] ?? ''}`
 }
 
 /** Per-currency amounts on one line: `1,200.00 GBP · 30 USD`. */

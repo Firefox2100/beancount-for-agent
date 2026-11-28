@@ -59,7 +59,10 @@ function describeOperation(operation, indent) {
  */
 export function grouped(value) {
   const match = /^([+-]?)(\d+)(\.\d+)?$/.exec(String(value));
-  return match ? `${match[1]}${match[2].replace(/\B(?=(\d{3})+$)/g, ",")}${match[3] ?? ""}` : String(value);
+  if (!match) return String(value);
+  const groups = [];
+  for (let end = match[2].length; end > 0; end -= 3) groups.unshift(match[2].slice(Math.max(0, end - 3), end));
+  return `${match[1]}${groups.join(",")}${match[3] ?? ""}`;
 }
 
 function posting(p) {

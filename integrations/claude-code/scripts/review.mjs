@@ -37,7 +37,8 @@ const fail = (text) => {
   process.exit(1);
 };
 
-const url = (process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+let url = process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000";
+while (url.endsWith("/")) url = url.slice(0, -1);
 
 /** The token file is either `BEANCOUNT_MCP_AUTH_TOKEN=…`, or the service's env file: its first bare non-comment line. */
 function tokenFromFile(file) {
