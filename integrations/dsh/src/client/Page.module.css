@@ -22,6 +22,9 @@
 .amount { font-variant-numeric: tabular-nums; text-align: right; white-space: pre-line; }
 .card { border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); border-radius: var(--dsw-radius-md); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .postings { margin: 0; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+table.postings { width: 100%; border-collapse: collapse; white-space: normal; }
+table.postings td { padding: 2px 0; vertical-align: top; }
+table.postings td:last-child { padding-left: 12px; }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1 1 10rem; }
 .section { display: flex; flex-direction: column; gap: 10px; max-width: 42rem; }

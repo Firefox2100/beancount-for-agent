@@ -36,7 +36,20 @@ function Card({ t, item, drafts, sessionKey, onResolve }: Omit<ApprovalProps, 'i
     <div className={css.card} data-testid={`pending-${item.change.id}`}>
       <div className={css.muted}>{item.ledger} · {item.change.id.slice(0, 8)} · {t('from', { who })} · {item.change.created_at.slice(0, 16).replace('T', ' ')}</div>
       {item.change.note !== null && <div>“{item.change.note}”</div>}
-      <pre className={css.postings}>{item.text.split('\n').slice(2).join('\n')}</pre>
+      {item.rows !== undefined && item.rows.length > 0
+        ? (
+            <table className={css.postings}>
+              <tbody>
+                {item.rows.map((row, index) => (
+                  <tr key={`${row.account}-${index}`}>
+                    <td>{row.account}</td>
+                    <td className={css.amount}>{row.amount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        : <pre className={css.postings}>{item.text.split('\n').slice(2).join('\n')}</pre>}
       <div className={css.actions}>
         <input
           className={`${css.input} ${css.grow}`}

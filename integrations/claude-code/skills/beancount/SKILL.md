@@ -41,7 +41,7 @@ The ledger is double-entry. You never need its file syntax, only these ideas:
    - `reconcile_account` to assert a balance the user reads off a statement.
    - `open_account` and `close_account` for the account list itself.
    - `amend_transaction` to fix the date, payee, narration or tags of something already recorded, and `delete_transaction` to remove a wrong or duplicate entry. Find the id with `search_transactions`. Amounts and accounts cannot be amended: delete it and record it again.
-3. Reads: `get_balances`, `search_transactions`, `get_open_items` (claims, loans and bills not yet settled), `get_due` (statements and due dates), `get_credit_pools` (available credit), `get_financial_position` (assets, liabilities and net position over recent weeks or months, with approximate reference values when the service has them switched on).
+3. Reads: `list_account_types` (which kinds of account exist, what each is for and the recipes it supports), `get_balances`, `search_transactions`, `get_open_items` (claims, loans and bills not yet settled), `get_due` (statements and due dates), `get_credit_pools` (available credit), `get_financial_position` (assets, liabilities and net position over recent weeks or months, with approximate reference values when the service has them switched on).
 
 ## Sending less
 

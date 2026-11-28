@@ -6,7 +6,7 @@
  */
 import { describeChange } from '@beancount-mcp/client'
 import { FinanceError, type Finance } from './finance.ts'
-import type { AccountInfo, Balance, Change, DueItem, FinancialPosition, LedgerInfo } from './format.ts'
+import { postingRows, type AccountInfo, type Balance, type Change, type DueItem, type FinancialPosition, type LedgerInfo } from './format.ts'
 import { isGroup } from './state.ts'
 import { CATALOGUE } from './tools.ts'
 import type { BeancountView, StateRecord } from './types.ts'
@@ -33,6 +33,8 @@ export interface RouteDeps {
     set(value: string): Promise<void>
     unset(): Promise<void>
   }
+  /** The tools this deployment actually offers, so the page never lists one the service cannot do. */
+  tools?: Record<'core' | 'record' | 'analysis', readonly string[]>
 }
 
 export interface Route {
@@ -92,7 +94,7 @@ export function createRoutes(deps: RouteDeps): Route[] {
       const interval = url.searchParams.get('interval') ?? 'month'
       if (interval !== 'week' && interval !== 'month') throw new BadRequest('interval must be week or month')
       const state = handle.state()
-      const tools = CATALOGUE
+      const tools = deps.tools ?? CATALOGUE
       let ledgers: LedgerInfo[]
       try {
         ledgers = await finance.user<LedgerInfo[]>('GET', '/agent/ledgers')
@@ -154,7 +156,7 @@ export function createRoutes(deps: RouteDeps): Route[] {
       const ledgers = await finance.user<LedgerInfo[]>('GET', '/agent/ledgers')
       const lists = await Promise.all(ledgers.map(async ({ id: ledger }) => {
         const changes = await finance.user<Change[]>('GET', `/ledgers/${id(ledger)}/changes`, { query: { status: 'pending' } })
-        return changes.map(change => ({ ledger, change, text: describeChange(change) }))
+        return changes.map(change => ({ ledger, change, text: describeChange(change), rows: postingRows(change) }))
       }))
       return json(lists.flat().sort((a, b) => String(a.change.created_at).localeCompare(String(b.change.created_at))))
     }),

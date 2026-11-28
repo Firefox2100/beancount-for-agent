@@ -5,6 +5,8 @@
 // "attached" with the stored path. The model never supplies a file, only points at one the user sent.
 // Fails closed for this one call (it says why) and never touches any other tool input.
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const url = (process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 const token = process.env.BEANCOUNT_MCP_AUTH_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_API_TOKEN || "";
@@ -73,4 +75,8 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) await main();
+// Run only when invoked as a script, and compare absolute paths: on Windows `import.meta.url` is
+// `file:///D:/...` while `process.argv[1]` is `D:\...`, so a suffix test against the URL never matches and the hook
+// would silently do nothing (which is exactly what happened before this line was fixed).
+const entry = process.argv[1] === undefined ? "" : resolve(process.argv[1]);
+if (entry === fileURLToPath(import.meta.url)) await main();

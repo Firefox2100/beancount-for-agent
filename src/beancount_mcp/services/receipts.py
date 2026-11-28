@@ -98,14 +98,14 @@ class ReceiptService:
             return reference
         if _TRANSACTION_ID.match(reference):
             transaction = await self._ledgers.get_transaction(ledger_id, reference)
-            names = [value for key, value in transaction.meta.items() if key.startswith("document")]
-            matches = [r.path for r in known if r.name in names or r.path.rsplit("/", 1)[-1] in names]
+            names = {receipts.fold(value) for key, value in transaction.meta.items() if key.startswith("document")}
+            matches = [r.path for r in known if receipts.fold(r.name) in names or receipts.fold(r.path.rsplit("/", 1)[-1]) in names]
             if not matches:
                 raise ReceiptRefused("that transaction has no receipt")
             if len(matches) > 1:
                 raise ReceiptRefused(f"that transaction has {len(matches)} receipts ({', '.join(matches)}): name one")
             return matches[0]
-        matches = [r.path for r in known if r.name == reference]
+        matches = [r.path for r in known if receipts.fold(r.name) == receipts.fold(reference)]
         if len(matches) == 1:
             return matches[0]
         if not matches:

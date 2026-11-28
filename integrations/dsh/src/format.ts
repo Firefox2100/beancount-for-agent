@@ -4,6 +4,7 @@ import { describeChange } from '@beancount-mcp/client'
 export interface Amount { number: string; currency: string }
 export interface AccountInfo {
   name: string
+  open_date: string
   type?: string | null
   currencies: string[]
   description?: string | null
@@ -38,6 +39,60 @@ const money = (amounts: Record<string, string>): string =>
 export function ledgers(items: LedgerInfo[], active: string | null): string {
   if (items.length === 0) return 'There are no ledgers yet.'
   return items.map(item => `${item.id}${item.id === active ? ' (active)' : ''}`).join('\n')
+}
+
+/** What the conversation needs before it does anything: where it is, what is around, what wants attention. */
+export interface OverviewInput {
+  ledger: string
+  accounts: AccountInfo[]
+  due: DueItem[]
+  budgets: { state: string; title: string; spent: string; limit: Amount; every: string }[]
+  checks: { severity: string; title: string }[]
+  pending: number
+  groups: { record: boolean; analysis: boolean }
+}
+
+export function overviewLedgers(items: { id: string }[], active: string | null): string {
+  const names = items.map((item) => item.id).join(', ')
+  if (items.length === 0) return 'There are no ledgers yet. Create one with finance_create_ledger.'
+  if (active === null && items.length > 1) return `Several ledgers exist (${names}) and this conversation has not chosen one. Call finance_use_ledger first, then finance_overview again.`
+  return `There is nothing to summarise yet (${names}).`
+}
+
+export function overview(input: OverviewInput): string {
+  const roots = ['Assets', 'Liabilities', 'Equity', 'Income', 'Expenses']
+  const counted = roots
+    .map((root) => [root, input.accounts.filter((account) => account.name.split(':')[0] === root).length] as const)
+    .filter(([, count]) => count > 0)
+  const currencies = [...new Set(input.accounts.flatMap((account) => account.currencies))].sort()
+  const count = input.accounts.length
+  const lines = [
+    `Ledger ${input.ledger}: ${String(count)} open ${count === 1 ? 'account' : 'accounts'} (${counted.map(([root, perRoot]) => `${root} ${String(perRoot)}`).join(', ') || 'none'}), in ${currencies.length === 0 ? 'no currency yet' : currencies.join(', ')}.`,
+  ]
+  lines.push(input.due.length === 0
+    ? 'Nothing is due within 30 days.'
+    : `Due within 30 days: ${input.due.map((item) => `${item.account} ${money(item.owed)}${item.due_date == null ? '' : ` on ${item.due_date}`}${item.autopay_from == null ? '' : ` (autopay from ${item.autopay_from})`}`).join('; ')}.`)
+  const states = ['over', 'ahead', 'ok']
+  const byState = states.map((state) => [state, input.budgets.filter((budget) => budget.state === state).length] as const).filter(([, count]) => count > 0)
+  const worst = input.budgets.find((budget) => budget.state === 'over') ?? input.budgets[0]
+  lines.push(input.budgets.length === 0
+    ? 'No budgets are set.'
+    : `Budgets: ${String(input.budgets.length)} (${byState.map(([state, count]) => `${String(count)} ${state}`).join(', ')}), ${worst === undefined ? '' : `e.g. ${worst.title} ${worst.spent} of ${worst.limit.number} ${worst.limit.currency} per ${worst.every}`}.`)
+  const errors = input.checks.filter((check) => check.severity === 'error').length
+  lines.push(input.checks.length === 0
+    ? 'Nothing stands out in the books.'
+    : `Checks: ${String(input.checks.length)}${errors === 0 ? '' : `, ${String(errors)} of them errors`} — ${input.checks.slice(0, 3).map((check) => check.title).join('; ')}${input.checks.length > 3 ? '; …' : ''}.`)
+  lines.push(`${String(input.pending)} proposal(s) are waiting for the user. Tool groups: record ${input.groups.record ? 'on' : 'off'}, analysis ${input.groups.analysis ? 'on' : 'off'}.`)
+  lines.push('Next: finance_balances for detail, finance_due for dates, finance_report for a period, finance_checks for what to fix, finance_proposals for what is waiting.')
+  return lines.join('\n')
+}
+
+export function accountTypes(items: { name: string; description: string; recipes: string[] }[]): string {
+  if (items.length === 0) return 'The service lists no account types.'
+  return items.map((kind) => {
+    const recipes = kind.recipes.length > 0 ? `  recipes: ${kind.recipes.join(', ')}` : '  no recipes'
+    return `${kind.name} — ${kind.description}\n${recipes}`
+  }).join('\n')
 }
 
 export function accounts(items: AccountInfo[]): string {
@@ -147,6 +202,56 @@ export function proposal(change: Change): string {
 
 export function proposals(items: Change[]): string {
   return items.length === 0 ? 'No proposals.' : items.map(proposal).join('\n\n')
+}
+
+/** One posting of a change, already written the way the ledger will hold it. */
+export interface PostingRow {
+  account: string
+  amount: string
+}
+
+/** The operations a proposal can hold, as far as the page needs to know them. */
+interface Operation {
+  kind?: string
+  account?: unknown
+  type?: unknown
+  date?: unknown
+  amount?: Amount
+  transaction?: Transaction
+  operations?: unknown[]
+}
+
+const postingRow = (posting: Posting): PostingRow => ({
+  account: posting.account,
+  amount: posting.units == null ? '' : `${posting.units.number} ${posting.units.currency}`,
+})
+
+/**
+ * The postings a change would record, flattened for a two-column table: the id page and the
+ * approval card then show the same numbers instead of one table and one paragraph.
+ */
+export function postingRows(change: Change): PostingRow[] {
+  const operation = (change as unknown as { operation?: Operation }).operation
+  if (operation === undefined) return []
+  if (operation.kind === 'add_transaction' || operation.kind === 'update_transaction') {
+    return (operation.transaction?.postings ?? []).map(postingRow)
+  }
+  if (operation.kind === 'open_account') {
+    const type = typeof operation.type === 'string' ? ` (${operation.type})` : ''
+    return [{ account: String(operation.account ?? ''), amount: `open${type}` }]
+  }
+  if (operation.kind === 'close_account') {
+    return [{ account: String(operation.account ?? ''), amount: 'close' }]
+  }
+  if (operation.kind === 'reconcile') {
+    const amount = operation.amount as Amount | undefined
+    const held = amount === undefined ? '' : ` to ${amount.number} ${amount.currency}`
+    return [{ account: String(operation.account ?? ''), amount: `reconcile${held} on ${String(operation.date ?? '')}` }]
+  }
+  if (operation.kind === 'batch') {
+    return (operation.operations ?? []).flatMap((item: unknown) => postingRows({ operation: item } as unknown as Change))
+  }
+  return []
 }
 
 export function statements(items: any[]): string {

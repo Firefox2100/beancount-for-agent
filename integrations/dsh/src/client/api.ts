@@ -78,6 +78,8 @@ export interface DueItem {
 export interface PendingItem {
   ledger: string
   text: string
+  /** The postings the change would record, so the page can show the same table as the card. */
+  rows?: { account: string; amount: string }[]
   change: { id: string; created_at: string; note: string | null; caller: { actor: string; client_id: string | null } }
 }
 

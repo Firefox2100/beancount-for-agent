@@ -10,6 +10,7 @@ import hashlib
 import os
 import re
 import tempfile
+import unicodedata
 from pathlib import Path
 
 from beancount.core import data
@@ -36,6 +37,15 @@ def sniff(content: bytes) -> str | None:
     return None
 
 
+def _fold(name: str) -> str:
+    """A name that compares equal across case and across NFC/NFD: macOS stores file names decomposed."""
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+#: The same rule for callers outside this module, which match a receipt reference against file names.
+fold = _fold
+
+
 def resolve(root: Path, relative: str) -> Path:
     """The file a receipt path names, once it is known to sit in the documents folder and be a supported type."""
     parts = relative.split("/")
@@ -53,13 +63,14 @@ def describe(root: Path, path: Path, linked: set[str], used_by: dict[str, list[s
     content = path.read_bytes()
     relative = path.relative_to(root).as_posix()
     extension = sniff(content)
-    # Windows and macOS resolve `Lunch.JPG` and `lunch.jpg` to one file, so compare the names the same way.
-    folded = {name.casefold() for name in linked}
-    named = {name.casefold(): ids for name, ids in (used_by or {}).items()}
+    # Windows and macOS resolve `Lunch.JPG` and `lunch.jpg` to one file, and macOS may store the name decomposed,
+    # so compare the names the same way.
+    folded = {_fold(name) for name in linked}
+    named = {_fold(name): ids for name, ids in (used_by or {}).items()}
     return Receipt(
         path=relative, name=path.name, size=len(content), sha256=hashlib.sha256(content).hexdigest(),
-        kind=EXTENSIONS.get(extension or "", "other"), linked=relative.casefold() in folded or bool(named.get(path.name.casefold())),
-        transactions=named.get(path.name.casefold(), []),
+        kind=EXTENSIONS.get(extension or "", "other"), linked=_fold(relative) in folded or bool(named.get(_fold(path.name))),
+        transactions=named.get(_fold(path.name), []),
         added=dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC),
     )
 

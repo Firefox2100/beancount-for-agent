@@ -18,7 +18,7 @@ const change = {
   ] } },
 }
 
-async function setup(routes: Parameters<typeof stubService>[0], ledger: string | null = 'personal', attached?: { name: string; type: string; bytes: Uint8Array }) {
+async function setup(routes: Parameters<typeof stubService>[0], ledger: string | null = 'personal', attached?: { name: string; type: string; bytes: Uint8Array }, ask?: (request: any) => Promise<any>) {
   service = await stubService(routes)
   const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
   let state: BeancountView = { ...defaultLedgerState(), ledger, turns: 0 }
@@ -26,6 +26,7 @@ async function setup(routes: Parameters<typeof stubService>[0], ledger: string |
   const tools = financeTools({
     finance,
     ...(attached === undefined ? {} : { attachedImage: async () => attached }),
+    ...(ask === undefined ? {} : { ask: () => ask }),
     stateOf: () => state,
     update: async (_agent, patch) => { updates.push(patch); if (patch.ledger !== undefined) state = { ...state, ledger: patch.ledger } },
   })
@@ -61,6 +62,106 @@ describe('the finance tools', () => {
     expect(group('finance_due')).toBe('analysis')
     expect(group('finance_position')).toBe('analysis')
     expect(group('finance_open_items')).toBe('analysis')
+  })
+
+  it('orients in one read: the ledger, its accounts, what is due, budgets and what waits', async () => {
+    const { run } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'GET /agent/accounts': { body: [
+        { name: 'Assets:Barclays:Current', currencies: ['GBP'], recipes: [], details: {}, open_date: '2020-01-01' },
+        { name: 'Assets:BoC:Current', currencies: ['CNY'], recipes: [], details: {}, open_date: '2020-01-01' },
+        { name: 'Expenses:Food', currencies: ['GBP'], recipes: [], details: {}, open_date: '2020-01-01' },
+      ] },
+      'GET /agent/due': { body: [{ account: 'Liabilities:Barclays:Rewards', owed: { GBP: '722.54' }, due_date: '2026-12-03', autopay_from: 'Assets:Barclays:Current' }] },
+      'GET /agent/budgets': { body: [{ state: 'over', title: 'Food', spent: '320.00', limit: { number: '300', currency: 'GBP' }, every: 'month' }] },
+      'GET /agent/checks': { body: [{ severity: 'error', title: 'Assets:Barclays is not reconciled' }] },
+      'GET /agent/proposals': { body: [change] },
+    })
+    const text = await run('finance_overview')
+    expect(text).toMatch(/Ledger personal: 3 open accounts \(Assets 2, Expenses 1\), in CNY, GBP\./)
+    expect(text).toMatch(/Due within 30 days: Liabilities:Barclays:Rewards 722.54 GBP on 2026-12-03 \(autopay from Assets:Barclays:Current\)\./)
+    expect(text).toMatch(/Budgets: 1 \(1 over\), e\.g\. Food 320\.00 of 300 GBP per month\./)
+    expect(text).toMatch(/Checks: 1, 1 of them errors — Assets:Barclays is not reconciled\./)
+    expect(text).toMatch(/1 proposal\(s\) are waiting for the user\. Tool groups: record on, analysis off\./)
+    expect(service?.requests.at(-1)?.query).toBe('?ledger=personal&status=pending')
+  })
+
+  it('asks for a ledger instead of guessing when several exist', async () => {
+    const { run } = await setup({ 'GET /agent/ledgers': { body: [{ id: 'home', version: 'v' }, { id: 'work', version: 'v' }] } }, null)
+    expect(await run('finance_overview')).toMatch(/Several ledgers exist \(home, work\) and this conversation has not chosen one/)
+    expect(service?.requests).toHaveLength(1)
+  })
+
+  it('uses the only ledger when the conversation has not chosen one', async () => {
+    const { run } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'GET /agent/accounts': { body: [{ name: 'Assets:Bank:Current', currencies: ['GBP'], recipes: [], details: {}, open_date: '2020-01-01' }] },
+      'GET /agent/due': { body: [] },
+      'GET /agent/budgets': { body: [] },
+      'GET /agent/checks': { body: [] },
+      'GET /agent/proposals': { body: [] },
+    }, null)
+    expect(await run('finance_overview')).toMatch(/Ledger personal: 1 open account \(Assets 1\), in GBP\./)
+    expect(service?.requests[1]?.query).toBe('?ledger=personal')
+  })
+
+  it('proposes several entries as one batch the user approves in one go', async () => {
+    const batch = {
+      ...change,
+      id: 'c9',
+      operation: { kind: 'batch', operations: [
+        { kind: 'add_transaction', transaction: { date: '2026-11-26', payee: null, narration: 'Lunch', postings: [] } },
+        { kind: 'add_transaction', transaction: { date: '2026-11-26', payee: null, narration: 'Coffee', postings: [] } },
+      ] },
+    }
+    const { run } = await setup({ 'POST /ledgers/personal/changes': { status: 201, body: batch } })
+    const text = await run('finance_batch', {
+      items: [
+        { date: '2026-11-26', narration: 'Lunch', postings: [{ account: 'Expenses:Food', amount: '12.50 GBP' }, { account: 'Assets:Cash', amount: '-12.50 GBP' }] },
+        { date: '2026-11-26', narration: 'Coffee', postings: [{ account: 'Expenses:Food', amount: '3 GBP' }, { account: 'Assets:Cash', amount: '-3 GBP' }] },
+      ],
+      note: 'One shop, two lines',
+    })
+    const body = JSON.parse(service?.requests[0]?.body ?? '')
+    expect(body.operation.kind).toBe('batch')
+    expect(body.operation.operations).toHaveLength(2)
+    expect(body.operation.operations[0].transaction.postings[0]).toEqual({ account: 'Expenses:Food', units: '12.50 GBP' })
+    expect(body.note).toBe('One shop, two lines')
+    expect(text).toMatch(/waiting for the user to approve/)
+  })
+
+  it('refuses a batch with no entries or with a one-sided entry', async () => {
+    const { run } = await setup({})
+    await expect(run('finance_batch', { items: [] })).rejects.toThrow(/at least one entry/)
+    await expect(run('finance_batch', { items: [{ date: '2026-11-26', narration: 'Lunch', postings: [{ account: 'Expenses:Food', amount: '1 GBP' }] }] })).rejects.toThrow(/at least two postings/)
+    expect(service?.requests).toHaveLength(0)
+  })
+
+  it('shows the approval card in the same call when asked to', async () => {
+    const asked: any[] = []
+    const { run } = await setup({
+      'POST /agent/expenses': { status: 201, body: change },
+      'POST /ledgers/personal/changes/c1/approve': { body: { status: 'approved' } },
+    }, 'personal', undefined, async request => {
+      asked.push(request)
+      return { answers: [{ id: 'review-c1', selected: ['Approve'] }] }
+    })
+    const text = await run('finance_expense', { from_account: 'Cash', expense_account: 'Food', amount: '12.50 GBP', narration: 'Lunch', card: true })
+    expect(asked).toHaveLength(1)
+    expect(asked[0]?.questions[0]?.id).toBe('review-c1')
+    expect(text).toBe('Approved: approved. The ledger records it now.')
+  })
+
+  it('leaves the card out when it was not asked for, and when no question service is there', async () => {
+    const asked: any[] = []
+    const withAsk = await setup({ 'POST /agent/expenses': { status: 201, body: change } }, 'personal', undefined, async request => {
+      asked.push(request)
+      return { answers: [{ id: 'review-c1', selected: ['Approve'] }] }
+    })
+    expect(await withAsk.run('finance_expense', { from_account: 'Cash', expense_account: 'Food', amount: '12.50 GBP' })).toMatch(/waiting for the user to approve/)
+    expect(asked).toHaveLength(0)
+    const without = await setup({ 'POST /agent/expenses': { status: 201, body: change } })
+    expect(await without.run('finance_expense', { from_account: 'Cash', expense_account: 'Food', amount: '12.50 GBP', card: true })).toMatch(/waiting for the user to approve/)
   })
 
   it('send the session\'s ledger with each request and tell the model the proposal waits', async () => {
@@ -127,7 +228,7 @@ describe('the finance tools', () => {
     expect(await run('finance_statements', {})).toMatch(/march.ofx.*2 lines, 1 new\n {2}warning: the lines add up wrongly/)
     const lines = await run('finance_statements', { id: summary.id })
     expect(lines).toMatch(/1 {2}2026-03-02 {2}-12.50 {2}Cafe - Lunch\n2 {2}2026-03-03 {2}-5.00 {2}Tea {2}\[possible duplicate\]/)
-    expect(service?.requests[1]?.query).toBe('?ledger=personal&only_new=true')
+    expect(service?.requests[1]?.query).toBe('?ledger=personal&only_new=true&limit=40')
     const text = await run('finance_import', { id: summary.id, categories: { 1: 'Expenses:Food' }, default_account: 'Expenses:Other', include: [2] })
     expect(JSON.parse(service?.requests[2]?.body ?? '{}')).toEqual({ ledger: 'personal', categories: { 1: 'Expenses:Food' }, default_account: 'Expenses:Other', include: [2] })
     expect(text).toMatch(/waiting for the user to approve/)
@@ -142,7 +243,7 @@ describe('the finance tools', () => {
       'POST /agent/recurring/rent/proposal': { status: 201, body: change },
     })
     expect(await run('finance_recurring', {})).toMatch(/rent: Rent, every month on the 1st, 1200 GBP.*last paid 2026-10-02\n {2}overdue 2026-11-01/)
-    expect(await run('finance_recurring_suggestions', {})).toMatch(/Spotify: about 9.99 GBP every month.*seen 4 times/)
+    expect(await run('finance_recurring', { suggest: true })).toMatch(/Spotify: about 9.99 GBP every month.*seen 4 times/)
     const text = await run('finance_record_recurring', { item: 'rent', note: 'paid' })
     expect(JSON.parse(service?.requests[2]?.body ?? '{}')).toEqual({ ledger: 'personal', note: 'paid' })
     expect(text).toMatch(/waiting for the user to approve/)
@@ -170,7 +271,7 @@ describe('the finance tools', () => {
     expect(text).toMatch(/Food \(Expenses:Food\): ahead. About 180.00 of 300 GBP per month, 120.00 left, 14 days left/)
     expect(text).toMatch(/About 180.00 of 300 GBP/)
     expect(text).toMatch(/ends at 310.00; 8.57 a day is available; includes 20.00 EUR counted as 17.00 at about 0.85 \(approximate, today's rate\); also spent 15.00 CNY with no rate available, not counted/)
-    expect(await run('finance_budget_suggestions', {})).toMatch(/Expenses:Fun: averaged 52.00 a month over 3 of the last 3 months, so 60 GBP per month/)
+    expect(await run('finance_budgets', { suggest: true })).toMatch(/Expenses:Fun: averaged 52.00 a month over 3 of the last 3 months, so 60 GBP per month/)
   })
 
   it('show goals and checks as short text', async () => {

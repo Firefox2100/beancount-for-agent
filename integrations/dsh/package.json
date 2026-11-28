@@ -44,7 +44,9 @@
     "prepack": "tsdown",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
     "test": "pnpm run build && vitest run",
-    "sync:dsh": "node scripts/sync-dsh-ranges.mjs"
+    "sync:dsh": "node scripts/sync-dsh-ranges.mjs",
+    "skills:index": "node scripts/skill-index.mjs",
+    "skills:check": "node scripts/skill-index.mjs --check"
   },
   "files": [
     "icon.svg",

@@ -20,7 +20,7 @@ import { createRoutes, type CredentialStatus, type SessionHandle } from './route
 import { Config, settingsOf, type Accessors } from './settings.ts'
 import { applyChange, defaultLedgerState, fold, initialState, isGroup, viewSchema } from './state.ts'
 import { ledgerDomain } from './store.ts'
-import { financeTools, reviewTool } from './tools.ts'
+import { type CardAsk, financeTools, reviewTool } from './tools.ts'
 import type { BeancountView, LedgerState, StateRecord } from './types.ts'
 
 export { Config }
@@ -60,6 +60,9 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     await domain.close()
   }, 'dsh-beancount: ledger domain')
   const records = domain.table('sessions')
+  // Reserved row: the last ledger and groups any conversation in this profile settled on. A session id can never be
+  // this, so a new conversation inherits it instead of starting over with "which ledger?".
+  const LAST = 'last'
 
   const projection = await ctx.sessionProjections.register({
     key: 'beancount',
@@ -70,16 +73,21 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     wire: { viewSchema, view: state => state },
   })
 
-  /** A session's state: its stored record, plus what the projection derives from the log. */
+  /**
+   * A session's state: its stored record, plus what the projection derives from the log. A session that has recorded
+   * nothing yet inherits the last ledger used in the profile, so a new conversation does not start by asking which one.
+   */
   const stateOf = (session: Session): BeancountView => ({
-    ...(records.get(String(session.id)) ?? defaultLedgerState()),
+    ...(records.get(String(session.id)) ?? records.get(LAST) ?? defaultLedgerState()),
     turns: projection.stateOf(session).turns,
   })
 
   const write = async (session: Session, change: StateRecord): Promise<void> => {
     const key = String(session.id)
-    const current: LedgerState = records.get(key) ?? defaultLedgerState()
-    await records.put(key, applyChange(current, change))
+    const current: LedgerState = records.get(key) ?? records.get(LAST) ?? defaultLedgerState()
+    const next = applyChange(current, change)
+    await records.put(key, next)
+    await records.put(LAST, { ledger: next.ledger, groups: { ...next.groups } })
   }
 
   /**
@@ -102,12 +110,19 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     return { name: `attached.${extension}`, type: stored.ref.mediaType, bytes: stored.data }
   }
 
+  // What this deployment actually offers: a tool whose capability is missing is never registered, so the page must not
+  // list it either. The page reads this map from `/overview`.
+  const catalogue: Record<'core' | 'record' | 'analysis', string[]> = { core: [], record: [], analysis: [] }
+  // Set once the profile's question service is there, so a write tool can carry the card in the same call.
+  let askCard: CardAsk | undefined
   for (const { group, definition, needs } of financeTools({
     finance,
     attachedImage,
+    ask: () => askCard,
     stateOf: agent => stateOf(agent.session),
     update: (agent, change) => write(agent.session, change),
   })) {
+    if (needs === undefined || finance.can(needs)) catalogue[group].push(definition.name)
     ctx.tools.register(
       definition,
       group === 'core' && needs === undefined
@@ -119,11 +134,13 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
   // The card rides DSH's own user-question service, which every dsh-base profile mounts. Without it the tool is not
   // registered at all, and the dock page stays the only way to approve.
   ctx.inject(['userQuestions'], (scoped) => {
+    askCard = request => scoped.userQuestions.ask(request)
     const definition = reviewTool({
       finance,
       stateOf: agent => stateOf(agent.session),
-      ask: request => scoped.userQuestions.ask(request),
+      ask: askCard,
     })
+    if (!catalogue.core.includes(definition.name)) catalogue.core.push(definition.name)
     scoped.effect(() => scoped.tools.register(definition), 'dsh-beancount: review card')
   })
 
@@ -187,6 +204,7 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
   const routes = createRoutes({
     finance,
     credential,
+    tools: catalogue,
     session(id): SessionHandle | undefined {
       let session: Session | undefined
       try {

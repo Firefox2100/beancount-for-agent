@@ -11,6 +11,18 @@ export interface GuardOptions {
 const OWN_PREFIX = 'finance_'
 
 /**
+ * Tools that never touch the file system. Their arguments are a prompt, a note or a query meant for a model, a person
+ * or a service, so a ledger file name inside one cannot reach a ledger: refusing those calls would only block ordinary
+ * work and cost a retry. Everything else — the shell, the file tools, MCP servers and any name this guard has never
+ * heard of — is judged.
+ */
+const NOT_FILES = new Set([
+  'ask_user_question', 'compress', 'decompress', 'search_context', 'acp_status', 'todo_write',
+  'web_search', 'web_fetch', 'subagent', 'subagent_fork', 'workflow', 'present',
+  'list_agents', 'send_message', 'wait_agent', 'create_goal', 'get_goal', 'update_goal',
+])
+
+/**
  * The argument names that carry prose: a document being written, text being replaced, a message. Everything else is
  * searched, including argument names this guard has never heard of, so a tool with an unusual name for its command or
  * its target (`args`, `argv`, `source`, `destination`, `input`) is judged like any other. Only prose is exempt, so a
@@ -51,7 +63,7 @@ const collected = (value: unknown, key: string | undefined, found: string[]): vo
 
 /** The reason a call is refused, or undefined when it may go ahead. */
 export function judge(tool: string, args: unknown, options: GuardOptions): string | undefined {
-  if (tool.startsWith(OWN_PREFIX)) return undefined
+  if (tool.startsWith(OWN_PREFIX) || NOT_FILES.has(tool) || tool.startsWith('ontyra_') || tool.startsWith('schedule_')) return undefined
   const fields: string[] = []
   collected(args ?? null, undefined, fields)
   const hit = fields.some(field =>

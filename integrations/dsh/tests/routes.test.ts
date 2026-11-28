@@ -143,6 +143,42 @@ describe('dock routes', () => {
     expect(service?.requests.filter(request => request.path.endsWith('/changes')).every(request => request.query === '?status=pending')).toBe(true)
   })
 
+  it('tables the account proposals too, so nothing on the page is a paragraph', async () => {
+    const open = { ...pending('open', '2026-11-26T09:00:00Z'), operation: { kind: 'open_account', account: 'Expenses:Rent', type: 'expense', date: '2026-11-26' } }
+    const close = { ...pending('close', '2026-11-26T09:30:00Z'), operation: { kind: 'close_account', account: 'Expenses:Rent', date: '2026-11-26' } }
+    const check = { ...pending('check', '2026-11-26T10:00:00Z'), operation: { kind: 'reconcile', account: 'Assets:Cash', date: '2026-11-26', amount: { number: '12.50', currency: 'GBP' } } }
+    const { call } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'GET /ledgers/personal/changes': { body: [open, close, check] },
+    })
+    const result = await call('/pending')
+    expect(result.body.map((item: { rows: unknown }) => item.rows)).toEqual([
+      [{ account: 'Expenses:Rent', amount: 'open (expense)' }],
+      [{ account: 'Expenses:Rent', amount: 'close' }],
+      [{ account: 'Assets:Cash', amount: 'reconcile to 12.50 GBP on 2026-11-26' }],
+    ])
+  })
+
+  it('carries the postings as rows so the page can table them like the card does', async () => {
+    const booked = {
+      id: 'c3', ledger_id: 'personal', status: 'pending', note: null, created_at: '2026-11-26T10:00:00Z',
+      caller: { actor: 'agent', client_id: 'dsh', session_id: null },
+      operation: { kind: 'add_transaction', transaction: { date: '2026-11-26', payee: null, narration: 'Lunch', postings: [
+        { account: 'Expenses:Food', units: { number: '12.50', currency: 'GBP' } },
+        { account: 'Assets:Cash', units: { number: '-12.50', currency: 'GBP' } },
+      ] } },
+    }
+    const { call } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'GET /ledgers/personal/changes': { body: [booked] },
+    })
+    const result = await call('/pending')
+    expect(result.body[0].rows).toEqual([
+      { account: 'Expenses:Food', amount: '12.50 GBP' },
+      { account: 'Assets:Cash', amount: '-12.50 GBP' },
+    ])
+  })
+
   it('approve and reject as the user, with a JSON body the service requires', async () => {
     const { call } = await setup({
       'POST /ledgers/personal/changes/c1/approve': { body: { status: 'approved' } },
