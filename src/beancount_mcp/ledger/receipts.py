@@ -48,15 +48,29 @@ def resolve(root: Path, relative: str) -> Path:
     return path
 
 
-def describe(root: Path, path: Path, linked: set[str]) -> Receipt:
+def describe(root: Path, path: Path, linked: set[str], used_by: dict[str, list[str]] | None = None) -> Receipt:
     content = path.read_bytes()
     relative = path.relative_to(root).as_posix()
     extension = sniff(content)
     return Receipt(
         path=relative, name=path.name, size=len(content), sha256=hashlib.sha256(content).hexdigest(),
-        kind=EXTENSIONS.get(extension or "", "other"), linked=relative in linked,
+        kind=EXTENSIONS.get(extension or "", "other"), linked=relative in linked or bool((used_by or {}).get(path.name)),
+        transactions=(used_by or {}).get(path.name, []),
         added=dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC),
     )
+
+
+def used_by(entries: list) -> dict[str, list[str]]:
+    """For each file name, the ids of the transactions whose `document` notes name it."""
+    from beancount_mcp.ledger.read import transaction_id
+
+    found: dict[str, list[str]] = {}
+    for entry in entries:
+        if isinstance(entry, data.Transaction):
+            for key, value in entry.meta.items():
+                if key.startswith("document") and isinstance(value, str):
+                    found.setdefault(value, []).append(transaction_id(entry))
+    return found
 
 
 def linked_paths(entries: list, root: Path) -> set[str]:
@@ -116,4 +130,5 @@ def listing(root: Path, entries: list) -> list[Receipt]:
         return []
     linked = linked_paths(entries, root)
     files = [p for p in folder.rglob("*") if p.is_file() and p.suffix.lower().lstrip(".").replace("jpeg", "jpg") in EXTENSIONS]
-    return sorted((describe(root, p, linked) for p in files), key=lambda r: r.added, reverse=True)
+    uses = used_by(entries)
+    return sorted((describe(root, p, linked, uses) for p in files), key=lambda r: r.added, reverse=True)

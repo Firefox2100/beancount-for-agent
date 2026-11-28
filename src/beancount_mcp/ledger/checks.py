@@ -35,6 +35,15 @@ def checks(entries: list, accounts: list[AccountInfo], balances: dict[str, dict[
     for entry in entries:
         if isinstance(entry, data.Balance):
             last_balance[entry.account] = max(entry.date, last_balance.get(entry.account, entry.date))
+    for transaction in (e for e in entries if isinstance(e, data.Transaction)):
+        cleared = transaction.meta.get("cleared")
+        if isinstance(cleared, str):
+            try:
+                seen_on = dt.date.fromisoformat(cleared)
+            except ValueError:
+                continue
+            for posting in transaction.postings:
+                last_balance[posting.account] = max(seen_on, last_balance.get(posting.account, seen_on))
     last_used: dict[str, dt.date] = {}
     for transaction in transactions:
         for posting in transaction.postings:

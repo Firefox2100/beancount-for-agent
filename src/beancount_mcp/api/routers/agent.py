@@ -27,17 +27,22 @@ from beancount_mcp.models import (
     RecipeInfo,
     Transaction,
 )
-from beancount_mcp.models.common import Rate
+from beancount_mcp.models.common import Number, Rate
 from beancount_mcp.models.views import DueItem, FinancialPosition, OpenItems, PoolStatus, ReferenceRateStatus
 from beancount_mcp.models.imports import ImportReview, ImportSummary
 from beancount_mcp.models.declarative import RecipeDefinition
+from beancount_mcp.models.proposals import Proposal as AgentProposal
+from beancount_mcp.models.transactions import TransactionResults
 from beancount_mcp.models.receipts import ReceiptReading
 from beancount_mcp.models.recurring import RecurringStatus, RecurringSuggestion
 from beancount_mcp.models.budgets import BudgetStatus, BudgetSuggestion
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.goals import GoalStatus
+from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
+from beancount_mcp.models.tax import TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
-from beancount_mcp.recipes.helpers import Money
+from beancount_mcp.recipes.helpers import ExpenseSplit, Money
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -62,8 +67,9 @@ class Proposal(BaseModel):
 
 class ExpenseRequest(Proposal):
     from_account: str
-    expense_account: str
-    amount: Money
+    expense_account: str | None = Field(default=None, description="What it was spent on. Leave out when giving `splits`.")
+    amount: Money | None = Field(default=None, description="The whole amount. With `splits` it is optional, and if given it must equal what the parts add up to.")
+    splits: list[ExpenseSplit] | None = Field(default=None, description="Spread the expense over several accounts: each with its account and amount. They must add up to the amount on the receipt.")
     date: dt.date | None = None
     payee: str | None = None
     narration: str = ""
@@ -166,8 +172,22 @@ async def transactions(
     end: dt.date | None = None,
     tag: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-) -> list[Transaction]:
-    return await agent.search(ledger, text, account, start, end, tag, limit)
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TransactionResults:
+    """Matching transactions, a page at a time: pass `next_offset` as `offset` to continue."""
+    return await agent.search(ledger, text, account, start, end, tag, limit, offset)
+
+
+@router.get("/transactions/{transaction_id}")
+async def get_transaction(transaction_id: str, agent: AgentServiceDep, ledger: LedgerQuery = None) -> Transaction:
+    """One transaction by id."""
+    return await agent.transaction(ledger, transaction_id)
+
+
+@router.get("/proposals/{change_id}")
+async def get_proposal(change_id: str, agent: AgentServiceDep, ledger: LedgerQuery = None, full: bool = False) -> AgentProposal:
+    """One proposal by id. A large one comes back as a summary unless `full` is true."""
+    return await agent.proposal(ledger, change_id, full)
 
 
 @router.get("/recipes")
@@ -210,6 +230,39 @@ async def income_statement(
     return await agent.income_statement(ledger, start, end, account, depth, interval, compare)
 
 
+@router.post("/analytics/breakdown")
+async def breakdown(agent: AgentServiceDep, request: BreakdownRequest, ledger: LedgerQuery = None) -> Breakdown:
+    """Spending or income over chosen days (November of every year, the first week of each month against the last), grouped by account, payee, tag or time."""
+    return await agent.breakdown(ledger, request)
+
+
+@router.post("/analytics/forecast")
+async def forecast(agent: AgentServiceDep, request: ForecastRequest, ledger: LedgerQuery = None) -> Forecast:
+    """Expected balances over the coming days as a range, with planned items on their dates. Add one_offs to test a payment ("can I afford this?")."""
+    return await agent.forecast(ledger, request)
+
+
+@router.get("/analytics/patterns")
+async def patterns(
+    agent: AgentServiceDep, ledger: LedgerQuery = None, kind: Literal["anomalies", "trends", "seasonality"] = "anomalies",
+    account: str | None = None, depth: Annotated[int, Query(ge=1, le=8)] = 2,
+) -> Patterns:
+    """Unusually large entries, rising or falling categories, or seasonal ones."""
+    return await agent.patterns(ledger, kind, account, depth)
+
+
+@router.get("/tax")
+async def tax_summary(agent: AgentServiceDep, ledger: LedgerQuery = None, year: str | None = None) -> TaxSummary:
+    """A reference summary of a tax year (the current one by default): income by kind, tax paid, an estimate and allowance use. Not tax advice."""
+    return await agent.tax_summary(ledger, year)
+
+
+@router.get("/calculate")
+async def calculate(expression: str) -> dict:
+    """Work out a formula exactly (+ - * / and brackets, numbers only). Use it instead of adding up by hand."""
+    return _evaluate(expression)
+
+
 @router.get("/goals")
 async def goals(agent: AgentServiceDep, ledger: LedgerQuery = None) -> list[GoalStatus]:
     """Savings goals: saved, remaining and, with a deadline, what to put aside each month. Behind first."""
@@ -250,26 +303,26 @@ async def recurring_suggestions(agent: AgentServiceDep, ledger: LedgerQuery = No
 
 
 @router.get("/setup/{item}")
-async def setup(item: Literal["recipe", "recurring", "budget", "goal"], agent: AgentServiceDep, ledger: LedgerQuery = None) -> dict:
+async def setup(item: Literal["recipe", "recurring", "budget", "goal", "tax_mark"], agent: AgentServiceDep, ledger: LedgerQuery = None) -> dict:
     """What can be set up of this kind: the schema of one item and the items there now."""
     return await agent.setup(ledger, item)
 
 
 class SetupProposal(Proposal):
-    item: Literal["recipe", "recurring", "budget", "goal"]
+    item: Literal["recipe", "recurring", "budget", "goal", "tax_mark"]
     id: str = Field(description="The item's id. A recipe id is lowercase letters, digits and underscores.")
     value: dict[str, Any] | None = Field(default=None, description="The item as its schema describes it. Leave out to propose removing it.")
 
 
 @router.post("/setup", status_code=201)
-async def propose_setup(request: SetupProposal, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def propose_setup(request: SetupProposal, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     """Propose adding, changing or removing a recipe, recurring item, budget or goal. A person approves it; nothing changes until then."""
     return await agent.propose_setup(request.ledger, request.item, request.id, request.value, request.note, caller, None)
 
 
 class RecipePreview(Proposal):
     id: str
-    definition: RecipeDefinition
+    definition: RecipeDefinition | None = Field(default=None, description="A draft to try. Left out, the built-in or saved recipe with this id is used.")
     account: str
     params: dict[str, Any] = Field(default_factory=dict)
 
@@ -320,26 +373,26 @@ async def proposals(
     caller: AgentCaller,
     ledger: LedgerQuery = None,
     status: ChangeStatus | None = ChangeStatus.PENDING,
-) -> list[PendingChange]:
+) -> list[AgentProposal]:
     """Proposals made by this client. Other clients' drafts are not shown."""
     return await agent.pending(ledger, status, caller)
 
 
 @router.post("/proposals/{change_id}/withdraw")
-async def withdraw(change_id: str, request: WithdrawRequest, agent: AgentServiceDep) -> PendingChange:
+async def withdraw(change_id: str, request: WithdrawRequest, agent: AgentServiceDep) -> AgentProposal:
     return await agent.withdraw(request.ledger, change_id, request.note)
 
 
 @router.post("/expenses", status_code=201)
-async def record_expense(request: ExpenseRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def record_expense(request: ExpenseRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.expense(
         request.ledger, request.from_account, request.expense_account, request.amount, request.date,
-        request.payee, request.narration, request.note, caller, None, request.receipt,
+        request.payee, request.narration, request.note, caller, None, request.receipt, request.splits,
     )
 
 
 @router.post("/income", status_code=201)
-async def record_income(request: IncomeRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def record_income(request: IncomeRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.income(
         request.ledger, request.to_account, request.income_account, request.amount, request.date,
         request.payee, request.narration, request.note, caller, None, request.receipt,
@@ -347,7 +400,7 @@ async def record_income(request: IncomeRequest, agent: AgentServiceDep, caller: 
 
 
 @router.post("/transfers", status_code=201)
-async def record_transfer(request: TransferRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def record_transfer(request: TransferRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.transfer(
         request.ledger, request.from_account, request.to_account, request.amount, request.received, request.rate,
         request.date, request.narration, request.note, caller, None, request.receipt,
@@ -355,22 +408,61 @@ async def record_transfer(request: TransferRequest, agent: AgentServiceDep, call
 
 
 @router.post("/reconciliations", status_code=201)
-async def reconcile(request: ReconcileRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def reconcile(request: ReconcileRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.reconcile(
         request.ledger, request.account, request.amount, request.date, request.pad_account, request.note, caller, None
     )
 
 
 @router.post("/accounts/open", status_code=201)
-async def open_account(request: OpenAccountRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def open_account(request: OpenAccountRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.open_account(
         request.ledger, request.account, request.type, request.currencies, request.date, request.note, caller, None
     )
 
 
 @router.post("/accounts/close", status_code=201)
-async def close_account(request: CloseAccountRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def close_account(request: CloseAccountRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.close_account(request.ledger, request.account, request.date, request.note, caller, None)
+
+
+class StatementLineInput(BaseModel):
+    date: dt.date
+    amount: Number = Field(description="From the account holder's side: money in is positive, money out is negative. May be a formula.")
+    description: str = ""
+    payee: str | None = None
+    reference: str | None = Field(default=None, description="The bank's own id for it, when the document shows one.")
+
+
+class StatementSubmission(Proposal):
+    account: str
+    currency: str
+    lines: list[StatementLineInput] = Field(min_length=1)
+    opening_balance: Number | None = None
+    closing_balance: Number | None = Field(default=None, description="Give both balances when the document shows them: the lines must add up, which catches a misread page.")
+    start: dt.date | None = None
+    end: dt.date | None = None
+    label: str = Field(default="statement", description='What to call it, such as "Barclays March 2026".')
+    document: str | None = Field(default=None, description='The stored document you read it from, by path or file name, or "attached" for the one the user attached. Shown to the user beside the lines.')
+
+
+@router.post("/statements", status_code=201)
+async def submit_statement(request: StatementSubmission, agent: AgentServiceDep) -> ImportReview:
+    """Keep the lines of a statement you read from a document, to reconcile the account against it. The lines must add up from the opening to the closing balance."""
+    return await agent.submit_statement(
+        request.ledger, request.account, request.currency, [line.model_dump() for line in request.lines], request.opening_balance,
+        request.closing_balance, request.start, request.end, request.label, request.document,
+    )
+
+
+class ReconciliationProposal(Proposal):
+    assert_balance: bool = Field(default=False, description="Also assert the statement's closing balance. Only possible when everything matches.")
+
+
+@router.post("/imports/{import_id}/reconciliation/proposal", status_code=201)
+async def propose_reconciliation(import_id: str, request: ReconciliationProposal, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
+    """Propose marking the entries the statement confirms as cleared, for the user to approve."""
+    return await agent.propose_reconciliation(request.ledger, import_id, request.assert_balance, request.note, caller, None)
 
 
 class ImportProposal(Proposal):
@@ -382,7 +474,7 @@ class ImportProposal(Proposal):
 
 
 @router.post("/imports/{import_id}/proposal", status_code=201)
-async def propose_import(import_id: str, request: ImportProposal, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def propose_import(import_id: str, request: ImportProposal, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     """Propose the new lines of a statement as one batch for the user to approve."""
     return await agent.propose_import(
         request.ledger, import_id, request.categories, request.default_account, request.skip, request.include,
@@ -397,13 +489,13 @@ class RecurringProposal(Proposal):
 
 
 @router.post("/recurring/{item_id}/proposal", status_code=201)
-async def propose_recurring(item_id: str, request: RecurringProposal, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def propose_recurring(item_id: str, request: RecurringProposal, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     """Propose recording one occurrence of a recurring item."""
     return await agent.propose_recurring(request.ledger, item_id, request.amount, request.date, request.due, request.note, caller, None)
 
 
 @router.post("/actions", status_code=201)
-async def perform_action(request: ActionRequest, agent: AgentServiceDep, caller: AgentCaller) -> PendingChange:
+async def perform_action(request: ActionRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     """Propose a recipe action on an account. `params` follows the schema from `/agent/recipes`."""
     return await agent.propose_action(
         request.ledger, request.account, request.recipe, request.params, request.note, caller, None, request.receipt
@@ -413,7 +505,7 @@ async def perform_action(request: ActionRequest, agent: AgentServiceDep, caller:
 @router.post("/transactions/{transaction_id}/amend", status_code=201)
 async def amend_transaction(
     transaction_id: str, request: AmendRequest, agent: AgentServiceDep, caller: AgentCaller
-) -> PendingChange:
+) -> AgentProposal:
     """Propose correcting a recorded transaction's date, payee, narration or tags."""
     return await agent.amend_transaction(
         request.ledger, transaction_id, request.date, request.payee, request.narration, request.tags,
@@ -424,6 +516,17 @@ async def amend_transaction(
 @router.post("/transactions/{transaction_id}/deletion", status_code=201)
 async def delete_transaction(
     transaction_id: str, request: Proposal, agent: AgentServiceDep, caller: AgentCaller
-) -> PendingChange:
+) -> AgentProposal:
     """Propose removing a recorded transaction."""
     return await agent.delete_transaction(request.ledger, transaction_id, request.note, caller, None)
+
+
+def _evaluate(expression: str) -> dict:
+    from beancount_mcp.calc import CalcError, evaluate
+    from beancount_mcp.ledger.errors import RecipeError
+
+    try:
+        result = evaluate(expression)
+    except CalcError as error:
+        raise RecipeError(str(error)) from error
+    return {"expression": result.expression, "value": format(result.value, "f"), "exact": format(result.exact.normalize(), "f"), "places": result.places}

@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from beancount_mcp.ledger import profile_items, receipts
+from beancount_mcp.ledger import splits as splits_logic
 from beancount_mcp.ledger.profile import ProfileStore
 from datetime import UTC, datetime
 
@@ -24,6 +25,7 @@ from beancount_mcp.models import (
     DeleteTransaction,
     Operation,
     PendingChange,
+    Provenance,
     SetProfileItem,
     SubmitChangeRequest,
     UpdateDirective,
@@ -33,6 +35,18 @@ from beancount_mcp.models import (
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _provenance(request: SubmitChangeRequest, source: ActionRequest | None) -> Provenance | None:
+    """What the caller said about where this came from, or what the request itself shows."""
+    given = request.provenance
+    if given is None and source is not None:
+        given = Provenance(kind="recipe", ref=source.recipe)
+    if given is None and request.receipts:
+        given = Provenance(kind="receipt")
+    if given is not None and request.receipts and not given.receipts:
+        given = given.model_copy(update={"receipts": list(request.receipts)})
+    return given
 
 
 def _target_id(operation: Operation) -> str | None:
@@ -90,6 +104,8 @@ class ChangeService:
             raise VersionRequired("submit changes with the ledger version you last saw (If-Match)")
         ledger = self._store.open(ledger_id)
         operation, source = self._operation_of(ledger_id, request)
+        if request.splits:
+            operation = splits_logic.apply(operation, request.splits, request.splits[0].account)
         if request.receipts:
             operation = receipts.attach(operation, request.receipts, ledger.root)
         store = PendingStore(ledger.root)
@@ -108,6 +124,7 @@ class ChangeService:
                 caller=caller,
                 note=request.note,
                 source=source,
+                provenance=_provenance(request, source),
                 created_at=_now(),
                 target_fingerprint=_fingerprint(ledger, operation),
             )

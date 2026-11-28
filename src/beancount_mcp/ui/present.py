@@ -1,5 +1,6 @@
 """Turn a stored operation into something a person can check before approving it."""
 
+import datetime as dt
 from dataclasses import dataclass, field
 
 from beancount_mcp.models import Operation
@@ -83,6 +84,11 @@ def _profile_block(operation) -> Block:
     title = f"{verb} {operation.item} {operation.id}"
     if operation.value is None:
         return Block(title, lines=["This only changes how the ledger is treated, not its entries."])
+    if operation.item == "tax_mark":
+        from beancount_mcp.models.tax import KIND_HELP
+
+        kind = operation.value.get("kind", "")
+        return Block(f"{verb} the tax mark of {operation.id}", lines=[f"counts as: {kind} ({KIND_HELP.get(kind, '')})", *([f"note: {operation.value['note']}"] if operation.value.get("note") else [])])
     if operation.item == "recipe":
         try:
             lines = declarative.summary(RecipeDefinition.model_validate(operation.value))
@@ -112,6 +118,11 @@ def describe(operation: Operation) -> list[Block]:
             return [Block(f"Attach receipt {operation.path.rsplit('/', 1)[-1]} to {operation.id}", receipt=operation.path)]
         case "set_profile_item":
             return [_profile_block(operation)]
+        case "clear_entries":
+            lines = [f"each gets a cleared note dated {operation.cleared_on}"]
+            if operation.closing_balance is not None:
+                lines.append(f"asserts {grouped(operation.closing_balance.number)} {operation.closing_balance.currency} on {operation.cleared_on + dt.timedelta(days=1)}")
+            return [Block(f"Mark {len(operation.ids)} entr{'y' if len(operation.ids) == 1 else 'ies'} of {operation.account} cleared by a statement", lines=lines)]
         case "set_option":
             return [Block(f"{'Clear' if operation.remove else 'Set'} the ledger option {operation.name}" + ("" if operation.remove and operation.name != "operating_currency" else f": {operation.value}"))]
         case "open_account":

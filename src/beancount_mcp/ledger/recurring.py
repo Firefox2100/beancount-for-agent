@@ -60,7 +60,7 @@ def _moved(transaction: Transaction, account: str, currency: str) -> Decimal:
     return sum((p.units.number for p in transaction.postings if p.account == account and p.units and p.units.currency == currency), Decimal(0))
 
 
-def _candidates(rid: str, item: Recurring, transactions: list[Transaction]) -> list[Transaction]:
+def candidates(rid: str, item: Recurring, transactions: list[Transaction]) -> list[Transaction]:
     return [
         t for t in transactions
         if {item.from_account, item.to_account} <= {p.account for p in t.postings}
@@ -69,13 +69,13 @@ def _candidates(rid: str, item: Recurring, transactions: list[Transaction]) -> l
 
 
 def status(rid: str, item: Recurring, transactions: list[Transaction], today: dt.date, within_days: int, lookback_days: int) -> RecurringStatus:
-    candidates = _candidates(rid, item, transactions)
+    matching = candidates(rid, item, transactions)
     claimed: set[str] = set()
     open_dates = []
     for due in dates(item, today - dt.timedelta(days=lookback_days), today + dt.timedelta(days=within_days)):
-        exact = next((t for t in candidates if t.id not in claimed and t.meta.get("recurring") == rid and t.meta.get("due") == due.isoformat()), None)
+        exact = next((t for t in matching if t.id not in claimed and t.meta.get("recurring") == rid and t.meta.get("due") == due.isoformat()), None)
         loose = next((
-            t for t in sorted(candidates, key=lambda t: t.date)
+            t for t in sorted(matching, key=lambda t: t.date)
             if t.id not in claimed and "recurring" not in t.meta and due - dt.timedelta(days=EARLY_DAYS) <= t.date <= due + dt.timedelta(days=LATE_DAYS)
         ), None)
         match = exact or loose
@@ -87,7 +87,7 @@ def status(rid: str, item: Recurring, transactions: list[Transaction], today: dt
     return RecurringStatus(
         id=rid, title=item.title, schedule=schedule_text(item), from_account=item.from_account, to_account=item.to_account,
         amount=item.amount, variable=item.variable, payee=item.payee, narration=item.narration, next_due=upcoming[0] if upcoming else None,
-        last_paid=max((t.date for t in candidates), default=None),
+        last_paid=max((t.date for t in matching), default=None),
         occurrences=[Occurrence(date=d, status="overdue" if d < today else "due" if d == today else "upcoming") for d in open_dates],
     )
 

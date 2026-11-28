@@ -45,6 +45,7 @@ class GoalStatus(BaseModel):
     needed_monthly: str | None = Field(default=None, description="What has to be put aside each month to arrive on time.")
     planned_monthly: Amount | None = None
     projected: dt.date | None = Field(default=None, description="When the target is reached at the planned monthly amount.")
+    overlaps: list[str] = Field(default_factory=list, description="Other goals that count some of the same accounts, so the same money is counted towards both.")
     state: Literal["reached", "on_track", "behind", "open"] = Field(
         description="reached; on_track: the plan arrives on time; behind: it does not, or there is no plan and time is short; open: no deadline."
     )

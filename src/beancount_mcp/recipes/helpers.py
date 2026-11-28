@@ -13,12 +13,19 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from pydantic import BaseModel, Field
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import MissingSetting, RecipeError, UnresolvedCurrency
 from beancount_mcp.models import Posting
 from beancount_mcp.models.common import AccountName, Amount, Number
 
 Money = Amount | Number
 """An amount, text like "12.50 USD", a formula like "18.65 + 6.60 GBP", or a bare number or formula when the currency is unambiguous."""
+
+class ExpenseSplit(BaseModel):
+    """One part of an expense spread over several accounts."""
+
+    account: str = Field(description="What this part was spent on, such as Expenses:Food or just Groceries.")
+    amount: Money = Field(description="This part's amount, in the same currency as the others. May be a formula.")
+
 
 RATE_DESCRIPTION = "Units of the other amount's currency per one unit of this one. Use instead of giving the other amount."
 
@@ -34,7 +41,7 @@ def amount_of(value: Money, currencies: Sequence[str], label: str) -> Amount:
     elif len(currencies) == 1:
         amount = Amount(number=value, currency=currencies[0])
     else:
-        raise RecipeError(f'{label}: give the currency too, for example "{value} USD"')
+        raise UnresolvedCurrency(f'{label}: give the currency too, for example "{value} USD"', field=label, currencies=list(currencies))
     if amount.number == 0:
         raise RecipeError(f"{label} must not be zero")
     return Amount(number=abs(amount.number), currency=amount.currency)

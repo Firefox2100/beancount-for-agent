@@ -5,11 +5,28 @@ from pathlib import Path
 
 import tomli_w
 
-from beancount_mcp.ledger.errors import StaleVersion
+from beancount_mcp.ledger.errors import StaleVersion, UnsupportedProfile
 from beancount_mcp.ledger.sidecar import sidecar_dir
 from beancount_mcp.models import Profile
+from beancount_mcp.models.profile import PROFILE_SCHEMA
 
 PROFILE_FILE = "profile.toml"
+
+
+def migrate(raw: dict) -> dict:
+    """Bring a profile read from disk up to the current format. A file with no version is version 1.
+
+    Each step takes the file of one version and returns the next. There are none yet: this is where they go.
+    """
+    version = raw.get("schema_version", 1)
+    if not isinstance(version, int) or version < 1:
+        raise UnsupportedProfile(f"the profile declares schema_version {version!r}, which is not a version")
+    if version > PROFILE_SCHEMA:
+        raise UnsupportedProfile(
+            f"the profile is format version {version} but this service understands up to {PROFILE_SCHEMA}: update the service "
+            "rather than editing it, or the settings in it could be dropped on the next save"
+        )
+    return {**raw, "schema_version": PROFILE_SCHEMA}
 
 
 class ProfileStore:
@@ -20,7 +37,7 @@ class ProfileStore:
 
     def load(self) -> tuple[Profile, str]:
         data = self._path.read_bytes() if self._path.is_file() else b""
-        profile = Profile.model_validate(tomllib.loads(data.decode())) if data else Profile()
+        profile = Profile.model_validate(migrate(tomllib.loads(data.decode()))) if data else Profile()
         return profile, hashlib.sha256(data).hexdigest()
 
     def save(self, profile: Profile, expected_version: str | None) -> str:

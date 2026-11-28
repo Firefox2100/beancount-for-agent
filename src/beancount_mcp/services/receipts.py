@@ -55,7 +55,8 @@ class ReceiptService:
         def run() -> Receipt:
             ledger = self._store.open(ledger_id)
             path = receipts.save(ledger.root, filename, content, self._max_bytes)
-            return receipts.describe(ledger.root, ledger.root / path, receipts.linked_paths(ledger.load()[0], ledger.root))
+            entries = ledger.load()[0]
+            return receipts.describe(ledger.root, ledger.root / path, receipts.linked_paths(entries, ledger.root), receipts.used_by(entries))
 
         return await asyncio.to_thread(run)
 
@@ -134,6 +135,7 @@ class ReceiptService:
                     except OcrUnavailable as error:
                         raise ReceiptRefused(str(error)) from None
                     cache.put(key, reading)
-            return reading.model_copy(update={"images_sent": bool(pictures)}), pictures
+            linked_to = receipts.used_by(self._store.open(ledger_id).load()[0]).get(path.rsplit("/", 1)[-1], [])
+            return reading.model_copy(update={"images_sent": bool(pictures), "linked_to": linked_to}), pictures
 
         return await asyncio.to_thread(run)

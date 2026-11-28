@@ -47,6 +47,14 @@ This is the case the recipes were built against. A card can hold balances in two
 
 Autopay is configuration, not a scheduler: the profile records the source account and the due day, and a harness polls [`get_due`](views.md) and proposes the payment. The service never runs jobs. See [Worked examples](../guides/worked-examples.md).
 
+## Splitting an expense
+
+A payment that covers several kinds of things, such as a supermarket receipt with groceries, household items and a gift, can be recorded as one transaction spread over several expense accounts. `record_expense` takes `splits`: each part has an account and an amount. For example, food £10.45 and household £5.35 for a £15.80 payment.
+
+- **The parts must add up.** If you also give the total it must equal them, and the proposal is refused otherwise, saying what to check against the receipt. Leave the total out and it is the sum of the parts. Each part may be a formula, so an agent writes each as its items added up and the service does the arithmetic.
+- **Everything else is the recipe's.** The card, the currency and the billing logic of the account the money came from are exactly what a single expense would do; only the one expense line becomes several. It works for any account that pays, including cards in other currencies.
+- **One currency.** All the parts are in the currency of the payment.
+
 ## Open items
 
 A reimbursement claim, a loan to a person, an invoice and a bill to pay are one mechanism. One transaction opens an item on a `receivable` or `payable` account, and a later one settles it. Both carry a Beancount **link** (`^claim-a1b2c3`), so you see the same matching in Fava.
@@ -88,4 +96,4 @@ A recipe can be written as data instead of code. It names its parameters and the
 
 A definition is checked when it is saved: parameters used must exist, amounts must be amount parameters, it cannot reuse a built-in recipe's id, and a parameter a posting needs cannot be optional. The profile also warns when a definition names an account that is not open.
 
-You define one with `PUT /ledgers/{id}/recipe-definitions/{id}`, and try it first with `POST .../preview`, which shows the transaction it would record without saving or writing anything. An agent drafts one with `preview_recipe` and `propose_setup`: see [Setting things up](setup.md).
+You define one with `PUT /ledgers/{id}/recipe-definitions/{id}`, and try it first with `POST .../preview`, which shows the transaction it would record without saving or writing anything. An agent can also try a built-in or saved recipe the same way (`preview_recipe` with its id and no definition), to look before proposing. An agent drafts one with `preview_recipe` and `propose_setup`: see [Setting things up](setup.md).

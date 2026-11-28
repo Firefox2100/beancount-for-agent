@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     port: int = 8000
     mcp_enabled: bool = False
     mcp_raw_transactions: bool = False
+    mcp_tool_groups: str = "all"
     agent_approval_required: bool = True
     auth_token: SecretStr | None = None
     import_max_bytes: int = 5_000_000

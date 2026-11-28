@@ -5,6 +5,7 @@ wrappers over this class.
 """
 
 import asyncio
+from functools import wraps
 import datetime as dt
 from typing import Any
 
@@ -34,25 +35,33 @@ from beancount_mcp.models import (
     RecipeInfo,
     SubmitChangeRequest,
     Transaction,
+    TransactionResults,
     TransactionInput,
     UpdateTransaction,
 )
 from beancount_mcp.models.common import Amount
 from beancount_mcp.models.views import DueItem, FinancialPosition, OpenItems, PoolStatus, ReferenceRateStatus
-from beancount_mcp.recipes.helpers import Money, amount_of
+from beancount_mcp.ledger.splits import total_of as split_total
+from beancount_mcp.models.changes import SplitLine
+from beancount_mcp.recipes.helpers import ExpenseSplit, Money, amount_of
 from beancount_mcp.services.actions import ActionService
-from beancount_mcp.models.imports import ImportReview, ImportSummary
+from beancount_mcp.models.proposals import Proposal, brief
+from beancount_mcp.models.imports import ImportReview, ImportSummary, Statement, StatementLine
 from beancount_mcp.models.budgets import BudgetStatus, BudgetSuggestion
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.goals import GoalStatus
+from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
+from beancount_mcp.models.tax import TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
 from beancount_mcp.models.recurring import RecurringStatus, RecurringSuggestion
 from beancount_mcp.services.changes import ChangeService
 from beancount_mcp.ledger import profile_items
-from beancount_mcp.models import SetProfileItem
+from beancount_mcp.models import Provenance, SetProfileItem
 from beancount_mcp.models.declarative import RecipeDefinition
 from beancount_mcp.services.imports import ImportService
 from beancount_mcp.services.profiles import ProfileService
+from beancount_mcp.services.reconciliation import ReconciliationService
 from beancount_mcp.services.receipts import ReceiptAccess, ReceiptService
 from beancount_mcp.services.ledgers import LedgerService
 from beancount_mcp.services.resolve import resolve_account, resolve_params
@@ -60,6 +69,17 @@ from beancount_mcp.services.views import ViewService
 
 CASH_KINDS = {"checking", "savings", "cash", "ewallet"}
 FUNDING_ROOTS = ("Assets", "Liabilities")
+
+
+def briefed(function):
+    """Return what an agent is shown of a proposal: a summary, and the whole operation only when it is small."""
+
+    @wraps(function)
+    async def wrapper(*args, **kwargs):
+        result = await function(*args, **kwargs)
+        return [brief(change) for change in result] if isinstance(result, list) else brief(result)
+
+    return wrapper
 
 
 class AgentService:
@@ -73,6 +93,7 @@ class AgentService:
         imports: ImportService,
         receipts: ReceiptService,
         profiles: ProfileService,
+        reconciliation: ReconciliationService,
     ):
         self._store = store
         self._ledgers = ledgers
@@ -82,6 +103,7 @@ class AgentService:
         self._imports = imports
         self._receipts = receipts
         self._profiles = profiles
+        self._reconciliation = reconciliation
 
     async def resolve_ledger(self, ledger: str | None) -> str:
         """The named ledger, or the only one when there is exactly one."""
@@ -121,14 +143,24 @@ class AgentService:
 
     async def search(
         self, ledger: str | None, text: str | None, account: str | None, start: dt.date | None,
-        end: dt.date | None, tag: str | None, limit: int,
-    ) -> list[Transaction]:
+        end: dt.date | None, tag: str | None, limit: int, offset: int = 0,
+    ) -> TransactionResults:
         ledger_id = await self.resolve_ledger(ledger)
         account = await self.lookup(ledger_id, account, subtree=True)
+        size = min(limit, 100)
         page = await self._ledgers.list_transactions(
-            ledger_id, account=account, start=start, end=end, text=text, tag=tag, limit=min(limit, 100)
+            ledger_id, account=account, start=start, end=end, text=text, tag=tag, limit=size, offset=offset
         )
-        return page.items
+        more = offset + len(page.items) < page.total
+        return TransactionResults(total=page.total, offset=offset, next_offset=offset + len(page.items) if more else None, items=page.items)
+
+    async def transaction(self, ledger: str | None, transaction_id: str) -> Transaction:
+        """One transaction by its id, which also appears in checks, open items, import matches and proposals."""
+        return await self._ledgers.get_transaction(await self.resolve_ledger(ledger), transaction_id)
+
+    async def proposal(self, ledger: str | None, change_id: str, full: bool = False) -> Proposal:
+        """One proposal by id, with its whole operation when asked or when it is small."""
+        return brief(await self._changes.get(await self.resolve_ledger(ledger), change_id), full)
 
     async def recipes(self, ledger: str | None, account: str) -> list[RecipeInfo]:
         ledger_id = await self.resolve_ledger(ledger)
@@ -151,8 +183,9 @@ class AgentService:
         return await self._imports.summaries(await self.resolve_ledger(ledger))
 
     async def import_review(self, ledger: str | None, import_id: str, only_new: bool, limit: int) -> ImportReview:
-        return await self._imports.review(await self.resolve_ledger(ledger), import_id, only_new, limit)
+        return await self._reconciliation.review(await self.resolve_ledger(ledger), import_id, only_new, limit)
 
+    @briefed
     async def propose_import(
         self, ledger: str | None, import_id: str, categories: dict[int, str], default_account: str | None,
         skip: list[int], include: list[int], assert_balance: bool, note: str | None, caller: Caller, version: str | None,
@@ -173,6 +206,26 @@ class AgentService:
         prefix = await self.lookup(ledger_id, account, subtree=True)
         return await self._views.income_statement(ledger_id, start, end, depth, prefix, interval, compare)
 
+    async def breakdown(self, ledger: str | None, request: BreakdownRequest) -> Breakdown:
+        ledger_id = await self.resolve_ledger(ledger)
+        if request.account:
+            request = request.model_copy(update={"account": await self.lookup(ledger_id, request.account, subtree=True)})
+        return await self._views.breakdown(ledger_id, request)
+
+    async def forecast(self, ledger: str | None, request: ForecastRequest) -> Forecast:
+        ledger_id = await self.resolve_ledger(ledger)
+        if request.accounts:
+            request = request.model_copy(update={"accounts": [await self.lookup(ledger_id, name, subtree=True) for name in request.accounts]})
+        return await self._views.forecast(ledger_id, request)
+
+    async def patterns(self, ledger: str | None, kind: str, account: str | None, depth: int) -> Patterns:
+        ledger_id = await self.resolve_ledger(ledger)
+        prefix = await self.lookup(ledger_id, account, subtree=True) if account else None
+        return await self._views.patterns(ledger_id, kind, prefix, depth)
+
+    async def tax_summary(self, ledger: str | None, year: str | None) -> TaxSummary:
+        return await self._views.tax_summary(await self.resolve_ledger(ledger), year)
+
     async def goals(self, ledger: str | None) -> list[GoalStatus]:
         return await self._views.goals(await self.resolve_ledger(ledger))
 
@@ -191,6 +244,7 @@ class AgentService:
     async def recurring_suggestions(self, ledger: str | None) -> list[RecurringSuggestion]:
         return await self._views.recurring_suggestions(await self.resolve_ledger(ledger))
 
+    @briefed
     async def propose_recurring(
         self, ledger: str | None, item: str, amount: Money | None, date: dt.date | None, due: dt.date | None,
         note: str | None, caller: Caller, version: str | None,
@@ -215,7 +269,10 @@ class AgentService:
             ],
             meta={"recurring": item, "due": due_date.isoformat()},
         )
-        return await self.propose_operation(ledger_id, AddTransaction(transaction=transaction), note, caller, version)
+        return await self.propose_operation(
+            ledger_id, AddTransaction(transaction=transaction), note, caller, version,
+            provenance=Provenance(kind="recurring", ref=item, detail=f"due {due_date}"),
+        )
 
     @property
     def receipt_access(self) -> ReceiptAccess:
@@ -240,15 +297,39 @@ class AgentService:
             "current": {key: value.model_dump(mode="json", exclude_none=True) for key, value in current.items()},
         }
 
+    @briefed
     async def propose_setup(
         self, ledger: str | None, item: str, item_id: str, value: dict | None, note: str | None, caller: Caller, version: str | None
     ) -> PendingChange:
         operation = SetProfileItem(item=item, id=item_id, value=value)  # type: ignore[arg-type]
-        return await self.propose_operation(ledger, operation, note, caller, version)
+        return await self.propose_operation(ledger, operation, note, caller, version, provenance=Provenance(kind="setup", ref=f"{item}:{item_id}"))
 
-    async def preview_recipe(self, ledger: str | None, recipe_id: str, definition: RecipeDefinition, account: str, params: dict) -> Operation:
+    async def preview_recipe(self, ledger: str | None, recipe_id: str, definition: RecipeDefinition | None, account: str, params: dict) -> Operation:
         ledger_id = await self.resolve_ledger(ledger)
-        return await self._actions.preview(ledger_id, recipe_id, definition, await self._find(ledger_id, account), resolve_params(await self._ledgers.list_accounts(ledger_id), params))
+        accounts = await self._ledgers.list_accounts(ledger_id)
+        found, resolved = await self._find(ledger_id, account), resolve_params(accounts, params)
+        if definition is None:
+            return await self._actions.preview_existing(ledger_id, found, recipe_id, resolved)
+        return await self._actions.preview(ledger_id, recipe_id, definition, found, resolved)
+
+    @briefed
+    async def propose_reconciliation(
+        self, ledger: str | None, import_id: str, assert_balance: bool, note: str | None, caller: Caller, version: str | None
+    ) -> PendingChange:
+        return await self._reconciliation.propose(await self.resolve_ledger(ledger), import_id, assert_balance, note, caller, version)
+
+    async def submit_statement(
+        self, ledger: str | None, account: str, currency: str, lines: list, opening_balance, closing_balance,
+        start: dt.date | None, end: dt.date | None, label: str, document: str | None,
+    ) -> ImportReview:
+        """Lines an agent read from a statement document, kept so they can be reconciled and imported. The arithmetic must hold."""
+        ledger_id = await self.resolve_ledger(ledger)
+        statement = Statement(
+            format="agent", currency=currency.upper(), opening_balance=opening_balance, closing_balance=closing_balance,
+            start=start, end=end, lines=[StatementLine(**line) for line in lines],
+        )
+        found = await self._find(ledger_id, account)
+        return await self._reconciliation.submit(ledger_id, found, statement, label, document)
 
     async def reference_rate_status(self) -> ReferenceRateStatus:
         return await self._views.reference_rate_status()
@@ -268,9 +349,10 @@ class AgentService:
     async def _find(self, ledger_id: str, name: str, roots: tuple[str, ...] | None = None) -> str:
         return resolve_account(await self._ledgers.list_accounts(ledger_id), name, roots)
 
+    @briefed
     async def propose_action(
         self, ledger: str | None, account: str, recipe: str, params: dict[str, Any], note: str | None,
-        caller: Caller, version: str | None, receipt: str | None = None,
+        caller: Caller, version: str | None, receipt: str | None = None, splits: list[SplitLine] | None = None,
     ) -> PendingChange:
         ledger_id = await self.resolve_ledger(ledger)
         accounts = await self._ledgers.list_accounts(ledger_id)
@@ -278,16 +360,17 @@ class AgentService:
         params = resolve_params(accounts, params)
         request = SubmitChangeRequest(
             action=ActionRequest(account=account, recipe=recipe, params=params), note=note,
-            receipts=await self._receipt_paths(ledger_id, receipt),
+            receipts=await self._receipt_paths(ledger_id, receipt), splits=splits or [],
         )
         return await self.submit(ledger_id, request, caller, version)
 
+    @briefed
     async def propose_operation(
         self, ledger: str | None, operation: Operation, note: str | None, caller: Caller, version: str | None,
-        receipt: str | None = None,
+        receipt: str | None = None, provenance: Provenance | None = None,
     ) -> PendingChange:
         ledger_id = await self.resolve_ledger(ledger)
-        request = SubmitChangeRequest(operation=operation, note=note, receipts=await self._receipt_paths(ledger_id, receipt))
+        request = SubmitChangeRequest(operation=operation, note=note, receipts=await self._receipt_paths(ledger_id, receipt), provenance=provenance)
         return await self.submit(ledger_id, request, caller, version)
 
     async def lookup(self, ledger: str | None, name: str | None, subtree: bool = False) -> str | None:
@@ -309,22 +392,40 @@ class AgentService:
             raise RecipeError(f"account {account} is not open")
         return info.type, info
 
+    @briefed
     async def expense(
-        self, ledger: str | None, from_account: str, expense_account: str, amount: Money,
+        self, ledger: str | None, from_account: str, expense_account: str | None, amount: Money | None,
         date: dt.date | None, payee: str | None, narration: str, note: str | None, caller: Caller, version: str | None,
-        receipt: str | None = None,
+        receipt: str | None = None, splits: list[ExpenseSplit] | None = None,
     ) -> PendingChange:
         ledger_id = await self.resolve_ledger(ledger)
         from_account = await self._find(ledger_id, from_account, FUNDING_ROOTS)
-        expense_account = await self._find(ledger_id, expense_account, ("Expenses",))
         kind, info = await self._kind(ledger_id, from_account)
+        parts: list[SplitLine] = []
+        if splits:
+            if len(splits) < 2:
+                raise RecipeError("a split has at least two parts: give one expense_account and an amount for a single expense")
+            for part in splits:
+                parts.append(SplitLine(account=await self._find(ledger_id, part.account, ("Expenses",)), amount=amount_of(part.amount, info.currencies, f"amount of {part.account}")))
+            total = split_total(parts)
+            if amount is not None:
+                given = amount_of(amount, info.currencies, "amount")
+                if (given.number, given.currency) != (total.number, total.currency):
+                    raise RecipeError(f"the parts add up to {total.number} {total.currency} but the amount is {given.number} {given.currency}: one of them is wrong, check against the receipt")
+            amount, expense_account = total, parts[0].account
+        elif expense_account is None or amount is None:
+            raise RecipeError("give an expense_account and an amount, or splits to spread it over several accounts")
+        else:
+            expense_account = await self._find(ledger_id, expense_account, ("Expenses",))
         params = _clean({"expense_account": expense_account, "amount": amount, "date": date, "payee": payee, "narration": narration})
         recipe = "spend" if kind in CASH_KINDS else "purchase" if kind == "credit_card" else None
         if recipe:
-            return await self.propose_action(ledger_id, from_account, recipe, params, note, caller, version, receipt)
+            return await self.propose_action(ledger_id, from_account, recipe, params, note, caller, version, receipt, parts)
         money = amount_of(amount, info.currencies, "amount")
-        return await self._plain(ledger_id, date, payee, narration, [(expense_account, money.number), (from_account, -money.number)], money.currency, note, caller, version, receipt)
+        legs = [(line.account, line.amount.number) for line in parts] if parts else [(expense_account, money.number)]
+        return await self._plain(ledger_id, date, payee, narration, [*legs, (from_account, -money.number)], money.currency, note, caller, version, receipt)
 
+    @briefed
     async def income(
         self, ledger: str | None, to_account: str, income_account: str, amount: Money,
         date: dt.date | None, payee: str | None, narration: str, note: str | None, caller: Caller, version: str | None,
@@ -340,6 +441,7 @@ class AgentService:
         money = amount_of(amount, info.currencies, "amount")
         return await self._plain(ledger_id, date, payee, narration, [(to_account, money.number), (income_account, -money.number)], money.currency, note, caller, version, receipt)
 
+    @briefed
     async def transfer(
         self, ledger: str | None, from_account: str, to_account: str, amount: Money, received: Money | None,
         rate: Any, date: dt.date | None, narration: str, note: str | None, caller: Caller, version: str | None,
@@ -366,15 +468,18 @@ class AgentService:
         )
         return await self.propose_operation(ledger_id, AddTransaction(transaction=transaction), note, caller, version, receipt)
 
+    @briefed
     async def pending(self, ledger: str | None, status: ChangeStatus | None, caller: Caller) -> list[PendingChange]:
         """Proposed changes, restricted to this client's own so sessions do not see each other's drafts."""
         ledger_id = await self.resolve_ledger(ledger)
         changes = await self._changes.list(ledger_id, status)
         return [c for c in changes if c.caller.client_id == caller.client_id]
 
+    @briefed
     async def withdraw(self, ledger: str | None, change_id: str, note: str | None) -> PendingChange:
         return await self._changes.withdraw(await self.resolve_ledger(ledger), change_id, note)
 
+    @briefed
     async def reconcile(
         self, ledger: str | None, account: str, amount: Money, date: dt.date | None, pad_account: str | None,
         note: str | None, caller: Caller, version: str | None,
@@ -388,6 +493,7 @@ class AgentService:
         operation = Reconcile(account=account, date=date or dt.date.today(), amount=money, pad_account=pad_account)
         return await self.propose_operation(ledger_id, operation, note, caller, version)
 
+    @briefed
     async def open_account(
         self, ledger: str | None, account: str, type: str | None, currencies: list[str], date: dt.date | None,
         note: str | None, caller: Caller, version: str | None,
@@ -395,6 +501,7 @@ class AgentService:
         operation = OpenAccount(account=account, date=date or dt.date.today(), currencies=currencies, type=type)
         return await self.propose_operation(ledger, operation, note, caller, version)
 
+    @briefed
     async def close_account(
         self, ledger: str | None, account: str, date: dt.date | None, note: str | None, caller: Caller, version: str | None
     ) -> PendingChange:
@@ -402,6 +509,7 @@ class AgentService:
         operation = CloseAccount(account=await self._find(ledger_id, account), date=date or dt.date.today())
         return await self.propose_operation(ledger_id, operation, note, caller, version)
 
+    @briefed
     async def amend_transaction(
         self, ledger: str | None, transaction_id: str, date: dt.date | None, payee: str | None,
         narration: str | None, tags: list[str] | None, note: str | None, caller: Caller, version: str | None,
@@ -420,6 +528,7 @@ class AgentService:
         operation = UpdateTransaction(id=transaction_id, transaction=transaction)
         return await self.propose_operation(ledger_id, operation, note, caller, version)
 
+    @briefed
     async def delete_transaction(
         self, ledger: str | None, transaction_id: str, note: str | None, caller: Caller, version: str | None
     ) -> PendingChange:

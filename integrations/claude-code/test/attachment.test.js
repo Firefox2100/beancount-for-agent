@@ -126,10 +126,18 @@ test("the hook is registered for every tool that takes a receipt, and for no oth
   const entry = hooks.find((item) => item.hooks.some((hook) => hook.command.includes("attachment.mjs")));
   assert.ok(entry, "attachment hook registered");
   const matcher = new RegExp(`^(?:${entry.matcher})$`);
-  for (const tool of ["get_receipt", "record_expense", "record_income", "record_transfer", "perform_recipe"]) {
+  for (const tool of ["get_receipt", "record_expense", "record_income", "record_transfer", "perform_recipe", "submit_statement"]) {
     assert.ok(matcher.test(`mcp__plugin_beancount_beancount__${tool}`), tool);
   }
   for (const tool of ["Bash", "mcp__plugin_beancount_beancount__get_balances", "mcp__plugin_beancount_beancount__record_recurring"]) {
     assert.ok(!matcher.test(tool), tool);
   }
+});
+
+test("a statement document the user attached is stored the same way, under the `document` argument", async () => {
+  const service = await stubService({ "GET /ledgers": { body: [{ id: "main" }] }, "POST /ledgers/main/receipts": { status: 201, body: { path: "documents/receipts/2026/ab-attached.png" } } });
+  const result = await call(service, transcript(["my March statement", { image: PNG }]), { account: "Bank", document: "attached", receipt: "documents/x.png" });
+  await service.close();
+  const output = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.deepEqual(output.updatedInput, { account: "Bank", document: "documents/receipts/2026/ab-attached.png", receipt: "documents/x.png" });
 });

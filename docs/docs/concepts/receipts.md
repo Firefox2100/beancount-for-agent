@@ -11,6 +11,14 @@ A receipt is a photo or PDF kept with the entry it belongs to. The service store
 - **Files you add by hand** to `documents/` are found and listed like uploaded ones. Link them with a `document` entry as usual.
 - The same file is stored once, and its stored name starts with a short hash of its content.
 
+## One receipt, several transactions
+
+A receipt can belong to more than one transaction: a refund and the purchase, a shared bill recorded as two entries. Each transaction names the file in its own `document` note, and the file is filed once per account, however many transactions use it, so Fava ties them together without repeating the entry. Attaching it again to a transaction that already has it changes nothing.
+
+- The receipts page says how many entries share a receipt, and a linked receipt can be linked to another entry.
+- `get_receipt` lists the transactions the receipt is already attached to, so an agent looks before recording the same receipt twice.
+- An agent attaches an already stored receipt to a new proposal in the usual way, by passing its path or file name.
+
 ## Checking a proposal against its receipt
 
 When an agent proposes an entry from a receipt, the proposal carries it. The inbox shows the receipt beside the exact postings, so the figures can be checked against the source instead of taken on trust. Approving attaches it.

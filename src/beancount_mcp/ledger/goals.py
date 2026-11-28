@@ -18,6 +18,21 @@ def holdings(balances: dict[str, dict[str, Decimal]], goal: Goal) -> dict[str, D
     return held
 
 
+def overlapping(goals: dict[str, Goal]) -> dict[str, list[str]]:
+    """For each goal, the other goals that count an account it counts (the same account, or one inside the other)."""
+
+    def touches(a: str, b: str) -> bool:
+        return a == b or a.startswith(b + ":") or b.startswith(a + ":")
+
+    return {
+        gid: sorted(
+            other for other, goal in goals.items()
+            if other != gid and any(touches(x, y) for x in goals[gid].accounts for y in goal.accounts)
+        )
+        for gid in goals
+    }
+
+
 def months_between(today: dt.date, by: dt.date) -> int:
     """Whole months from today to `by`, never negative."""
     months = (by.year - today.year) * 12 + by.month - today.month

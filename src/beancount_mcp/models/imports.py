@@ -2,10 +2,12 @@
 
 import datetime as dt
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from beancount_mcp.models.common import CurrencyCode, FiniteDecimal
+from beancount_mcp.models.reconciliation import Reconciliation
 
 
 class StatementLine(BaseModel):
@@ -46,6 +48,8 @@ class StatementImport(BaseModel):
     statement: Statement
     warnings: list[str] = Field(default_factory=list)
     change_ids: list[str] = Field(default_factory=list, description="Proposals made from this statement.")
+    source: Literal["file", "agent"] = Field(default="file", description="A file a person uploaded, or lines an agent read from a document.")
+    document: str | None = Field(default=None, description="The stored document an agent read the lines from, so a person can check them against it.")
 
 
 class ReviewedLine(StatementLine):
@@ -65,15 +69,18 @@ class ImportSummary(BaseModel):
     new: int
     warnings: list[str] = Field(default_factory=list)
     change_ids: list[str] = Field(default_factory=list)
+    source: Literal["file", "agent"] = "file"
+    document: str | None = None
 
 
-class ImportReview(ImportSummary):
+class ImportReview(ImportSummary):  # noqa: D101
     """A statement with each line checked against what the ledger already holds."""
 
     opening_balance: FiniteDecimal | None = None
     closing_balance: FiniteDecimal | None = None
     items: list[ReviewedLine]
     omitted: int = Field(default=0, description="Lines left out of `items` by the limit.")
+    reconciliation: "Reconciliation | None" = Field(default=None, description="The statement checked against the ledger.")
 
 
 class FormatInfo(BaseModel):

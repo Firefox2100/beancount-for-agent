@@ -107,6 +107,16 @@ class ActionService:
         if found:
             raise RecipeError(f"recipe {recipe_id} cannot be saved: " + "; ".join(found))
 
+    async def preview_existing(self, ledger_id: str, account: str, recipe_id: str, params: dict[str, Any]) -> Operation:
+        """What a built-in or saved recipe would record, checked against the ledger and then thrown away."""
+
+        def run() -> Operation:
+            operation = self.compile(ledger_id, account, recipe_id, params)
+            self._store.open(ledger_id).apply(operation, dry_run=True)
+            return operation
+
+        return await asyncio.to_thread(run)
+
     async def preview(self, ledger_id: str, recipe_id: str, definition: RecipeDefinition, account: str, params: dict[str, Any]) -> Operation:
         """What a definition would record for these parameters on this account, without saving or writing anything."""
         return await asyncio.to_thread(self._preview, ledger_id, recipe_id, definition, account, params)

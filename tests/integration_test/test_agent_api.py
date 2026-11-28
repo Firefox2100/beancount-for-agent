@@ -52,9 +52,9 @@ def test_reads_filter_by_account_and_prefix(api):
                                               "date": "2026-02-02", "payee": "Cafe"}).json()
     approve(api, spent)
     assert [b["account"] for b in api.get("/agent/balances", params={"account": "Expenses"}).json()] == ["Expenses:Food"]
-    found = api.get("/agent/transactions", params={"text": "cafe", "account": "Food"}).json()
+    found = api.get("/agent/transactions", params={"text": "cafe", "account": "Food"}).json()["items"]
     assert len(found) == 1 and found[0]["payee"] == "Cafe" and "id" in found[0]
-    assert api.get("/agent/transactions", params={"text": "nothing"}).json() == []
+    assert api.get("/agent/transactions", params={"text": "nothing"}).json()["items"] == []
     assert {a["name"] for a in api.get("/agent/accounts").json()} == {"Assets:Bank:Current", "Expenses:Food"}
     assert any(k["name"] == "checking" for k in api.get("/agent/account-types").json())
     recipes = api.get("/agent/recipes", params={"account": "Current"}).json()
@@ -79,17 +79,17 @@ def test_recipe_action_amend_and_delete_are_proposals(api):
                                               "params": {"expense_account": "Food", "amount": "9", "date": "2026-03-01"}})
     assert action.status_code == 201 and action.json()["operation"]["kind"] == "add_transaction"
     approve(api, action.json())
-    transaction = api.get("/agent/transactions").json()[0]
+    transaction = api.get("/agent/transactions").json()["items"][0]
     amended = api.post(f"/agent/transactions/{transaction['id']}/amend", json={"narration": "Brunch", "date": "2026-03-02"})
     assert amended.status_code == 201, amended.text
     empty = api.post(f"/agent/transactions/{transaction['id']}/amend", json={})
     assert empty.status_code == 422 and "say what to change" in empty.json()["detail"]
     approve(api, amended.json())
-    assert api.get("/agent/transactions").json()[0]["narration"] == "Brunch"
+    assert api.get("/agent/transactions").json()["items"][0]["narration"] == "Brunch"
     deletion = api.post(f"/agent/transactions/{transaction['id']}/deletion", json={})
     assert deletion.status_code == 201
     approve(api, deletion.json())
-    assert api.get("/agent/transactions").json() == []
+    assert api.get("/agent/transactions").json()["items"] == []
     assert api.get("/ledgers/home").json()["errors"] == []
 
 

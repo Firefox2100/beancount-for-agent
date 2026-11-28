@@ -7,6 +7,8 @@ from beancount_mcp.api.deps import CallerDep, ViewServiceDep
 from beancount_mcp.ledger.errors import ApprovalRequired
 from beancount_mcp.models.common import AccountName
 from beancount_mcp.models.checks import Finding
+from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
 from beancount_mcp.models.reports import IncomeStatement
 from beancount_mcp.models.views import DueItem, FinancialPosition, OpenItems, PoolStatus, ReferenceRateStatus
 
@@ -31,6 +33,27 @@ async def due(
 async def pools(ledger_id: str, service: ViewServiceDep, today: dt.date | None = None) -> list[PoolStatus]:
     """Shared credit limits: used and available, converting with the ledger's price directives."""
     return await service.pools(ledger_id, today)
+
+
+@router.post("/analytics/breakdown")
+async def breakdown(ledger_id: str, service: ViewServiceDep, request: BreakdownRequest) -> Breakdown:
+    """Totals over chosen days grouped by account, payee, tag or time. Read-only: POST only because the samples are structured."""
+    return await service.breakdown(ledger_id, request)
+
+
+@router.post("/analytics/forecast")
+async def forecast(ledger_id: str, service: ViewServiceDep, request: ForecastRequest) -> Forecast:
+    """Expected balances over the coming days, as a range, with planned items placed on their dates. Read-only."""
+    return await service.forecast(ledger_id, request)
+
+
+@router.get("/analytics/patterns")
+async def patterns(
+    ledger_id: str, service: ViewServiceDep, kind: Literal["anomalies", "trends", "seasonality"] = "anomalies",
+    account: str | None = None, depth: Annotated[int, Query(ge=1, le=8)] = 2,
+) -> Patterns:
+    """Unusually large entries, rising or falling categories, or seasonal ones."""
+    return await service.patterns(ledger_id, kind, account, depth)
 
 
 @router.get("/reports/income-statement")

@@ -9,7 +9,21 @@ export function describeChange(change) {
   const who = [change.caller?.actor, change.caller?.client_id].filter(Boolean).join("/");
   if (who) lines.push(`from ${who}`);
   if (change.note) lines.push(`note: ${change.note}`);
-  lines.push(...describeOperation(change.operation, ""));
+  if (change.provenance) {
+    const p = change.provenance;
+    lines.push(`source: ${[p.kind, p.ref, p.detail].filter(Boolean).join(", ")}`);
+  }
+  if (change.operation) {
+    lines.push(...describeOperation(change.operation, ""));
+  } else if (change.summary) {
+    // A large change (an import) comes back as a summary: the entries themselves are fetched on request.
+    const s = change.summary;
+    const when = s.first_date ? (s.first_date === s.last_date ? s.first_date : `${s.first_date} to ${s.last_date}`) : "";
+    lines.push(`${s.operations} entries${when ? `, ${when}` : ""}${Object.keys(s.moved ?? {}).length ? `, moving ${Object.entries(s.moved).map(([c, n]) => `${grouped(n)} ${c}`).join(" and ")}` : ""}`);
+    lines.push(...s.lines.map((line) => `    ${line}`));
+    if (s.more_lines) lines.push(`    ... and ${s.more_lines} more`);
+    lines.push(`touches: ${s.accounts.join(", ")}${s.more_accounts ? ` and ${s.more_accounts} more` : ""}`);
+  }
   return lines.join("\n");
 }
 

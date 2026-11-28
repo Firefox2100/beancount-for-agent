@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import AmbiguousAccount, RecipeError, UnknownAccount
 from beancount_mcp.models import AccountInfo
 
 MAX_CANDIDATES = 8
@@ -34,14 +34,14 @@ def resolve_account(
     names = [a.name for a in open_accounts]
     similar = difflib.get_close_matches(wanted, names, n=5, cutoff=0.4)
     hint = f"Did you mean {', '.join(similar)}?" if similar else "Use list_accounts to see the open accounts."
-    raise RecipeError(f"no open account matches '{wanted}'. {hint}")
+    raise UnknownAccount(f"no open account matches '{wanted}'. {hint}", candidates=similar, query=wanted)
 
 
 def _choose(found: list[AccountInfo], wanted: str) -> str:
     if len(found) == 1:
         return found[0].name
     shown = ", ".join(a.name for a in found[:MAX_CANDIDATES])
-    raise RecipeError(f"'{wanted}' matches several accounts: {shown}. Use the full name.")
+    raise AmbiguousAccount(f"'{wanted}' matches several accounts: {shown}. Use the full name.", candidates=[a.name for a in found[:MAX_CANDIDATES]], query=wanted)
 
 
 def _search(accounts: list[AccountInfo], wanted: str) -> list[AccountInfo]:

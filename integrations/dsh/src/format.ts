@@ -82,9 +82,11 @@ export function financialPosition(item: FinancialPosition): string {
   ].join('\n')
 }
 
-export function transactions(items: Transaction[]): string {
+export function transactions(result: { items: Transaction[]; total: number; offset: number; next_offset?: number | null }): string {
+  const items = result.items
   if (items.length === 0) return 'No transactions match.'
-  return items.map((item) => {
+  const footer = result.next_offset == null ? [] : [`${String(result.total)} match in all; showing ${String(result.offset + 1)} to ${String(result.offset + items.length)}. Pass offset ${String(result.next_offset)} for the next page.`]
+  return [...items.map((item) => {
     const head = [item.date, item.payee, item.narration].filter(Boolean).join(' ')
     const postings = item.postings.map((posting) => {
       const units = posting.units === null || posting.units === undefined ? '' : `${posting.units.number} ${posting.units.currency}`
@@ -92,7 +94,7 @@ export function transactions(items: Transaction[]): string {
       return `    ${posting.account}  ${units}${price}`.trimEnd()
     })
     return [`${head}  [${item.id}]`, ...postings].join('\n')
-  }).join('\n')
+  }), ...footer].join('\n')
 }
 
 export function recipes(items: Recipe[]): string {
@@ -153,11 +155,18 @@ export function statements(items: any[]): string {
 }
 
 export function statement(review: any): string {
-  const head = `${review.filename} for ${review.account}, ${review.start} to ${review.end}, ${review.currency}${review.closing_balance == null ? '' : `, closes at ${review.closing_balance}`}`
+  const head = `${review.filename} (${review.id}) for ${review.account}, ${review.start} to ${review.end}, ${review.currency}${review.closing_balance == null ? '' : `, closes at ${review.closing_balance}`}`
   const warnings = review.warnings.map((warning: string) => `warning: ${warning}`)
   const lines = review.items.map((line: any) => `${line.number}  ${line.date}  ${line.amount}  ${[line.payee, line.description].filter(Boolean).join(' - ')}${line.status === 'new' ? '' : `  [${line.status.replace('_', ' ')}]`}`)
   const more = review.omitted > 0 ? [`${review.omitted} more lines are not shown`] : []
-  return [head, ...warnings, ...(lines.length > 0 ? lines : ['No new lines: everything is already in the ledger.']), ...more].join('\n')
+  const rec = review.reconciliation
+  const reconciliation = rec == null ? [] : [
+    `Reconciliation: ${rec.matched.length} line(s) confirmed by entries in the ledger (${rec.to_clear} not yet cleared), ${rec.missing_from_ledger.length} not in the ledger, ${rec.not_on_statement.length} ledger entries not on the statement.`,
+    `  statement ${rec.statement_opening ?? '?'} to ${rec.statement_closing ?? '?'}; ledger ${rec.ledger_opening} to ${rec.ledger_closing}; not explained: ${rec.unexplained ?? 'unknown'}; closing balance ${rec.can_assert_balance ? 'can' : 'cannot yet'} be asserted.`,
+    ...rec.not_on_statement.map((entry: any) => `  not on the statement: ${entry.date} ${[entry.payee, entry.narration].filter(Boolean).join(' - ')} ${entry.amount} (${entry.transaction})`),
+    ...rec.notes.map((note: string) => `  ${note}`),
+  ]
+  return [head, ...warnings, ...(lines.length > 0 ? lines : ['No new lines: everything is already in the ledger.']), ...more, ...reconciliation].join('\n')
 }
 
 export function recurring(items: any[]): string {
@@ -186,6 +195,51 @@ export function incomeStatement(report: any): string {
   if (report.periods.length > 0) {
     lines.push(`By ${report.interval}:`, ...report.periods.map((p: any) => `  ${p.start} to ${p.end}: income ${money(p.income)}, expenses ${money(p.expenses)}, net ${money(p.net)}`))
   }
+  return lines.join('\n')
+}
+
+export function breakdown(result: any): string {
+  const labels: string[] = result.samples.map((s: any) => s.label)
+  const head = result.samples.map((s: any) => `${s.label}: ${Object.keys(s.totals).length === 0 ? 'nothing' : money(s.totals)} over ${s.days} days in ${s.transactions} entries${Object.keys(s.per_day).length === 0 ? '' : `, ${money(s.per_day)} a day`}`)
+  const row = (r: any) => `  ${r.group}: ${labels.filter(l => r.values[l] !== undefined).map(l => `${labels.length > 1 ? `${l} ` : ''}${money(r.values[l])}`).join(' | ') || 'nothing'}`
+  return [
+    `${result.measure} by ${result.group_by}`, ...head,
+    ...result.rows.map(row), ...(result.other == null ? [] : [row(result.other)]),
+    ...result.notes.map((n: string) => `Note: ${n}`),
+  ].join('\n')
+}
+
+export function forecast(f: any): string {
+  const lines = [`${f.currency} balance of ${f.accounts.join(', ')}: ${f.starting_balance} now. ${f.start} to ${f.end}. Method ${f.method} (${f.method_reason}); ${f.months_of_history} whole months of history; confidence ${f.confidence}.`]
+  lines.push(`Ordinary spending expected: ${f.monthly_spending} a month, not counting planned items.`)
+  if (f.commitments.length > 0) lines.push('Planned:', ...f.commitments.slice(0, 20).map((c: any) => `  ${c.date} ${c.title}: ${c.amount}`), ...(f.commitments.length > 20 ? [`  and ${String(f.commitments.length - 20)} more`] : []))
+  lines.push('Balance (1 in 10 below low, half below middle, 9 in 10 below high):', ...f.bands.map((b: any) => `  ${b.date}: ${b.low} / ${b.middle} / ${b.high}`))
+  lines.push(`Lowest reached: about ${f.lowest.middle} (bad case ${f.lowest.low}) around ${f.lowest.date_of_middle_low}; ${f.lowest.chance_below_buffer}% of futures dip below the buffer.`)
+  if (f.scenario != null) lines.push(`Can they afford it? ${f.scenario.answer.toUpperCase()}: ${f.scenario.explanation}`)
+  lines.push(...f.goals.map((g: any) => `Goal ${g.goal}: needs ${g.needed_monthly} a month, expected surplus ${g.expected_surplus}: ${g.verdict}`))
+  lines.push(...f.assumptions.map((a: string) => `Assumption: ${a}`), ...f.notes.map((n: string) => `Note: ${n}`), 'This is a projection from past records, not a promise.')
+  return lines.join('\n')
+}
+
+export function patterns(p: any): string {
+  const lines = [`${p.kind} by ${p.method}; ${p.months_of_history} whole months of history.`]
+  lines.push(...(p.items.length === 0 ? ['Nothing found.'] : p.items.map((i: any) => `${i.group}: ${i.summary}${i.entries.length > 0 ? ` (entry ${i.entries.join(', ')})` : ''}`)))
+  lines.push(...p.notes.map((n: string) => `Note: ${n}`))
+  return lines.join('\n')
+}
+
+export function tax(summary: any): string {
+  const lines = [`${summary.regime_title}, tax year ${summary.year} (${summary.start} to ${summary.end}), in ${summary.currency}`]
+  lines.push(...(summary.income.length === 0 ? ['No income counted yet.'] : summary.income.map((l: any) => `${l.label}: ${l.amount} (${l.accounts.map((a: any) => a.account).join(', ')})`)))
+  lines.push(`Tax already paid: ${summary.tax_paid}`)
+  if (summary.unmarked.length > 0) lines.push(`NOT counted, no tax mark: ${summary.unmarked.map((u: any) => `${u.account}${u.suggestion == null ? '' : ` (looks like ${u.suggestion})`}`).join(', ')}`)
+  const e = summary.estimate
+  if (e != null) {
+    lines.push(`Estimate (personal allowance ${e.personal_allowance}):`, ...e.lines.map((l: any) => `  ${l.label}: ${l.taxable} at ${l.rate}% = ${l.tax}`), `Estimated tax ${e.total_tax}; ${Number(e.balance) >= 0 ? 'still to pay' : 'possible refund'} ${e.balance.replace('-', '')} after ${e.tax_paid} paid`)
+    lines.push(...e.assumptions.map((a: string) => `Assumption: ${a}`))
+  }
+  lines.push(...summary.allowances.map((a: any) => `${a.name}: used ${a.used}${a.limit == null ? '' : ` of ${a.limit}, ${a.remaining} left`}${a.note == null ? '' : ` (${a.note})`}`))
+  lines.push(...summary.notes.map((n: string) => `Note: ${n}`), ...summary.unverified.map((u: string) => `Not confirmed on an official page: ${u}`), summary.disclaimer)
   return lines.join('\n')
 }
 
@@ -231,7 +285,8 @@ export function receipt(reading: any): string {
     const unsure = page.uncertain.length > 0 ? `\nUncertain, check these: ${page.uncertain.join(' | ')}` : ''
     return `Page ${String(page.number)} (${source}):\n${body}${unsure}${page.text !== '' && page.note != null ? `\n${page.note}` : ''}`
   })
-  return [`Receipt ${reading.path}. ${reading.notice}`, ...pages].join('\n\n')
+  const linked = (reading.linked_to ?? []).length > 0 ? [`Already attached to ${String(reading.linked_to.length)} transaction(s): ${reading.linked_to.join(', ')}. Check before recording it again.`] : []
+  return [`Receipt ${reading.path}. ${reading.notice}`, ...linked, ...pages].join('\n\n')
 }
 
 export function setup(result: any): string {

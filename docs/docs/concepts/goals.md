@@ -22,4 +22,6 @@ Goals live in the sidecar profile, and only you can add, change or remove them, 
 - with a planned monthly amount, when the target is **projected** to be reached;
 - a **state**: `reached`; `on_track` when the plan arrives on time; `behind` when it does not, or when the deadline has passed unmet; `open` when there is no deadline, or a deadline but no plan to judge by.
 
+A goal that counts an account another goal also counts is told so (`overlaps`), because the same money then counts towards both.
+
 Holdings in other currencies are converted into the target's currency at today's rate, as budgets are, flagged `approximate` with each conversion listed. A currency with no rate is listed separately and not counted. The arithmetic is a straight line: no forecasting method is involved.

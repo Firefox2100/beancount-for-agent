@@ -21,6 +21,11 @@ from beancount_mcp.ocr import OcrRegistry
 from beancount_mcp.ocr.base import OcrBackend, OcrBox, OcrUnavailable
 
 LOW_CONFIDENCE = 0.85
+TALL = 2.2  # taller than this many widths, and a picture is read in slices
+SLICE = 1.8  # a slice is this many widths tall
+OVERLAP = 0.12  # and shares this part of its height with the next, so no line is cut in half unseen
+MAX_SLICES = 12
+MAX_PICTURES = 4
 RENDER_DPI = 200
 IMAGE_EDGE = 1600
 _WORD = re.compile(r"[A-Za-z0-9一-鿿]")
@@ -61,8 +66,49 @@ def rows(boxes: list[OcrBox]) -> list[ReceiptLine]:
     return lines
 
 
+def slices(width: int, height: int) -> list[tuple[int, int]]:
+    """The vertical spans (top, bottom) to read a picture in. A long receipt is read in overlapping slices because an OCR
+    engine scales a whole picture to fit, and a tall one is shrunk until its text is too small to read."""
+    if height <= width * TALL:
+        return [(0, height)]
+    size = int(width * SLICE)
+    step = max(int(size * (1 - OVERLAP)), 1)
+    spans, top = [], 0
+    while True:
+        bottom = min(top + size, height)
+        spans.append((top, bottom))
+        if bottom >= height or len(spans) >= MAX_SLICES:
+            break
+        top += step
+    spans[-1] = (spans[-1][0], height)
+    return spans
+
+
+def merge(parts: list[list[OcrBox]]) -> list[OcrBox]:
+    """The pieces of text found in each slice, as one list on the whole picture. A line seen in two slices counts once."""
+    kept: list[OcrBox] = []
+    for boxes in parts:
+        for box in boxes:
+            height = max(box.bottom - box.top, 1)
+            twin = next((k for k in kept if k.text == box.text and abs(k.top - box.top) < height * 0.7 and abs(k.left - box.left) < height * 3), None)
+            if twin is None:
+                kept.append(box)
+            elif (box.confidence or 0) > (twin.confidence or 0):
+                kept[kept.index(twin)] = box
+    return kept
+
+
+def _recognise(backend: OcrBackend, image) -> list[OcrBox]:
+    width, height = image.size
+    parts = []
+    for top, bottom in slices(width, height):
+        found = backend.recognise(image.crop((0, top, width, bottom))) if bottom - top != height else backend.recognise(image)
+        parts.append([OcrBox(b.text, b.left, b.top + top, b.right, b.bottom + top, b.confidence) for b in found])
+    return merge(parts)
+
+
 def _page_from_ocr(number: int, backend: OcrBackend, image) -> ReceiptPage:
-    lines = rows(backend.recognise(image))
+    lines = rows(_recognise(backend, image))
     return ReceiptPage(
         number=number, source="ocr" if lines else "none", text="\n".join(line.text for line in lines), lines=lines,
         uncertain=[line.text for line in lines if line.confidence is not None and line.confidence < LOW_CONFIDENCE],
@@ -133,17 +179,20 @@ def pictures(content: bytes, max_pages: int = 3) -> list[tuple[bytes, str]]:
             images = [document[i].render(scale=RENDER_DPI / 72).to_pil() for i in range(min(len(document), max_pages))]
         else:
             image = _open_image(content)
-            if max(image.size) <= IMAGE_EDGE:
+            if max(image.size) <= IMAGE_EDGE and image.size[1] <= image.size[0] * TALL:
                 return [(content, media[kind])]
             images = [image]
     except OcrUnavailable:
         return [] if kind == "pdf" else [(content, media[kind])]
     out = []
     for image in images:
-        image.thumbnail((IMAGE_EDGE, IMAGE_EDGE))
-        buffer = io.BytesIO()
-        image.convert("RGB").save(buffer, "JPEG", quality=85)
-        out.append((buffer.getvalue(), "image/jpeg"))
+        # A long receipt would be shrunk until it cannot be read: send it in readable slices instead.
+        pieces = [image.crop((0, top, image.size[0], bottom)) for top, bottom in slices(*image.size)[:MAX_PICTURES]]
+        for piece in pieces:
+            piece.thumbnail((IMAGE_EDGE, IMAGE_EDGE))
+            buffer = io.BytesIO()
+            piece.convert("RGB").save(buffer, "JPEG", quality=85)
+            out.append((buffer.getvalue(), "image/jpeg"))
     return out
 
 

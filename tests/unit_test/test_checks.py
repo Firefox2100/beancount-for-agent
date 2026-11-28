@@ -75,3 +75,14 @@ def test_an_empty_account_untouched_for_months_is_unused_and_ledger_errors_come_
 def test_amounts_in_findings_are_written_with_thousands_commas():
     found = run("", [info("Assets:Cash", "cash")], {"Assets:Cash": {"GBP": Decimal("-1234567.80")}})
     assert "-1,234,567.80 GBP" in found[0].detail
+
+
+def test_an_entry_a_statement_cleared_counts_as_a_recent_check_against_the_bank():
+    text = (
+        "2025-01-01 open Assets:Bank\n2025-01-01 open Expenses:Food\n"
+        '2026-05-20 * "Cafe"\n  cleared: "2026-05-25"\n  Expenses:Food 5 GBP\n  Assets:Bank -5 GBP\n'
+    )
+    assert run(text, [info("Assets:Bank", "checking")], {"Assets:Bank": {"GBP": Decimal(-5)}}) == [] or \
+        "stale_balance" not in kinds(run(text, [info("Assets:Bank", "checking")], {"Assets:Bank": {"GBP": Decimal(-5)}}))
+    uncleared = text.replace('  cleared: "2026-05-25"\n', "").replace("2026-05-20", "2026-01-20")
+    assert "stale_balance" in kinds(run(uncleared, [info("Assets:Bank", "checking")], {"Assets:Bank": {"GBP": Decimal(-5)}}))

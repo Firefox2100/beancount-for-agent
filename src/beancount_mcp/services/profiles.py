@@ -6,7 +6,9 @@ from beancount_mcp.ledger.errors import ApprovalRequired, RecipeError
 from beancount_mcp.ledger.profile import ProfileStore
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.models import Caller, Profile, ProfileView
+from beancount_mcp import tax
 from beancount_mcp.models.budgets import Budget
+from beancount_mcp.models.tax import TaxMark
 from beancount_mcp.models.goals import Goal
 from beancount_mcp.models.recurring import Recurring
 from beancount_mcp.models.declarative import RecipeDefinition
@@ -58,6 +60,36 @@ class ProfileService:
             if budget is not None:
                 budgets[bid] = budget
             store.save(profile.model_copy(update={"budgets": budgets}), version)
+            return self._view(ledger_id)
+
+        return await asyncio.to_thread(run)
+
+    async def set_tax_mark(self, ledger_id: str, account: str, mark: TaxMark | None, caller: Caller) -> ProfileView:
+        """Mark an account for the tax summary, or (with `None`) clear it. An agent proposes this through the setup flow instead."""
+        if caller.actor == "agent":
+            raise ApprovalRequired("tax marks are set by the user")
+
+        def run() -> ProfileView:
+            store = ProfileStore(self._store.open(ledger_id).root)
+            profile, version = store.load()
+            marks = {k: v for k, v in profile.tax_marks.items() if k != account}
+            if mark is not None:
+                marks[account] = mark
+            store.save(profile.model_copy(update={"tax_marks": marks}), version)
+            return self._view(ledger_id)
+
+        return await asyncio.to_thread(run)
+
+    async def set_tax_regime(self, ledger_id: str, regime: str, caller: Caller) -> ProfileView:
+        """Choose which tax rules the summary follows. For users only."""
+        if caller.actor == "agent":
+            raise ApprovalRequired("the tax regime is chosen by the user")
+        tax.regime(regime)
+
+        def run() -> ProfileView:
+            store = ProfileStore(self._store.open(ledger_id).root)
+            profile, version = store.load()
+            store.save(profile.model_copy(update={"tax_regime": regime}), version)
             return self._view(ledger_id)
 
         return await asyncio.to_thread(run)

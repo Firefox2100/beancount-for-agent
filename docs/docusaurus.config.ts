@@ -1,6 +1,8 @@
 import { themes as prismThemes } from 'prism-react-renderer'
 import type { Config } from '@docusaurus/types'
 import type * as Preset from '@docusaurus/preset-classic'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
 
 const config: Config = {
   title: 'Beancount for agents',
@@ -12,7 +14,9 @@ const config: Config = {
   organizationName: 'Firefox2100',
   projectName: 'beancount-for-agent',
   onBrokenLinks: 'throw',
-  markdown: { hooks: { onBrokenMarkdownLinks: 'throw' } },
+  markdown: { mermaid: true, hooks: { onBrokenMarkdownLinks: 'throw' } },
+  themes: ['@docusaurus/theme-mermaid'],
+  stylesheets: [{ href: '/beancount-for-agent/katex/katex.min.css' }],
   i18n: { defaultLocale: 'en', locales: ['en'] },
   presets: [
     [
@@ -21,6 +25,8 @@ const config: Config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
+          remarkPlugins: [remarkMath],
+          rehypePlugins: [rehypeKatex],
           editUrl: 'https://github.com/Firefox2100/beancount-for-agent/tree/main/docs/',
         },
         blog: false,

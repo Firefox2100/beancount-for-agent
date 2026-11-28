@@ -1,3 +1,4 @@
+import re
 import asyncio
 import datetime as dt
 import hmac
@@ -12,6 +13,8 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
 from beancount_mcp.ledger.errors import LedgerStoreError
+from beancount_mcp.models.analytics import BreakdownRequest, Sample
+from beancount_mcp.models.forecast import ForecastRequest, OneOff
 from beancount_mcp.models import (
     AccountDetails,
     AccountProfile,
@@ -22,6 +25,7 @@ from beancount_mcp.models import (
 )
 from beancount_mcp.ledger.recurring import slug
 from beancount_mcp.models.budgets import Budget
+from beancount_mcp.models.tax import TaxMark
 from beancount_mcp.models.common import Amount
 from beancount_mcp.models.goals import Goal
 from beancount_mcp.models.recurring import Recurring
@@ -91,6 +95,8 @@ def _matches(a: str, b: str) -> bool:
 def render(request: Request, template: str, status_code: int = 200, **context) -> HTMLResponse:
     auth = _auth(request)
     cookie = request.cookies.get(COOKIE)
+    found = re.match(r"/ui/ledgers/([^/]+)", request.url.path)
+    context.setdefault("nav_ledger", context.get("ledger") or (found.group(1) if found else None))
     context.setdefault("flash", request.query_params.get("flash"))
     context.setdefault("flash_kind", request.query_params.get("kind", "ok"))
     return TEMPLATES.TemplateResponse(
@@ -173,7 +179,7 @@ async def inbox(request: Request):
             "id": info.id,
             "changes": [{"change": c, "blocks": describe(c.operation)} for c in sorted(pending, key=lambda c: c.created_at)],
         })
-    return render(request, "inbox.html", groups=groups, total=sum(len(g["changes"]) for g in groups))
+    return render(request, "inbox.html", nav_ledger=groups[0]["id"] if groups else None, groups=groups, total=sum(len(g["changes"]) for g in groups))
 
 
 @protected.post("/ledgers/{ledger}/changes/{change_id}/{verb}")
@@ -337,6 +343,111 @@ async def reports_page(request: Request, ledger: str, start: str = "", end: str 
                         "interval": interval, "compare": compare == "on", "account": account})
 
 
+ANALYTICS_PRESETS = {
+    "all": ("Everything", []),
+    "weeks": ("First week of the month against the last", [Sample(label="First week", days=[1, 7]), Sample(label="Last week", days=[-7, -1])]),
+    "weekend": ("Weekdays against weekends", [Sample(label="Weekdays", weekdays=["mon", "tue", "wed", "thu", "fri"]), Sample(label="Weekends", weekdays=["sat", "sun"])]),
+}
+
+
+@protected.get("/ledgers/{ledger}/analytics")
+async def analytics_page(
+    request: Request, ledger: str, preset: str = "all", months: str = "", measure: str = "spending", group_by: str = "account", account: str = "", text: str = "",
+):
+    """Totals over chosen days: the same breakdown the agent's tool reads."""
+    result, problem = None, None
+    try:
+        samples = list(ANALYTICS_PRESETS.get(preset, ANALYTICS_PRESETS["all"])[1])
+        if months.strip():
+            chosen = [int(m) for m in months.replace(" ", "").split(",") if m]
+            samples = [s.model_copy(update={"months": chosen, "label": f"{s.label}, months {months}"}) for s in samples] or [Sample(label=f"Months {months}", months=chosen)]
+        body = {"measure": measure, "group_by": group_by, "account": account.strip() or None, "text": text.strip() or None}
+        result = await request.app.state.view_service.breakdown(ledger, BreakdownRequest(**body, **({"samples": samples} if samples else {})))
+    except (ValueError, LedgerStoreError, ValidationError) as exc:
+        problem = str(exc)
+    form = {"preset": preset, "months": months, "measure": measure, "group_by": group_by, "account": account, "text": text}
+    return render(request, "analytics.html", ledger=ledger, result=result, problem=problem, form=form, presets=ANALYTICS_PRESETS)
+
+
+@protected.get("/ledgers/{ledger}/forecast")
+async def forecast_page(request: Request, ledger: str, days: int = 90, spend: str = "", on: str = "", buffer: str = "0", label: str = ""):
+    """Expected balances over the coming days: the same forecast the agent's tool reads, with an optional payment to test."""
+    result, problem = None, None
+    try:
+        offs = []
+        if spend.strip():
+            when = dt.date.fromisoformat(on) if on else dt.date.today() + dt.timedelta(days=1)
+            probe = await request.app.state.view_service.forecast(ledger, ForecastRequest(horizon_days=1, paths=100))
+            offs = [OneOff(date=when, amount=Amount(number=Decimal(spend.strip()), currency=probe.currency), label=label.strip() or None)]
+        result = await request.app.state.view_service.forecast(ledger, ForecastRequest(horizon_days=max(1, min(days, 365)), one_offs=offs, buffer=buffer.strip() or "0"))
+    except (ValueError, InvalidOperation, LedgerStoreError, ValidationError) as exc:
+        problem = str(exc)
+    chart = None
+    if result:
+        points = [(0, float(result.starting_balance), float(result.starting_balance), float(result.starting_balance))] + [
+            ((b.date - result.start).days, float(b.low), float(b.middle), float(b.high)) for b in result.bands]
+        low, high = min(p[1] for p in points), max(p[3] for p in points)
+        span = (high - low) or 1.0
+        x = lambda d: 16 + 288 * d / max(1, points[-1][0])
+        y = lambda v: 128 - 116 * (v - low) / span
+        chart = {
+            "band": " ".join(f"{x(p[0]):.1f},{y(p[3]):.1f}" for p in points) + " " + " ".join(f"{x(p[0]):.1f},{y(p[1]):.1f}" for p in reversed(points)),
+            "middle": " ".join(f"{x(p[0]):.1f},{y(p[2]):.1f}" for p in points), "top": f"{high:,.0f}", "bottom": f"{low:,.0f}",
+        }
+    return render(request, "forecast.html", ledger=ledger, result=result, problem=problem, chart=chart,
+                  form={"days": days, "spend": spend, "on": on, "buffer": buffer, "label": label})
+
+
+@protected.get("/ledgers/{ledger}/tax")
+async def tax_page(request: Request, ledger: str, year: str = ""):
+    """The tax summary and how accounts are marked for it. The summary is the one the agent's tool reads."""
+    ledgers, _, _ = _services(request)
+    views = request.app.state.view_service
+    settings = await views.tax_settings(ledger)
+    try:
+        summary, problem = await views.tax_summary(ledger, year.strip() or None), None
+    except (ValueError, LedgerStoreError) as exc:
+        summary, problem = None, str(exc)
+    from beancount_mcp.tax.common import mark_for
+
+    rows = []
+    for account in await ledgers.list_accounts(ledger):
+        root = account.name.split(":")[0]
+        if account.close_date is not None or root not in ("Income", "Expenses", "Assets"):
+            continue
+        own = settings.marks.get(account.name)
+        inherited = None if own else mark_for(account.name, settings.marks)
+        rows.append({"account": account.name, "root": root, "own": own, "inherited": inherited})
+    regime = next(r for r in settings.regimes if r.id == settings.regime)
+    kinds = {"Income": [k for k in regime.kinds if k not in ("tax_paid", "tax_advantaged_savings")], "Expenses": ["tax_paid"], "Assets": ["tax_advantaged_savings"]}
+    from beancount_mcp.models.tax import KIND_HELP
+
+    return render(request, "tax.html", ledger=ledger, summary=summary, problem=problem, settings=settings, regime=regime, rows=rows, kinds=kinds, help=KIND_HELP, year=year)
+
+
+@protected.post("/ledgers/{ledger}/tax/marks")
+async def set_tax_mark(request: Request, ledger: str, form: dict = Depends(checked_form)):
+    _, _, profiles = _services(request)
+    path = f"/ui/ledgers/{ledger}/tax"
+    account, kind = form.get("account", "").strip(), form.get("kind", "").strip()
+    try:
+        await profiles.set_tax_mark(ledger, account, TaxMark(kind=kind) if kind else None, USER)
+    except (ValidationError, LedgerStoreError, ValueError) as exc:
+        return back(path, _problem(exc), "error")
+    return back(path, f"Marked {account}." if kind else f"Cleared the mark on {account}.")
+
+
+@protected.post("/ledgers/{ledger}/tax/regime")
+async def set_tax_regime(request: Request, ledger: str, form: dict = Depends(checked_form)):
+    _, _, profiles = _services(request)
+    path = f"/ui/ledgers/{ledger}/tax"
+    try:
+        await profiles.set_tax_regime(ledger, form.get("regime", "").strip(), USER)
+    except (LedgerStoreError, ValueError) as exc:
+        return back(path, _problem(exc), "error")
+    return back(path, "Changed the tax rules.")
+
+
 @protected.get("/ledgers/{ledger}/recurring")
 async def recurring_page(request: Request, ledger: str):
     ledgers, _, _ = _services(request)
@@ -412,10 +523,21 @@ async def upload_import(request: Request, ledger: str, cookie: str | None = Depe
 @protected.get("/ledgers/{ledger}/imports/{import_id}")
 async def import_page(request: Request, ledger: str, import_id: str):
     try:
-        review = await request.app.state.import_service.review(ledger, import_id, False, 2000)
+        review = await request.app.state.reconciliation_service.review(ledger, import_id, False, 2000)
     except LedgerStoreError as exc:
         raise HTTPException(404, str(exc)) from None
     return render(request, "import.html", ledger=ledger, review=review)
+
+
+@protected.post("/ledgers/{ledger}/imports/{import_id}/reconcile")
+async def reconcile(request: Request, ledger: str, import_id: str, form: dict = Depends(checked_form)):
+    """Mark what the statement confirms as cleared, and with the box ticked assert its closing balance."""
+    path = f"/ui/ledgers/{ledger}/imports/{import_id}"
+    try:
+        await request.app.state.reconciliation_service.complete(ledger, import_id, form.get("assert") == "on", USER)
+    except LedgerStoreError as exc:
+        return back(path, str(exc), "error")
+    return back(path, "Marked cleared." + (" The closing balance is asserted." if form.get("assert") == "on" else ""))
 
 
 @protected.post("/ledgers/{ledger}/imports/{import_id}/delete")

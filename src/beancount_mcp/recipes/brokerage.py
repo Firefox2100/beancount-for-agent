@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import MissingSetting, RecipeError
 from beancount_mcp.models import AddTransaction, Operation, Posting, TransactionInput
 from beancount_mcp.models.common import AccountName, Amount, CurrencyCode, FiniteDecimal, Text
 from beancount_mcp.models.transactions import Cost
@@ -19,7 +19,7 @@ KIND = "brokerage"
 def _cash_account(given: str | None, context: RecipeContext) -> str:
     account = given or context.profile.cash_account
     if account is None:
-        raise RecipeError("no cash account given and the account has none configured")
+        raise MissingSetting("no cash account given and the account has none configured", setting="cash_account")
     context.require_open(account)
     return account
 
@@ -97,7 +97,7 @@ def compile_sell(params: SellParams, context: RecipeContext) -> Operation:
     cash = _cash_account(params.cash_account, context)
     gains = params.gains_account or context.profile.gains_account
     if gains is None:
-        raise RecipeError("no gains account given and the account has none configured")
+        raise MissingSetting("no gains account given and the account has none configured", setting="gains_account")
     context.require_open(gains)
     units, price, total = _trade_amounts(params, cash, context)
     fee = _fee(params, total.currency, context)

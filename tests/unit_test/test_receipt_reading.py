@@ -195,3 +195,51 @@ def test_the_real_engine_reads_a_rendered_receipt():
     assert "CAFE" in text and "5.30" in text and "TOTAL" in text.replace(" ", "")
     scanned = read(scanned_pdf(picture()), "documents/a.pdf", default_ocr(load_plugins=False), "rapidocr", 10)
     assert scanned.pages[0].source == "ocr" and "5.30" in scanned.pages[0].text
+
+
+def test_a_tall_picture_is_read_in_overlapping_slices_that_cover_all_of_it():
+    from beancount_mcp.ledger.receipt_reading import slices
+    assert slices(1000, 2000) == [(0, 2000)]
+    spans = slices(1000, 6000)
+    assert spans[0][0] == 0 and spans[-1][1] == 6000 and len(spans) > 2
+    for (a_top, a_bottom), (b_top, _) in zip(spans, spans[1:]):
+        assert b_top < a_bottom, "neighbouring slices overlap, so a line on the edge is whole in one of them"
+        assert a_bottom - a_top <= 1800
+    assert len(slices(100, 100000)) == 12
+
+
+def test_a_line_seen_in_two_slices_counts_once_and_keeps_its_place_on_the_whole_picture():
+    from beancount_mcp.ledger.receipt_reading import merge
+    first = [OcrBox("MILK", 10, 100, 80, 130, 0.9), OcrBox("TOTAL", 10, 1750, 80, 1780, 0.99)]
+    second = [OcrBox("TOTAL", 10, 1751, 80, 1781, 0.80), OcrBox("VAT", 10, 1900, 80, 1930, 0.95)]
+    merged = merge([first, second])
+    assert sorted(b.text for b in merged) == ["MILK", "TOTAL", "VAT"]
+    assert next(b for b in merged if b.text == "TOTAL").confidence == 0.99
+    same_text_far_apart = merge([[OcrBox("2.00", 10, 100, 60, 130, 0.9)], [OcrBox("2.00", 10, 900, 60, 930, 0.9)]])
+    assert len(same_text_far_apart) == 2
+
+
+def test_a_long_receipt_photo_is_recognised_slice_by_slice_and_read_top_to_bottom():
+    seen = []
+
+    class Slicer(OcrBackend):
+        id, title = "slicer", "Slicer"
+
+        def recognise(self, image):
+            seen.append(image.size)
+            # every slice finds one line near its own top, and the shared edge line "EDGE"
+            return [OcrBox(f"slice {len(seen)}", 0, 5, 50, 25, 0.95), OcrBox("EDGE", 0, image.size[1] - 30, 50, image.size[1] - 10, 0.9)]
+
+    tall = Image.new("RGB", (400, 2600), "white")
+    reading = read(png(tall), "documents/long.png", registry(Slicer()), "slicer", 10)
+    assert len(seen) > 2 and all(size[0] == 400 and size[1] <= 720 for size in seen)
+    texts = reading.pages[0].text.split("\n")
+    assert texts[0] == "slice 1" and [t for t in texts if t.startswith("slice")] == [f"slice {n}" for n in range(1, len(seen) + 1)]
+
+
+def test_a_tall_receipt_picture_for_a_model_is_sent_as_readable_slices_not_one_shrunken_strip():
+    one = pictures(png(picture(3200, 2400)))
+    assert len(one) == 1
+    tall = pictures(png(Image.new("RGB", (800, 4000), "white")))
+    assert 2 <= len(tall) <= 4 and all(max(Image.open(io.BytesIO(data)).size) <= 1600 for data, _ in tall)
+    assert all(Image.open(io.BytesIO(data)).size[0] == 800 for data, _ in tall)

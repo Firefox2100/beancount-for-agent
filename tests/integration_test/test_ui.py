@@ -264,3 +264,51 @@ def test_goals_are_added_shown_with_progress_and_removed_and_the_overview_lists_
     assert "under Assets" in followed(client, post(client, "/ui/ledgers/main/goals", title="X", accounts="Expenses:Food", target="1", currency="USD"))
     assert "Worth a look" in client.get("/ui/ledgers/main/overview").text
     assert "Removed." in followed(client, post(client, "/ui/ledgers/main/goals/holiday/delete"))
+
+
+def test_the_sidebar_has_the_same_links_on_every_page_and_only_the_highlight_moves(client, ledger):
+    import re
+
+    def links(path):
+        page = client.get(path)
+        nav = re.search(r'<nav class="nav".*?</nav>', page.text, re.S).group(0)
+        return [(h, 'aria-current="page"' in t) for h, t in re.findall(r'<a href="([^"]+)"([^>]*)>', nav)]
+
+    pages = ["/ui/", "/ui/ledgers/main/overview", "/ui/ledgers/main/budgets", "/ui/ledgers/main/history", "/ui/ledgers/main/accounts"]
+    seen = {p: links(p) for p in pages}
+    assert len({tuple(h for h, _ in v) for v in seen.values()}) == 1, "same links everywhere"
+    assert len(seen["/ui/"]) > 5
+    for path, found in seen.items():
+        assert [h for h, current in found if current] == [path if path == "/ui/" else path]
+
+
+def test_the_analytics_page_compares_chosen_days_and_explains_a_bad_request(client, ledger):
+    page = client.get("/ui/ledgers/main/analytics?preset=weeks&group_by=none")
+    assert page.status_code == 200 and "First week" in page.text and "Last week" in page.text
+    assert "Analytics" in client.get("/ui/ledgers/main/overview").text
+    bad = client.get("/ui/ledgers/main/analytics?measure=net&group_by=payee")
+    assert "net can only be grouped by time" in bad.text
+    assert "Analytics" in client.get("/ui/ledgers/main/analytics?months=13").text
+
+
+def test_the_forecast_page_explains_what_is_missing_and_lists_the_pages(client, ledger):
+    page = client.get("/ui/ledgers/main/forecast")
+    assert page.status_code == 200 and "not a promise" in page.text
+    assert "Forecast" in client.get("/ui/ledgers/main/overview").text and "Tax" in client.get("/ui/ledgers/main/budgets").text
+    assert "not enough history" in page.text or "no cash accounts" in page.text
+
+
+def test_the_forecast_page_draws_the_range_and_answers_can_i_afford_it(client, ledger):
+    import datetime as dt
+
+    today = dt.date.today()
+    client.post("/ledgers/main/transactions", json={"date": (today - dt.timedelta(days=20)).isoformat(), "narration": "pay", "postings": [
+        {"account": "Assets:Bank", "units": {"number": "3000", "currency": "USD"}}, {"account": "Expenses:Food", "units": {"number": "-3000", "currency": "USD"}}]})
+    for n in range(10):
+        client.post("/ledgers/main/transactions", json={"date": (today - dt.timedelta(days=15 - n)).isoformat(), "narration": "lunch", "postings": [
+            {"account": "Expenses:Food", "units": {"number": "12", "currency": "USD"}}, {"account": "Assets:Bank", "units": {"number": "-12", "currency": "USD"}}]})
+    page = client.get("/ui/ledgers/main/forecast?days=60&spend=100000&on=" + (today + dt.timedelta(days=4)).isoformat() + "&label=boat")
+    assert page.status_code == 200 and "<polygon" in page.text and "Can you afford it? NO" in page.text and "boat" in page.text
+    fine = client.get("/ui/ledgers/main/forecast?days=30&spend=5")
+    assert "Can you afford it? YES" in fine.text
+    assert "not a promise" in client.get("/ui/ledgers/main/forecast?days=30&spend=abc").text

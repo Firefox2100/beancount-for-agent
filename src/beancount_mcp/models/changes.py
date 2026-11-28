@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import Field, BaseModel, model_validator
 
-from beancount_mcp.models.common import AccountName, Text
+from beancount_mcp.models.common import AccountName, Amount, Text
 from beancount_mcp.models.operations import Operation
 
 
@@ -31,6 +31,22 @@ class ActionRequest(BaseModel):
     params: dict[str, Any] = {}
 
 
+class Provenance(BaseModel):
+    """Where a proposal came from, so it can be explained: which statement line, which recurring item, which recipe."""
+
+    kind: Literal["recipe", "import", "recurring", "reconciliation", "setup", "receipt", "manual"]
+    ref: str | None = Field(default=None, description="The recipe id, statement id, recurring item id and so on.")
+    detail: str | None = Field(default=None, description="For example the statement lines it covers.")
+    receipts: list[str] = Field(default_factory=list, description="Stored receipts attached to it.")
+
+
+class SplitLine(BaseModel):
+    """One part of a split expense: what was spent on this account."""
+
+    account: AccountName
+    amount: Amount
+
+
 class PendingChange(BaseModel):
     id: str
     ledger_id: str
@@ -45,6 +61,7 @@ class PendingChange(BaseModel):
     result_version: str | None = None
     target_fingerprint: str | None = None
     source: ActionRequest | None = None
+    provenance: Provenance | None = None
 
 
 class SubmitChangeRequest(BaseModel):
@@ -53,7 +70,9 @@ class SubmitChangeRequest(BaseModel):
     operation: Operation | None = None
     action: ActionRequest | None = None
     note: Text | None = None
+    provenance: Provenance | None = Field(default=None, description="Where this came from, when the caller knows it.")
     receipts: list[str] = Field(default_factory=list, description="Stored receipts to attach to the transaction this records, by path.")
+    splits: list[SplitLine] = Field(default_factory=list, description="Spread the expense over these accounts instead of the one the action names.")
 
     @model_validator(mode="after")
     def _exactly_one(self):

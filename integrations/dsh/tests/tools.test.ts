@@ -265,6 +265,101 @@ describe('the finance tools', () => {
     expect(proposed).toMatch(/waiting for the user to approve/)
   })
 
+  it('keep a statement read from the attached document, show how it stands against the ledger, and propose clearing', async () => {
+    const image = { name: 'attached.png', type: 'image/png', bytes: new Uint8Array([1, 2, 3]) }
+    const review = { id: 'abc123', filename: 'March', account: 'Assets:Bank', start: '2026-03-01', end: '2026-03-10', currency: 'GBP', closing_balance: '940.50', warnings: ['read by an agent'], omitted: 0,
+      items: [{ number: 1, date: '2026-03-02', amount: '-12.50', payee: null, description: 'Cafe', status: 'possible_duplicate' }],
+      reconciliation: { matched: [{ line: 1 }], to_clear: 1, missing_from_ledger: [], not_on_statement: [{ date: '2026-03-08', payee: 'Taxi', narration: '', amount: '-20.00', transaction: 'tx9' }],
+        statement_opening: '1000.00', statement_closing: '940.50', ledger_opening: '1000', ledger_closing: '927.50', unexplained: '0.00', can_assert_balance: false, notes: ['1 ledger entry is not on the statement'] } }
+    const { run } = await setup({
+      'POST /ledgers/personal/receipts': { status: 201, body: { path: 'documents/receipts/2026/ab-attached.png' } },
+      'POST /agent/statements': { status: 201, body: review },
+      'POST /agent/imports/abc123/reconciliation/proposal': { status: 201, body: change },
+    }, 'personal', image)
+    const text = await run('finance_submit_statement', { account: 'Bank', currency: 'GBP', lines: [{ date: '2026-03-02', amount: '-12.50' }], closing_balance: '940.50', document: 'attached' })
+    expect(JSON.parse(service?.requests[1]?.body ?? '{}')).toMatchObject({ ledger: 'personal', account: 'Bank', document: 'documents/receipts/2026/ab-attached.png', closing_balance: '940.50' })
+    expect(text).toMatch(/Reconciliation: 1 line\(s\) confirmed by entries in the ledger \(1 not yet cleared\), 0 not in the ledger, 1 ledger entries not on the statement./)
+    expect(text).toMatch(/not on the statement: 2026-03-08 Taxi -20.00 \(tx9\)/)
+    expect(text).toMatch(/not explained: 0.00; closing balance cannot yet be asserted/)
+    const proposed = await run('finance_propose_reconciliation', { id: 'abc123', assert_balance: false })
+    expect(JSON.parse(service?.requests[2]?.body ?? '{}')).toEqual({ ledger: 'personal', assert_balance: false })
+    expect(proposed).toMatch(/waiting for the user to approve/)
+  })
+
+  it('read a search a page at a time, look one transaction up by id, and see a large proposal as a summary', async () => {
+    const tx = (id: string) => ({ id, date: '2026-03-02', payee: 'Cafe', narration: 'Lunch', postings: [{ account: 'Assets:Bank', units: { number: '-5', currency: 'GBP' } }] })
+    const summarised = { id: 'p1', ledger_id: 'personal', status: 'pending', caller: { actor: 'agent', client_id: 'dsh' }, note: 'March', operation: null,
+      provenance: { kind: 'import', ref: 'abc', detail: 'March, lines 1, 2, 3' },
+      summary: { operations: 40, first_date: '2026-03-01', last_date: '2026-03-30', moved: { GBP: '1,234.50' }, lines: ['add 2026-03-01 Cafe -5 GBP'], more_lines: 39, accounts: ['Assets:Bank', 'Expenses:Food'], more_accounts: 0 } }
+    const { run } = await setup({
+      'GET /agent/transactions': { body: { total: 40, offset: 0, next_offset: 20, items: [tx('t1')] } },
+      'GET /agent/transactions/t9': { body: tx('t9') },
+      'GET /agent/proposals/p1': { body: summarised },
+    })
+    const page = await run('finance_transactions', {})
+    expect(page).toMatch(/Cafe Lunch {2}\[t1\]/)
+    expect(page).toMatch(/40 match in all; showing 1 to 1. Pass offset 20 for the next page./)
+    expect(await run('finance_transactions', { offset: 20 })).toMatch(/Lunch/)
+    expect(service?.requests[1]?.query).toContain('offset=20')
+    expect(await run('finance_transactions', { id: 't9' })).toMatch(/\[t9\]/)
+    const proposal = await run('finance_proposals', { id: 'p1' })
+    expect(proposal).toMatch(/source: import, abc, March, lines 1, 2, 3/)
+    expect(proposal).toMatch(/40 entries, 2026-03-01 to 2026-03-30, moving 1,234.50 GBP/)
+    expect(proposal).toMatch(/\.\.\. and 39 more\ntouches: Assets:Bank, Expenses:Food/)
+  })
+
+  it('spread one payment over several expense accounts with the parts the receipt shows', async () => {
+    const { run } = await setup({ 'POST /agent/expenses': { status: 201, body: change } })
+    await run('finance_expense', {
+      from_account: 'Rewards', splits: [{ account: 'Food', amount: '4.00 + 1.30 GBP' }, { account: 'Household', amount: '5.35 GBP' }], payee: "Sainsbury's",
+    })
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toEqual({
+      ledger: 'personal', from_account: 'Rewards', payee: "Sainsbury's",
+      splits: [{ account: 'Food', amount: '4.00 + 1.30 GBP' }, { account: 'Household', amount: '5.35 GBP' }],
+    })
+    const tool = (await setup({})).tools.find(item => item.definition.name === 'finance_expense')
+    const schema = JSON.stringify(tool?.definition.parameters)
+    expect(schema).toMatch(/"splits"/)
+    expect(/"expense_account"[^}]*"required":true/.test(schema)).toBe(false)
+  })
+
+  it('breakdown posts the samples and reads the columns back', async () => {
+    const result = { measure: 'spending', group_by: 'year', samples: [{ label: 'nov', days: 60, transactions: 4, totals: { GBP: '65.00' }, per_day: { GBP: '1.08' } }], rows: [{ group: '2025', values: { nov: { GBP: '35.00' } } }], other: null, notes: ['x'] }
+    const { run } = await setup({ 'POST /agent/analytics/breakdown': { status: 200, body: result } })
+    const text = await run('finance_breakdown', { group_by: 'year', samples: [{ label: 'nov', months: [11] }] })
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toEqual({ ledger: 'personal', group_by: 'year', samples: [{ label: 'nov', months: [11] }] })
+    expect(text).toContain('nov: 65.00 GBP over 60 days')
+    expect(text).toContain('2025: 35.00 GBP')
+  })
+
+  it('tax reads the summary and says what is not counted', async () => {
+    const summary = { regime_title: 'UK', year: '2026-27', start: '2026-04-06', end: '2027-04-05', currency: 'GBP', income: [{ label: 'Employment', amount: '30000.00', accounts: [{ account: 'Income:Salary', amount: '30000.00' }] }], tax_paid: '3000.00', unmarked: [{ account: 'Income:Side', suggestion: null }], estimate: { personal_allowance: '12570.00', lines: [{ label: 'Income at the basic rate', taxable: '17430.00', rate: '20', tax: '3486.00' }], total_tax: '3486.00', tax_paid: '3000.00', balance: '486.00', assumptions: ['Scotland is not included'] }, allowances: [], notes: [], unverified: [], disclaimer: 'Not advice.' }
+    const { run } = await setup({ 'GET /agent/tax': { status: 200, body: summary } })
+    const text = await run('finance_tax', { year: '2026-27' })
+    expect(text).toContain('Employment: 30000.00')
+    expect(text).toContain('NOT counted, no tax mark: Income:Side')
+    expect(text).toContain('Estimated tax 3486.00; still to pay 486.00 after 3000.00 paid')
+    expect(text).toContain('Not advice.')
+  })
+
+  it('forecast posts the test payment and reports the verdict with its caveats', async () => {
+    const band = { date: '2026-12-14', low: '100.00', middle: '900.00', high: '1500.00', committed_only: '1200.00' }
+    const body = { currency: 'GBP', accounts: ['Assets:Bank'], starting_balance: '1000.00', start: '2026-11-28', end: '2026-12-14', method: 'median', method_reason: 'x', months_of_history: 5, confidence: 'ordinary', monthly_spending: '240.00', commitments: [{ date: '2026-12-01', title: 'Rent', amount: '-800' }], bands: [band], lowest: { low: '50.00', middle: '300.00', high: '800.00', date_of_middle_low: '2026-12-02', chance_below_buffer: '12.00' }, ending: band, scenario: { answer: 'tight', explanation: 'a car: tight' }, goals: [], assumptions: ['a'], notes: [] }
+    const { run } = await setup({ 'POST /agent/analytics/forecast': { status: 200, body } })
+    const text = await run('finance_forecast', { horizon_days: 30, buffer: '200', one_offs: [{ date: '2026-12-05', amount: { number: '500', currency: 'GBP' }, label: 'a car' }] })
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toMatchObject({ ledger: 'personal', horizon_days: 30, buffer: '200' })
+    expect(text).toContain('Can they afford it? TIGHT')
+    expect(text).toContain('2026-12-14: 100.00 / 900.00 / 1500.00')
+    expect(text).toContain('not a promise')
+  })
+
+  it('patterns says what it found and what it could not', async () => {
+    const { run } = await setup({ 'GET /agent/analytics/patterns': { status: 200, body: { kind: 'trends', method: 'm', months_of_history: 2, items: [], notes: ['too little history'] } } })
+    const text = await run('finance_patterns', { kind: 'trends' })
+    expect(text).toContain('Nothing found.')
+    expect(text).toContain('too little history')
+  })
+
   it('amend and delete address the transaction by id', async () => {
     const { run } = await setup({
       'POST /agent/transactions/abc/amend': { status: 201, body: change },

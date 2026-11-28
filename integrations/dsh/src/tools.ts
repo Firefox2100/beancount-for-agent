@@ -41,8 +41,8 @@ export interface GroupedTool {
  */
 export const CATALOGUE: Record<'core' | Group, readonly string[]> = {
   core: ['finance_ledgers', 'finance_use_ledger', 'finance_create_ledger', 'finance_accounts', 'finance_balances', 'finance_transactions', 'finance_proposals', 'finance_receipt'],
-  record: ['finance_expense', 'finance_income', 'finance_transfer', 'finance_reconcile', 'finance_recipes', 'finance_recipe', 'finance_open_account', 'finance_close_account', 'finance_amend', 'finance_delete', 'finance_withdraw', 'finance_statements', 'finance_import', 'finance_record_recurring', 'finance_preview_recipe', 'finance_propose_setup'],
-  analysis: ['finance_setup', 'finance_goals', 'finance_checks', 'finance_budgets', 'finance_budget_suggestions', 'finance_report', 'finance_position', 'finance_open_items', 'finance_due', 'finance_credit_pools', 'finance_recurring', 'finance_recurring_suggestions'],
+  record: ['finance_expense', 'finance_income', 'finance_transfer', 'finance_reconcile', 'finance_recipes', 'finance_recipe', 'finance_open_account', 'finance_close_account', 'finance_amend', 'finance_delete', 'finance_withdraw', 'finance_statements', 'finance_import', 'finance_record_recurring', 'finance_preview_recipe', 'finance_propose_setup', 'finance_submit_statement', 'finance_propose_reconciliation'],
+  analysis: ['finance_setup', 'finance_goals', 'finance_checks', 'finance_budgets', 'finance_budget_suggestions', 'finance_report', 'finance_breakdown', 'finance_forecast', 'finance_patterns', 'finance_tax', 'finance_calculate', 'finance_position', 'finance_open_items', 'finance_due', 'finance_credit_pools', 'finance_recurring', 'finance_recurring_suggestions'],
 }
 
 const WAITING = 'It is waiting for the user to approve it; nothing is recorded until then. Tell the user what you proposed.'
@@ -176,18 +176,25 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       end: string('Last date, YYYY-MM-DD.'),
       tag: string('A tag.'),
       limit: { type: 'integer', description: 'How many to return, at most 100. Defaults to 20.' },
-    }, async ({ args, session, ledger, signal }) =>
-      format.transactions(await read(session, '/agent/transactions', { ledger, text: args.text, account: args.account, start: args.start, end: args.end, tag: args.tag, limit: args.limit }, signal))),
+      offset: { type: 'integer', description: 'Where to start, to read the next page: use the offset a previous result gave.' },
+      id: string('A transaction id, to look up that one transaction.'),
+    }, async ({ args, session, ledger, signal }) => args.id === undefined
+      ? format.transactions(await read(session, '/agent/transactions', { ledger, text: args.text, account: args.account, start: args.start, end: args.end, tag: args.tag, limit: args.limit, offset: args.offset }, signal))
+      : format.transactions({ items: [await read(session, `/agent/transactions/${encodeURIComponent(String(args.id))}`, { ledger }, signal)], total: 1, offset: 0 })),
 
-    textTool('core', 'finance_proposals', 'The changes you proposed in this conversation and whether the user has approved them yet.', {
+    textTool('core', 'finance_proposals', 'The changes you proposed in this conversation and whether the user has approved them yet. Give an id to see one proposal, and full to see a large one (such as an import) in every entry.', {
       status: { type: 'string', enum: ['pending', 'approved', 'rejected', 'withdrawn'], description: 'Defaults to pending.' },
-    }, async ({ args, session, ledger, signal }) =>
-      format.proposals(await read(session, '/agent/proposals', { ledger, status: args.status }, signal))),
+      id: string('A proposal id, to see just that one.'),
+      full: { type: 'boolean', description: 'Show every entry of a large proposal.' },
+    }, async ({ args, session, ledger, signal }) => args.id === undefined
+      ? format.proposals(await read(session, '/agent/proposals', { ledger, status: args.status }, signal))
+      : format.proposal(await read(session, `/agent/proposals/${encodeURIComponent(String(args.id))}`, { ledger, full: args.full === true ? 'true' : undefined }, signal))),
 
     textTool('record', 'finance_expense', 'Propose an expense paid from a bank, cash, wallet or card account. Account names can be short ("Current", "Food"). Give the amount in the currency it was paid in, as text such as "12.50 GBP".', {
       from_account: string('Where the money came from.', true),
-      expense_account: string('What it was spent on.', true),
-      amount: string('Such as "12.50 GBP", or just "12.50" when the account holds one currency. To add up or split, write the formula instead of working it out: "18.65 + 6.60 + 7.40 GBP", "48 / 3 GBP".', true),
+      expense_account: string('What it was spent on. Leave out when giving splits.'),
+      amount: string('Such as "12.50 GBP", or just "12.50" when the account holds one currency. To add up or split, write the formula instead of working it out: "18.65 + 6.60 + 7.40 GBP", "48 / 3 GBP".'),
+      splits: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'To spread one payment over several expense accounts (a shop receipt with groceries and household items): each part as {account, amount}. They must add up to the total on the receipt, which you can leave out of amount. Then expense_account is not needed.' },
       date: string('YYYY-MM-DD. Defaults to today.'),
       payee: string('Who was paid.'),
       narration: string('A few words about it.'),
@@ -284,8 +291,8 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
     }, async ({ args, session, ledger, signal }) =>
       format.preview(await write(session, '/agent/recipes/preview', { ledger, id: args.id, definition: args.definition, account: args.account, params: args.params ?? {} }, signal))),
 
-    textTool('record', 'finance_propose_setup', 'Propose a new or changed recipe, recurring item, budget or goal for the user to approve. It changes nothing until they do. Leave out the value to propose removing one.', {
-      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal'], description: 'What kind of thing.', required: true },
+    textTool('record', 'finance_propose_setup', 'Propose a new or changed recipe, recurring item, budget, goal or tax mark (how an account counts for tax; its id is the account name) for the user to approve. It changes nothing until they do. Leave out the value to propose removing one.', {
+      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal', 'tax_mark'], description: 'What kind of thing.', required: true },
       id: string('The item id.', true),
       value: { type: 'object', additionalProperties: true, description: 'The item as finance_setup describes it. Leave out to propose removing it.' },
       note: string('Why, for the user who approves it.'),
@@ -307,6 +314,30 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       args.id === undefined
         ? format.statements(await read(session, '/agent/imports', { ledger }, signal))
         : format.statement(await read(session, `/agent/imports/${encodeURIComponent(String(args.id))}`, { ledger, only_new: args.all === true ? 'false' : 'true' }, signal))),
+
+    textTool('record', 'finance_submit_statement', 'Keep the lines of a statement you read from a document (a PDF or photo the user gave you), so the account can be reconciled against it. Money in is positive, money out negative. Give both balances when the document shows them: the lines must add up, which catches a misread. Read every line carefully; the user checks them against the document, which they are shown.', {
+      account: string('The bank, card or loan account the statement is for.', true),
+      currency: string('The statement\'s currency, such as GBP.', true),
+      lines: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Each line: date (YYYY-MM-DD), amount, description, and payee or reference when the document shows them.', required: true },
+      opening_balance: string('The opening balance, when the document shows one.'),
+      closing_balance: string('The closing balance, when the document shows one.'),
+      start: string('First day of the statement, YYYY-MM-DD.'),
+      end: string('Last day of the statement, YYYY-MM-DD.'),
+      label: string('What to call it, such as "Barclays March 2026".'),
+      document: string('The document you read it from: "attached" for the file the user attached, or a stored receipt\'s path or file name.'),
+    }, async ({ args, agent, session, ledger, signal }) =>
+      format.statement(await write(session, '/agent/statements', {
+        ledger, account: args.account, currency: args.currency, lines: args.lines, opening_balance: args.opening_balance,
+        closing_balance: args.closing_balance, start: args.start, end: args.end, label: args.label,
+        document: await receiptOf(agent, session, ledger, args.document, signal),
+      }, signal))),
+
+    textTool('record', 'finance_propose_reconciliation', 'Propose marking the entries a statement confirms as cleared, for the user to approve. Read the statement with finance_statements first: record the lines the ledger lacks, and look at entries that are not on the statement, before this. With assert_balance the closing balance is asserted too, which is only possible when everything matches.', {
+      id: string('The statement id.', true),
+      assert_balance: { type: 'boolean', description: 'Also assert the closing balance.' },
+      note: string('Why, for the user who approves it.'),
+    }, async ({ args, session, ledger, signal }) =>
+      proposed(await write(session, `/agent/imports/${encodeURIComponent(String(args.id))}/reconciliation/proposal`, { ledger, assert_balance: args.assert_balance, note: args.note }, signal))),
 
     textTool('record', 'finance_import', 'Propose the new lines of an uploaded statement as one batch for the user to approve. Read the lines with finance_statements first and give each the account on its other side, such as Expenses:Food, chosen from its description. Lines already in the ledger are left out.', {
       id: string('The statement id.', true),
@@ -342,8 +373,8 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
     textTool('analysis', 'finance_recurring_suggestions', 'Repeating payments found in the history that no recurring item covers yet. Tell the user about them: only the user can add an item.', {},
       async ({ session, ledger, signal }) => format.recurringSuggestions(await read(session, '/agent/recurring/suggestions', { ledger }, signal))),
 
-    textTool('analysis', 'finance_setup', 'What can be set up of one kind (recipe, recurring, budget or goal): the schema of an item and the items that exist. Use it before finance_propose_setup.', {
-      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal'], description: 'What kind of thing.', required: true },
+    textTool('analysis', 'finance_setup', 'What can be set up of one kind (recipe, recurring, budget, goal or tax_mark): the schema of an item and the items that exist. Use it before finance_propose_setup.', {
+      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal', 'tax_mark'], description: 'What kind of thing.', required: true },
     }, async ({ args, session, ledger, signal }) =>
       format.setup(await read(session, `/agent/setup/${String(args.item)}`, { ledger }, signal))),
 
@@ -371,6 +402,45 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       format.incomeStatement(await read(session, '/agent/reports/income-statement', {
         ledger, start: args.start, end: args.end, account: args.account, interval: args.interval, compare: args.compare === true ? 'true' : undefined,
       }, signal))),
+
+    textTool('analysis', 'finance_breakdown', 'Totals over chosen days, grouped. Use it for "expenses of November every year", "the first week of the month against the last", "where did the money go" and "what do I spend on weekends". Each sample is a column to compare; compare per day when samples cover different numbers of days. Amounts stay in their own currencies.', {
+      measure: { type: 'string', enum: ['spending', 'income', 'net'], description: 'What to add up. net can only be grouped by time.' },
+      group_by: { type: 'string', enum: ['account', 'payee', 'tag', 'year', 'month', 'week', 'weekday', 'none'], description: 'How to split the totals.' },
+      samples: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'The days to look at, each as {label, months: [1-12], years, days: [from, to] (negative counts from the month end: [1,7] first week, [-7,-1] last week), weekdays: ["sat","sun"], start, end}. Every field given must hold. Leave out for everything.' },
+      account: string('Only this account or group, such as "Food".'),
+      text: string('Only entries whose payee or narration contains this.'),
+      tag: string('Only entries with this tag.'),
+      top: { type: 'number', description: 'Keep this many groups and add up the rest. Default 15.' },
+    }, async ({ args, session, ledger, signal }) =>
+      format.breakdown(await write(session, '/agent/analytics/breakdown', clean({ ledger, measure: args.measure, group_by: args.group_by, samples: args.samples, account: args.account, text: args.text, tag: args.tag, top: args.top }), signal))),
+
+    textTool('analysis', 'finance_forecast', 'Expected balances of the cash accounts over the coming days as a range, with planned items (recurring payments and income) on their dates, the lowest balance reached and the chance of dipping below a buffer. To answer "can I afford X on date Y", pass it in one_offs and read the verdict. Say the method, the confidence and that it is a projection, not a promise.', {
+      horizon_days: { type: 'number', description: 'How many days ahead. Default 90, at most 365.' },
+      one_offs: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Payments or receipts to test, each {date, amount: {number, currency}, direction: "out" or "in", label}.' },
+      buffer: string('The lowest balance the user wants to stay above, such as "200".'),
+      accounts: { type: 'array', items: { type: 'string' }, description: 'Cash accounts to include. Leave out for all checking, savings and cash accounts.' },
+      method: { type: 'string', enum: ['auto', 'median', 'ewma', 'seasonal', 'budget', 'run_rate'], description: 'How ordinary spending is projected. Leave as auto.' },
+      include_irregular_income: { type: 'boolean', description: 'Also expect the usual unplanned income. Off by default.' },
+    }, async ({ args, session, ledger, signal }) =>
+      format.forecast(await write(session, '/agent/analytics/forecast', clean({ ledger, horizon_days: args.horizon_days, one_offs: args.one_offs, buffer: args.buffer, accounts: args.accounts, method: args.method, include_irregular_income: args.include_irregular_income }), signal))),
+
+    textTool('analysis', 'finance_patterns', 'What is unusual, changing or seasonal in spending: anomalies (unusually large entries), trends (categories rising or falling) or seasonality. Says plainly when there is too little history.', {
+      kind: { type: 'string', enum: ['anomalies', 'trends', 'seasonality'], description: 'Default anomalies.' },
+      account: string('Only this group, such as "Food".'),
+    }, async ({ args, session, ledger, signal }) =>
+      format.patterns(await read(session, '/agent/analytics/patterns', { ledger, kind: args.kind, account: args.account }, signal))),
+
+    textTool('analysis', 'finance_tax', 'A reference summary of a tax year (the current one by default): income by kind, tax already paid, an estimate of the tax and how much of each allowance is used. It is not advice, so say the figures are estimates. Income accounts with no tax mark are not counted and are listed: propose marks with finance_propose_setup (item tax_mark, the id is the account name).', {
+      year: string('The tax year, such as "2026-27".'),
+    }, async ({ args, session, ledger, signal }) =>
+      format.tax(await read(session, '/agent/tax', { ledger, year: args.year }, signal))),
+
+    textTool('analysis', 'finance_calculate', 'Work out a formula exactly (numbers with + - * / and brackets). Use it for any arithmetic instead of doing it yourself.', {
+      expression: string('Such as "1250 * 12 / 365".', true),
+    }, async ({ args, session, signal }) => {
+      const result = await read(session, '/agent/calculate', { expression: args.expression }, signal)
+      return `${result.expression} = ${result.value}`
+    }),
 
     textTool('analysis', 'finance_open_items', 'Unsettled reimbursement claims, loans, invoices and bills, with what is still open on each.', {
       account: string('Only this receivable or payable account.'),

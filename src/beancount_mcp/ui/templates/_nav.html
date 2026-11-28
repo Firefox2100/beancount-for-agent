@@ -1,0 +1,9 @@
+{#- The same links on every page. Only the highlighted one follows the URL. -#}
+{%- set path = request.url.path -%}
+<a href="/ui/" {% if path == '/ui/' %}aria-current="page"{% endif %}>Approval inbox</a>
+{%- if nav_ledger -%}
+{%- set base = '/ui/ledgers/' ~ nav_ledger -%}
+{%- for label, page in (("Overview", "overview"), ("History", "history"), ("Accounts", "accounts"), ("Goals", "goals"), ("Budgets", "budgets"), ("Reports", "reports"), ("Analytics", "analytics"), ("Forecast", "forecast"), ("Tax", "tax"), ("Recurring", "recurring"), ("Receipts", "receipts"), ("Statements", "imports"), ("Credit pools", "pools")) -%}
+<a href="{{ base }}/{{ page }}" {% if path == base ~ '/' ~ page or path.startswith(base ~ '/' ~ page ~ '/') %}aria-current="page"{% endif %}>{{ label }}</a>
+{%- endfor -%}
+{%- endif -%}

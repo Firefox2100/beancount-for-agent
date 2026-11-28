@@ -13,6 +13,7 @@ Settings are read with `pydantic-settings`. Every variable starts with `BEANCOUN
 | `BEANCOUNT_MCP_HOST` | `127.0.0.1` | The address to listen on. The Docker image sets `0.0.0.0`. |
 | `BEANCOUNT_MCP_PORT` | `8000` | The port to listen on. |
 | `BEANCOUNT_MCP_MCP_ENABLED` | `false` | Serve the MCP endpoint at `/mcp`. |
+| `BEANCOUNT_MCP_MCP_TOOL_GROUPS` | `all` | Which MCP tools to register, as group names separated by commas: `core`, `planning`, `statements`, `receipts`, `setup`. A smaller set suits a small local model, which chooses badly among forty tools. `core` alone is enough to record and look things up. |
 | `BEANCOUNT_MCP_MCP_RAW_TRANSACTIONS` | `false` | Also expose a tool that takes raw postings. Off by default, because recipes are safer. |
 | `BEANCOUNT_MCP_AGENT_APPROVAL_REQUIRED` | `true` | Agent changes wait for approval. With `false` they are applied at once and recorded as approved. |
 | `BEANCOUNT_MCP_IMPORT_MAX_BYTES` | `5000000` | The largest statement file that can be uploaded. |

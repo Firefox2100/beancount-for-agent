@@ -50,6 +50,15 @@ class Transaction(TransactionInput):
     id: str
 
 
+class TransactionResults(BaseModel):
+    """One page of a search, with where the next one starts."""
+
+    total: int = Field(description="How many transactions match in all.")
+    offset: int
+    next_offset: int | None = Field(default=None, description="Pass this as `offset` for the next page. Absent on the last page.")
+    items: list[Transaction]
+
+
 class TransactionPage(BaseModel):
     total: int
     items: list[Transaction]

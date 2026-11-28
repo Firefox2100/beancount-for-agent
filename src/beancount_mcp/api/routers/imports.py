@@ -8,9 +8,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
-from beancount_mcp.api.deps import CallerDep, ImportServiceDep
+from beancount_mcp.api.deps import CallerDep, ImportServiceDep, ReconciliationServiceDep
 from beancount_mcp.ledger.errors import ApprovalRequired
 from beancount_mcp.models.imports import FormatInfo, ImportReview, ImportSummary
+from beancount_mcp.models.reconciliation import Reconciliation
+from beancount_mcp.services.ledgers import WriteResult
 
 router = APIRouter(prefix="/ledgers/{ledger_id}", tags=["imports"])
 
@@ -47,7 +49,7 @@ async def upload_statement(
 async def get_import(
     ledger_id: str,
     import_id: str,
-    service: ImportServiceDep,
+    service: ReconciliationServiceDep,
     only_new: bool = False,
     limit: Annotated[int, Query(ge=0, le=2000)] = 200,
 ) -> ImportReview:
@@ -60,3 +62,19 @@ async def delete_import(ledger_id: str, import_id: str, service: ImportServiceDe
         raise ApprovalRequired("statements are deleted by the user")
     await service.delete(ledger_id, import_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/imports/{import_id}/reconciliation")
+async def get_reconciliation(ledger_id: str, import_id: str, service: ReconciliationServiceDep) -> Reconciliation:
+    """The statement against the ledger: what it confirms, what the ledger lacks, and what the statement does not show."""
+    return await service.view(ledger_id, import_id)
+
+
+@router.post("/imports/{import_id}/reconciliation/complete")
+async def complete_reconciliation(
+    ledger_id: str, import_id: str, service: ReconciliationServiceDep, caller: CallerDep, assert_balance: bool = False
+) -> WriteResult:
+    """Mark the entries the statement confirms as cleared and, with `assert_balance`, assert its closing balance. Users only: an agent proposes it."""
+    if caller.actor == "agent":
+        raise ApprovalRequired("a reconciliation is completed by the user")
+    return await service.complete(ledger_id, import_id, assert_balance, caller)

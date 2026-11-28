@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}Goals · Beancount{% endblock %}{% block nav %}<a href="/ui/ledgers/{{ ledger }}/overview">Overview</a><a href="/ui/ledgers/{{ ledger }}/goals" aria-current="page">Goals</a><a href="/ui/ledgers/{{ ledger }}/budgets">Budgets</a>{% endblock %}{% block body %}
+{% extends "base.html" %}{% block title %}Goals · Beancount{% endblock %}{% block body %}
 <style>.meter{height:.6rem;background:var(--blue-50);border-radius:999px;overflow:hidden;margin:.55rem 0 .35rem}.meter i{display:block;height:100%;background:var(--navy-3)}.meter.reached i{background:var(--success)}.meter.behind i{background:#b7791f}</style>
 <header class="page-head"><div><h1>Goals</h1><p>Something to save up for. Progress is simply what the named accounts hold, so there is nothing to record by hand. Only you set goals.</p></div></header>
 {% for g in items %}<div class="card"><div class="row" style="justify-content:space-between"><span><strong>{{ g.title }}</strong> <span class="muted small">{{ g.accounts|join(", ") }}</span></span><span class="tag {{ 'approved' if g.reached }}{{ 'rejected' if g.state == 'behind' }}">{{ g.state|replace("_", " ") }}</span></div>

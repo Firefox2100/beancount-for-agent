@@ -125,3 +125,15 @@ test("uploadReceipt sends the file as multipart and acts as the user", async () 
   const refused = createClient({ baseUrl: "http://svc", fetch: async () => new Response(JSON.stringify({ detail: "not a supported receipt" }), { status: 422 }) });
   await assert.rejects(refused.uploadReceipt("main", { name: "a.exe", type: "x", bytes: new Uint8Array(1) }), (error) => error.status === 422 && /not a supported/.test(String(error.detail)));
 });
+
+test("describeChange tells a large proposal from its summary when the operation was left out", () => {
+  const text = describeChange({
+    id: "p1", ledger_id: "main", status: "pending", caller: { actor: "agent", client_id: "mcp" }, note: "March", operation: null,
+    provenance: { kind: "import", ref: "abc", detail: "March" },
+    summary: { operations: 40, first_date: "2026-03-01", last_date: "2026-03-01", moved: { GBP: "1234.50" }, lines: ["add 2026-03-01 Cafe -5 GBP"], more_lines: 39, accounts: ["Assets:Bank"], more_accounts: 2 },
+  });
+  assert.match(text, /source: import, abc, March/);
+  assert.match(text, /40 entries, 2026-03-01, moving 1,234.50 GBP/);
+  assert.match(text, /\.\.\. and 39 more/);
+  assert.match(text, /touches: Assets:Bank and 2 more/);
+});

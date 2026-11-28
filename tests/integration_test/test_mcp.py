@@ -51,7 +51,7 @@ def test_tool_set_is_curated(tmp_path):
         return {tool.name for tool in await client.list_tools()}
 
     names = run(build(tmp_path), steps)
-    assert {"record_expense", "list_recipes", "perform_recipe", "get_due", "get_financial_position", "reconcile_account", "list_imports", "get_import", "propose_import", "get_recurring", "suggest_recurring", "record_recurring", "get_income_statement", "get_budgets", "suggest_budgets", "get_goals", "get_checks", "get_setup", "preview_recipe", "propose_setup"} <= names
+    assert {"record_expense", "list_recipes", "perform_recipe", "get_due", "get_financial_position", "reconcile_account", "list_imports", "get_import", "propose_import", "get_recurring", "suggest_recurring", "record_recurring", "get_income_statement", "get_budgets", "suggest_budgets", "get_goals", "get_checks", "get_setup", "preview_recipe", "propose_setup", "submit_statement", "propose_reconciliation"} <= names
     assert not {"approve_change", "propose_transaction", "read_file", "write_file"} & names
 
 
@@ -154,7 +154,7 @@ def test_tools_carry_groups_annotations_and_a_consistent_ledger_argument(tmp_pat
     assert groups["create_ledger"] == {"admin"} and groups["propose_transaction"] >= {"raw"}
     assert all(tool.annotations.destructive_hint is False for tool in tools.values())
 
-    without_ledger = {"list_ledgers", "create_ledger", "list_account_types"}
+    without_ledger = {"list_ledgers", "create_ledger", "list_account_types", "calculate"}
     for name, tool in tools.items():
         properties, required = tool.input_schema["properties"], tool.input_schema.get("required", [])
         if name not in without_ledger:
@@ -235,7 +235,7 @@ def test_a_recorded_transaction_can_be_corrected_or_removed_by_proposal(tmp_path
             spent = await call("record_expense", from_account="Assets:Bank", expense_account="Expenses:Food",
                                amount="12.50", date=day, payee="Cafe", narration="Lunch")
             api.post(f"/ledgers/home/changes/{spent['id']}/approve", json={})
-        return [t["id"] for t in await call("search_transactions")]
+        return [t["id"] for t in (await call("search_transactions"))["items"]]
 
     first, second = run(app, setup)
 

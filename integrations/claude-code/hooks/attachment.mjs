@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse for the tools that take a receipt. When the model passes receipt "attached", it means the image the user
+// PreToolUse for the tools that take a receipt or a statement document. When the model passes "attached" for it, it means the image the user
 // attached to the chat: the model has seen it, but cannot hand its bytes to a tool. This hook finds that image in the
 // session transcript, stores it with the service as the user (the same call the web interface makes), and replaces
 // "attached" with the stored path. The model never supplies a file, only points at one the user sent.
@@ -44,7 +44,8 @@ async function call(path, init = {}) {
 async function main() {
   const input = JSON.parse(readFileSync(0, "utf8"));
   const args = input.tool_input ?? {};
-  if (args.receipt !== "attached") return;
+  const field = ["receipt", "document"].find((name) => args[name] === "attached");
+  if (field === undefined) return;
 
   let transcript = "";
   try { transcript = readFileSync(input.transcript_path, "utf8"); } catch { /* handled below as no image */ }
@@ -66,7 +67,7 @@ async function main() {
     form.set("file", new Blob([image.bytes], { type: image.mediaType }), `attached.${extension}`);
     const stored = await call(`/ledgers/${encodeURIComponent(ledger)}/receipts`, { method: "POST", body: form });
     // No permission decision: the user's own approval for the tool call still applies to the rewritten call.
-    reply({ updatedInput: { ...args, receipt: stored.path } });
+    reply({ updatedInput: { ...args, [field]: stored.path } });
   } catch (error) {
     refuse(`The attached image could not be stored: ${error instanceof Error ? error.message : String(error)}`);
   }

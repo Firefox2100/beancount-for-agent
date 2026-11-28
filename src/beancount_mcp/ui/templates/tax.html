@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block title %}Tax · Beancount{% endblock %}{% block body %}
+<header class="page-head"><div><h1>Tax</h1><p>A reference summary of a tax year from the ledger, using {{ regime.title }}. It is an estimate and not advice or a return. Only accounts you mark are counted.</p></div></header>
+<div class="card"><form class="row" method="post" action="/ui/ledgers/{{ ledger }}/tax/regime"><input type="hidden" name="csrf" value="{{ csrf }}"><label for="regime">Tax rules</label><select id="regime" name="regime">{% for r in settings.regimes %}<option value="{{ r.id }}" {% if r.id == settings.regime %}selected{% endif %}>{{ r.title }}</option>{% endfor %}</select><button type="submit">Use</button></form>
+<form class="row" method="get"><label for="year">Tax year</label><select id="year" name="year" onchange="this.form.submit()">{% for y in regime.years %}<option {% if summary and summary.year == y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select><noscript><button type="submit">Show</button></noscript></form></div>
+{% if problem %}<div class="flash error" role="status">{{ problem }}</div>{% endif %}
+{% if summary %}
+<p class="muted">{{ summary.year }}: {{ summary.start }} to {{ summary.end }} · {{ summary.currency }}</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Income</th><th scope="col">Amount</th></tr></thead><tbody>
+{% for l in summary.income %}<tr><td>{{ l.label }}<div class="muted small">{{ l.accounts|map(attribute="account")|join(", ") }}</div></td><td class="amt">{{ l.amount|num }}</td></tr>{% else %}<tr><td colspan="2" class="muted">Nothing counted yet. Mark your income accounts below.</td></tr>{% endfor %}
+<tr><th scope="row">Tax already paid</th><td class="amt">{{ summary.tax_paid|num }}</td></tr></tbody></table></div>
+{% if summary.unmarked %}<div class="flash error">Not counted, because nothing says how to treat them: {% for u in summary.unmarked %}{{ u.account }}{% if u.suggestion %} (looks like {{ u.suggestion }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+{% if summary.estimate %}{% set e = summary.estimate %}
+<div class="table-wrap"><table><thead><tr><th scope="col">Estimate</th><th scope="col">Taxable</th><th scope="col">Rate</th><th scope="col">Tax</th></tr></thead><tbody>
+{% for l in e.lines %}<tr><td>{{ l.label }}</td><td class="amt">{{ l.taxable|num }}</td><td class="amt">{{ l.rate }}%</td><td class="amt">{{ l.tax|num }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No tax due on what is counted.</td></tr>{% endfor %}
+<tr><th scope="row" colspan="3">Estimated tax (personal allowance {{ e.personal_allowance|num }})</th><td class="amt">{{ e.total_tax|num }}</td></tr>
+<tr><th scope="row" colspan="3">{{ "Still to pay" if e.balance|float > 0 else "Possible refund" }} after {{ e.tax_paid|num }} paid</th><td class="amt">{{ e.balance|num }}</td></tr></tbody></table></div>
+{% for a in e.assumptions %}<p class="muted small">{{ a }}</p>{% endfor %}{% endif %}
+{% if summary.allowances %}<div class="table-wrap"><table><thead><tr><th scope="col">Allowance</th><th scope="col">Used</th><th scope="col">Limit</th><th scope="col">Left</th></tr></thead><tbody>{% for a in summary.allowances %}<tr><td>{{ a.name }}{% if a.note %}<div class="muted small">{{ a.note }}</div>{% endif %}</td><td class="amt">{{ a.used|num }}</td><td class="amt">{{ a.limit|num if a.limit else "—" }}</td><td class="amt">{{ a.remaining|num if a.remaining else "—" }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% for n in summary.notes %}<p class="muted small">{{ n }}</p>{% endfor %}
+{% if summary.unverified %}<details class="small muted"><summary>Figures not confirmed on an official page</summary><ul>{% for u in summary.unverified %}<li>{{ u }}</li>{% endfor %}</ul></details>{% endif %}
+{% if summary.sources %}<details class="small muted"><summary>Where the rates come from</summary><ul>{% for s in summary.sources %}<li>{{ s }}</li>{% endfor %}</ul></details>{% endif %}
+<p class="muted small">{{ summary.disclaimer }}</p>{% endif %}
+<h2>How accounts count</h2>
+<p class="muted">Income accounts say which kind of income they are, a tax expense account counts as tax already paid, and a savings account that is a tax-free wrapper (an ISA) counts what is paid into it. A mark covers the accounts under it.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Account</th><th scope="col">Counts as</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.account }}</td><td><form class="row" method="post" action="/ui/ledgers/{{ ledger }}/tax/marks"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ r.account }}"><select name="kind" aria-label="How {{ r.account }} counts"><option value="">{% if r.inherited %}as its group ({{ r.inherited.kind }}){% else %}not marked{% endif %}</option>{% for k in kinds[r.root] %}<option value="{{ k }}" {% if r.own and r.own.kind == k %}selected{% endif %} title="{{ help[k] }}">{{ k|replace("_", " ") }}</option>{% endfor %}</select><button type="submit">Save</button></form></td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

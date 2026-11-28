@@ -13,6 +13,8 @@ Typing every transaction does not scale. Importing turns a statement file from t
 
 The service checks the file against the account when it is uploaded and warns when the currency does not match, when the file names a different account number or IBAN than the one recorded, or when the opening balance plus the lines does not reach the closing balance.
 
+A statement can also be read from a PDF or photo by an agent, which keeps its lines for reconciliation: see [Reconciling against a statement](reconciliation.md).
+
 ## Formats
 
 | Format | Id | Notes |

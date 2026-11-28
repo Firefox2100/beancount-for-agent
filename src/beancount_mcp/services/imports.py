@@ -13,7 +13,8 @@ from decimal import Decimal
 
 from beancount_mcp.imports.base import ImportFailed
 from beancount_mcp.imports.registry import ImporterRegistry
-from beancount_mcp.ledger.errors import ImportRefused, RecipeError
+from beancount_mcp.ledger import receipts
+from beancount_mcp.ledger.errors import ImportRefused, IncompleteCategories, ReceiptRefused, RecipeError
 from beancount_mcp.ledger.imports import ImportStore
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.models import (
@@ -22,6 +23,7 @@ from beancount_mcp.models import (
     Caller,
     PendingChange,
     Posting,
+    Provenance,
     Reconcile,
     SubmitChangeRequest,
     TransactionInput,
@@ -81,6 +83,8 @@ class ImportService:
         info = accounts.get(account)
         if info is None or info.close_date is not None:
             raise ImportRefused(f"{account} is not an open account of this ledger")
+        if account.split(":")[0] not in ("Assets", "Liabilities"):
+            raise ImportRefused(f"a statement belongs to a bank, card or loan account, not {account}")
         try:
             importer = self._importers.get(format_id) if format_id else self._importers.find(filename, data)
             statements = await asyncio.to_thread(importer.parse, data)
@@ -145,7 +149,7 @@ class ImportService:
             start=statement.start or min(line.date for line in statement.lines),
             end=statement.end or max(line.date for line in statement.lines),
             lines=len(statement.lines), new=sum(1 for status, _ in statuses.values() if status is LineStatus.NEW),
-            warnings=item.warnings, change_ids=item.change_ids,
+            warnings=item.warnings, change_ids=item.change_ids, source=item.source, document=item.document,
         )
 
     async def _statuses(self, ledger_id: str, item: StatementImport) -> dict[int, tuple[LineStatus, str | None]]:
@@ -157,13 +161,15 @@ class ImportService:
             end=max(l.date for l in lines) + window, limit=100_000,
         )
         currency = item.statement.currency
+        # An entry another statement cleared is that statement's; one this statement cleared still matches it.
+        ends = (item.statement.end or max(l.date for l in lines)).isoformat()
         references: dict[str, str] = {}
         candidates: list[tuple[dt.date, Decimal, str]] = []
         for transaction in page.items:
             posted = sum((p.units.number for p in transaction.postings if p.account == item.account and p.units and p.units.currency == currency), Decimal(0))
             if transaction.meta.get(BANK_REFERENCE):
                 references[transaction.meta[BANK_REFERENCE]] = transaction.id
-            else:
+            elif transaction.meta.get("cleared") in (None, "", ends):
                 candidates.append((transaction.date, posted, transaction.id))
         used: set[str] = set()
         result: dict[int, tuple[LineStatus, str | None]] = {}
@@ -178,6 +184,52 @@ class ImportService:
             else:
                 result[line.number] = (LineStatus.NEW, None)
         return result
+
+    async def line_matches(self, ledger_id: str, item: StatementImport) -> dict[int, tuple[LineStatus, str | None]]:
+        return await self._statuses(ledger_id, item)
+
+    async def get(self, ledger_id: str, import_id: str) -> StatementImport:
+        return await asyncio.to_thread(lambda: self._items(ledger_id).get(import_id))
+
+    async def submit(
+        self, ledger_id: str, account: str, statement: Statement, filename: str, document: str | None
+    ) -> StatementImport:
+        """Keep lines an agent read from a document. The arithmetic must hold, which is what catches a misread page."""
+        accounts = {a.name: a for a in await self._ledgers.list_accounts(ledger_id)}
+        info = accounts.get(account)
+        if info is None or info.close_date is not None:
+            raise ImportRefused(f"{account} is not an open account of this ledger")
+        if account.split(":")[0] not in ("Assets", "Liabilities"):
+            raise ImportRefused(f"a statement belongs to a bank, card or loan account, not {account}")
+        if not statement.lines:
+            raise ImportRefused("the statement has no lines")
+        total = sum((line.amount for line in statement.lines), Decimal(0))
+        if statement.opening_balance is not None and statement.closing_balance is not None:
+            expected = statement.opening_balance + total
+            if expected != statement.closing_balance:
+                raise ImportRefused(
+                    f"the lines do not add up: opening {statement.opening_balance:,} plus the lines ({total:,}) is {expected:,}, "
+                    f"but the statement closes at {statement.closing_balance:,}. A line is probably missing, duplicated or has the wrong sign: read the document again"
+                )
+        if document is not None:
+            root = self._store.open(ledger_id).root
+            try:
+                receipts.resolve(root, document)
+            except ReceiptRefused as error:
+                raise ImportRefused(str(error)) from None
+        dates = [line.date for line in statement.lines]
+        statement = statement.model_copy(update={
+            "format": "agent", "start": statement.start or min(dates), "end": statement.end or max(dates),
+            "lines": [line.model_copy(update={"number": n}) for n, line in enumerate(statement.lines, 1)],
+        })
+        warnings = self._warnings(statement, info) + ["These lines were read from a document by an agent: check them against the original."]
+        items = self._items(ledger_id)
+        item = StatementImport(
+            id=items.new_id(), filename=filename, account=account, created_at=dt.datetime.now(dt.UTC),
+            statement=statement, warnings=warnings, source="agent", document=document,
+        )
+        await asyncio.to_thread(items.save, item)
+        return item
 
     async def propose(
         self,
@@ -212,7 +264,7 @@ class ImportService:
         missing = [line.number for line in chosen if line.number not in categories and default_account is None]
         if missing:
             shown = ", ".join(map(str, missing[:15])) + (" ..." if len(missing) > 15 else "")
-            raise RecipeError(f"no account for line {shown}: give each one in `categories`, or pass `default_account` for the rest")
+            raise IncompleteCategories(f"no account for line {shown}: give each one in `categories`, or pass `default_account` for the rest", lines=missing)
         operations: list = []
         for line in chosen:
             other = categories.get(line.number, default_account)
@@ -238,7 +290,9 @@ class ImportService:
         if version is None:
             version = (await self._ledgers.get_ledger(ledger_id)).version
         summary = note or f"Import {item.filename}: {len(chosen)} of {len(statement.lines)} lines"
-        change = await self._changes.submit(ledger_id, SubmitChangeRequest(operation=Batch(operations=operations), note=summary), caller, version)
+        lines_text = ", ".join(str(line.number) for line in chosen[:12]) + (" ..." if len(chosen) > 12 else "")
+        provenance = Provenance(kind="import", ref=import_id, detail=f"{item.filename}, lines {lines_text}")
+        change = await self._changes.submit(ledger_id, SubmitChangeRequest(operation=Batch(operations=operations), note=summary, provenance=provenance), caller, version)
         item.change_ids.append(change.id)
         await asyncio.to_thread(items.save, item)
         return change

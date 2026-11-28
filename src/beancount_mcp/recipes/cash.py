@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import MissingSetting, RecipeError
 from beancount_mcp.models import AddTransaction, Operation, Posting, TransactionInput
 from beancount_mcp.models.common import AccountName, Amount, Rate, Tag, Text
 from beancount_mcp.recipes.base import Recipe, RecipeContext
@@ -118,7 +118,7 @@ class InterestParams(DatedParams):
 def compile_interest(params: InterestParams, context: RecipeContext) -> Operation:
     income = params.income_account or context.profile.interest_account
     if income is None:
-        raise RecipeError("no income account given and the account has no interest account configured")
+        raise MissingSetting("no income account given and the account has no interest account configured", setting="interest_account")
     context.require_open(income)
     currencies = context.currencies(context.account)
     net = amount_of(params.amount, currencies, "amount")

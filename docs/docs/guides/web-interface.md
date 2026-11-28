@@ -2,7 +2,7 @@
 title: Web interface
 ---
 
-A small server-rendered interface at `/ui/`, for what only a person should do. It is deliberately not a dashboard and not a ledger editor, and it does not replace [Fava](fava.md).
+A small server-rendered interface at `/ui/`. It is where a person does what only a person should (approving proposals, bank details, budgets and goals) and it ships its own opinionated dashboard: your position, what is due, budgets, goals, recurring items, reports and, later, analytics and tax. It is not a ledger editor, and it does not replace [Fava](fava.md), which stays the place to explore and edit the ledger freely.
 
 ## Sign in
 
@@ -41,6 +41,8 @@ Each ledger has an **overview**, the same one the DeepSeek Harness dock shows: a
 **Recurring** (per ledger) lists each schedule with what is overdue or coming up, repeating payments found in your history with an **Add** button, and a form to add one yourself. Items due soon also appear on the overview. See [Recurring items](../concepts/recurring.md).
 
 ## Statements
+
+A statement's page also shows its **reconciliation** against the ledger, and the button that marks the confirmed entries cleared. See [Reconciling against a statement](../concepts/reconciliation.md).
 
 **Statements** (per ledger) is where you upload a bank file for an account. It lists what was uploaded, how many lines are still new and any warnings, and each statement opens to its numbered lines with their status. The agent then proposes the new lines for you to approve in the inbox. See [Importing statements](../concepts/imports.md).
 

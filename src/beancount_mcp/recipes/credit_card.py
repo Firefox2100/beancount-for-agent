@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import MissingSetting, RecipeError
 from beancount_mcp.models import (
     AddDirective,
     AddTransaction,
@@ -180,7 +180,7 @@ class PayCardParams(DatedParams):
 def compile_pay_card(params: PayCardParams, context: RecipeContext) -> Operation:
     source = params.from_account or context.profile.autopay_from
     if source is None:
-        raise RecipeError("no paying account given and the card has no autopay account configured")
+        raise MissingSetting("no paying account given and the card has no autopay account configured", setting="autopay_from")
     context.require_open(source)
     card_currencies = context.currencies(context.account)
 

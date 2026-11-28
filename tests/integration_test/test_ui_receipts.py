@@ -41,3 +41,17 @@ def test_receipts_are_uploaded_linked_viewed_and_shown_beside_a_proposal(client,
     inbox = client.get("/ui/").text
     assert "Attach receipt" in inbox and 'alt="The receipt"' in inbox
     assert "/ui/ledgers/main/receipts/file?path=documents/receipts/" in inbox
+
+
+def test_the_page_says_how_many_entries_share_a_receipt_and_lets_it_go_to_another(client, ledger):
+    first = client.post("/ledgers/main/transactions", json=lunch("2026-02-03")).json()["transaction"]["id"]
+    second = client.post("/ledgers/main/transactions", json=lunch("2026-02-04")).json()["transaction"]["id"]
+    page = client.get("/ui/ledgers/main/receipts")
+    stored = client.post("/ui/ledgers/main/receipts", data={"csrf": csrf_of(page.text), "transaction": first},
+                         files={"file": ("shared.jpg", JPEG)}, follow_redirects=False)
+    path = re.search(r"documents/receipts/\d{4}/[0-9a-f]{10}-shared\.jpg", client.get("/ui/ledgers/main/receipts").text).group(0)
+    listing = client.get("/ui/ledgers/main/receipts").text
+    assert ">linked<" in listing and "Link to another" in listing and "linked to 2 entries" not in listing
+    attach = client.post("/ui/ledgers/main/receipts/attach", data={"csrf": csrf_of(page.text), "path": path, "transaction": second}, follow_redirects=False)
+    assert "Linked." in followed(client, attach)
+    assert "linked to 2 entries" in client.get("/ui/ledgers/main/receipts").text

@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import MissingSetting, RecipeError
 from beancount_mcp.models import AddTransaction, Operation, Posting, TransactionInput
 from beancount_mcp.models.common import AccountName, Amount, Text
 from beancount_mcp.recipes.base import Recipe, RecipeContext
@@ -83,7 +83,7 @@ def compile_repay(params: RepayParams, context: RecipeContext) -> Operation:
     if interest:
         account = params.interest_account or context.profile.interest_account
         if account is None:
-            raise RecipeError("no interest account given and the loan has none configured")
+            raise MissingSetting("no interest account given and the loan has none configured", setting="interest_account")
         context.require_open(account)
         postings.append(Posting(account=account, units=Amount(number=interest, currency=currency)))
     postings += [Posting(account=name, units=amount) for name, amount in fees]

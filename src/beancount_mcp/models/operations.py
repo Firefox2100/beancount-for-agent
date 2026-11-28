@@ -95,7 +95,7 @@ class SetOption(BaseModel):
         return self
 
 
-ProfileItemKind = Literal["recipe", "recurring", "budget", "goal"]
+ProfileItemKind = Literal["recipe", "recurring", "budget", "goal", "tax_mark"]
 
 
 class SetProfileItem(BaseModel):
@@ -107,8 +107,22 @@ class SetProfileItem(BaseModel):
 
     kind: Literal["set_profile_item"] = "set_profile_item"
     item: ProfileItemKind
-    id: str = Field(min_length=1, max_length=64)
+    id: str = Field(min_length=1, max_length=128)
     value: dict[str, Any] | None = Field(default=None, description="The item as `get_setup` describes it. Leave out to remove it.")
+
+
+class ClearEntries(BaseModel):
+    """Record that a statement confirmed these entries: each gets a `cleared` note with the statement's end date.
+
+    With `closing_balance` it also asserts that balance the day after the statement ends, which Beancount then checks
+    forever after. Everything else about the entries is left exactly as it was.
+    """
+
+    kind: Literal["clear_entries"] = "clear_entries"
+    account: AccountName
+    ids: list[str] = Field(min_length=1, description="The transactions the statement confirmed.")
+    cleared_on: dt.date = Field(description="The statement's end date.")
+    closing_balance: Amount | None = Field(default=None, description="Assert this balance for the account the day after `cleared_on`.")
 
 
 class Reconcile(BaseModel):
@@ -148,6 +162,7 @@ Operation = Annotated[
     | AttachReceipt
     | SetOption
     | SetProfileItem
+    | ClearEntries
     | Batch,
     Field(discriminator="kind"),
 ]

@@ -17,6 +17,7 @@ from beancount_mcp.models.details import meta_key, to_meta
 from beancount_mcp.models import (
     AddDirective,
     AttachReceipt,
+    ClearEntries,
     CustomDirective,
     DocumentDirective,
     QueryDirective,
@@ -68,6 +69,8 @@ def apply_operation(stage: Path, layout: Layout, entries: list, operation: Opera
             _append(stage / accounts_file(layout), _render_close(operation))
             return {"account": operation.account}
         case AddDirective():
+            if isinstance(operation.directive, DocumentDirective) and _document_linked(stage, entries, operation.directive):
+                return {}  # that file is already filed under that account: a second entry would only repeat it
             new_id = uuid.uuid4().hex
             target = stage / _directive_file(layout, operation.directive)
             _append(target, _render_directive(operation.directive, new_id, stage, target))
@@ -76,6 +79,8 @@ def apply_operation(stage: Path, layout: Layout, entries: list, operation: Opera
             return _attach_receipt(stage, layout, entries, operation)
         case SetOption():
             return _set_option(stage, operation)
+        case ClearEntries():
+            return _clear_entries(stage, layout, entries, operation)
         case SetProfileItem():
             raise NotEditable("profile items are changed through the profile, not the ledger files")
         case UpdateDirective():
@@ -149,6 +154,30 @@ def _update_directive(stage: Path, layout: Layout, entries: list, operation: Upd
     return {"record_id": stored_id}
 
 
+CLEARED = "cleared"
+
+
+def _clear_entries(stage: Path, layout: Layout, entries: list, operation: ClearEntries) -> dict:
+    """Add a `cleared` note to each entry the statement confirmed, and optionally assert the closing balance."""
+    found = [_editable_transaction(stage, entries, identifier) for identifier in dict.fromkeys(operation.ids)]
+    for entry in found:
+        if not any(p.account == operation.account for p in entry.postings):
+            raise TransactionNotFound(f"{operation.account} is not one of the accounts of {entry.meta.get('id', 'that entry')}")
+    # Each rewrite adds a line, so later entries of a file go first and the line numbers read from the parse stay true.
+    for entry in sorted(found, key=lambda e: (str(e.meta["filename"]), -int(e.meta["lineno"]))):
+        current = to_transaction(entry)
+        if current.meta.get(CLEARED) == operation.cleared_on.isoformat():
+            continue
+        meta = {**current.meta, CLEARED: operation.cleared_on.isoformat()}
+        update = UpdateTransaction(id=current.id, transaction=TransactionInput(**{**current.model_dump(exclude={"id"}), "meta": meta}))
+        _update_transaction(stage, layout, entries, update)
+    if operation.closing_balance is not None:
+        assertion = BalanceAssertion(date=operation.cleared_on + dt.timedelta(days=1), account=operation.account, amount=operation.closing_balance)
+        target = stage / _directive_file(layout, assertion)
+        _append(target, _render_directive(assertion, uuid.uuid4().hex, stage, target))
+    return {"account": operation.account}
+
+
 def _attach_receipt(stage: Path, layout: Layout, entries: list, operation: AttachReceipt) -> dict:
     """Link a stored receipt to a transaction, the way Fava expects: a document entry and a `document` note."""
     entry = _editable_transaction(stage, entries, operation.id)
@@ -162,9 +191,20 @@ def _attach_receipt(stage: Path, layout: Layout, entries: list, operation: Attac
     _update_transaction(stage, layout, entries, update)
     account = next((p.account for p in current.postings if p.account.split(":")[0] in ("Assets", "Liabilities")), current.postings[0].account)
     directive = DocumentDirective(date=current.date, account=account, path=operation.path)
-    target = stage / _directive_file(layout, directive)
-    _append(target, _render_directive(directive, uuid.uuid4().hex, stage, target))
+    if not _document_linked(stage, entries, directive):
+        target = stage / _directive_file(layout, directive)
+        _append(target, _render_directive(directive, uuid.uuid4().hex, stage, target))
     return {"transaction_id": operation.id}
+
+
+def _document_linked(stage: Path, entries: list, directive: DocumentDirective) -> bool:
+    """Is this file already a document entry of this account? A receipt for several transactions is filed once per
+    account, and each transaction names it in its own `document` note, which is how Fava ties them together."""
+    wanted = (stage / directive.path).resolve()
+    return any(
+        isinstance(entry, data.Document) and entry.account == directive.account and Path(entry.filename).resolve() == wanted
+        for entry in entries
+    )
 
 
 def _directive_file(layout: Layout, directive: Directive) -> str:

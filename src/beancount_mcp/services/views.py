@@ -1,4 +1,5 @@
 import asyncio
+import re
 import calendar
 import datetime as dt
 from collections import defaultdict
@@ -9,7 +10,8 @@ from beancount.core import prices
 from beancount_mcp.ledger import budgets as budget_logic
 from beancount_mcp.ledger import checks as check_logic
 from beancount_mcp.ledger import goals as goal_logic
-from beancount_mcp.ledger import recurring, reports, views
+from beancount_mcp.ledger import analytics, patterns, recurring, reports, views
+from beancount_mcp.ledger import forecast as forecasting
 from beancount_mcp.ledger.conversion import Rates
 from beancount_mcp.ledger.errors import RecipeError
 from beancount_mcp.ledger.profile import ProfileStore
@@ -21,6 +23,10 @@ from beancount_mcp.models.views import (
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.goals import GoalStatus
 from beancount_mcp.models.budgets import Budget, BudgetStatus, BudgetSuggestion
+from beancount_mcp import tax
+from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
+from beancount_mcp.models.tax import TaxSettings, TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
 from beancount_mcp.models.recurring import RecurringStatus, RecurringSuggestion
 from beancount_mcp.services.reference_rates import RateResult, ReferenceRateService
@@ -66,6 +72,21 @@ class ViewService:
         if depth is None:
             depth = account.count(":") + 2 if account else 2
         return await asyncio.to_thread(self._income_statement, ledger_id, start, end, depth, account, interval, compare)
+
+    async def breakdown(self, ledger_id: str, request: BreakdownRequest, today: dt.date | None = None) -> Breakdown:
+        return await asyncio.to_thread(self._breakdown, ledger_id, request, today or dt.date.today())
+
+    async def forecast(self, ledger_id: str, request: ForecastRequest, today: dt.date | None = None) -> Forecast:
+        return await asyncio.to_thread(self._forecast, ledger_id, request, today or dt.date.today())
+
+    async def patterns(self, ledger_id: str, kind: str, account: str | None, depth: int, today: dt.date | None = None) -> Patterns:
+        return await asyncio.to_thread(self._patterns, ledger_id, kind, account, depth, today or dt.date.today())
+
+    async def tax_summary(self, ledger_id: str, year: str | None = None, today: dt.date | None = None) -> TaxSummary:
+        return await asyncio.to_thread(self._tax_summary, ledger_id, year, today or dt.date.today())
+
+    async def tax_settings(self, ledger_id: str) -> TaxSettings:
+        return await asyncio.to_thread(self._tax_settings, ledger_id)
 
     async def budgets(self, ledger_id: str, today: dt.date | None = None) -> list[BudgetStatus]:
         return await asyncio.to_thread(self._budgets, ledger_id, today or dt.date.today())
@@ -123,6 +144,41 @@ class ViewService:
             raise RecipeError(f"no account or group {account!r}")
         return reports.income_statement(ledger.load()[0], ledger_id, start, end, depth, account, interval, compare)
 
+    def _breakdown(self, ledger_id: str, request: BreakdownRequest, today: dt.date) -> Breakdown:
+        ledger = self._store.open(ledger_id)
+        if request.account is not None and not any(a.name == request.account or a.name.startswith(request.account + ":") for a in ledger.accounts()):
+            raise RecipeError(f"no account or group {request.account!r}")
+        return analytics.breakdown(ledger.load()[0], ledger_id, request, today)
+
+    def _forecast(self, ledger_id: str, request: ForecastRequest, today: dt.date) -> Forecast:
+        ledger = self._store.open(ledger_id)
+        profile = ProfileStore(ledger.root).load()[0]
+        entries = ledger.load()[0]
+        goals = self._goals(ledger_id, today) if profile.goals else []
+        return forecasting.forecast(ledger_id, entries, ledger.transactions(), ledger.accounts(), profile, request, today, goals)
+
+    def _patterns(self, ledger_id: str, kind: str, account: str | None, depth: int, today: dt.date) -> Patterns:
+        ledger = self._store.open(ledger_id)
+        if account is not None and not any(a.name == account or a.name.startswith(account + ":") for a in ledger.accounts()):
+            raise RecipeError(f"no account or group {account!r}")
+        found = {"anomalies": patterns.anomalies, "trends": patterns.trends, "seasonality": patterns.seasonality}.get(kind)
+        if found is None:
+            raise RecipeError(f"unknown kind {kind!r}: use anomalies, trends or seasonality")
+        return found(ledger.transactions(), ledger_id, today, account, depth)
+
+    def _tax_summary(self, ledger_id: str, year: str | None, today: dt.date) -> TaxSummary:
+        ledger = self._store.open(ledger_id)
+        profile = ProfileStore(ledger.root).load()[0]
+        rules = tax.regime(profile.tax_regime)
+        year = year or rules.year_of(today)
+        if not re.fullmatch(r"\d{4}-\d{2}", year) or (int(year[:4]) + 1) % 100 != int(year[5:]):
+            raise RecipeError(f"{year!r} is not a tax year: write it like {rules.year_of(today)}")
+        return rules.summarise(ledger.load()[0], ledger_id, profile, year)
+
+    def _tax_settings(self, ledger_id: str) -> TaxSettings:
+        profile = ProfileStore(self._store.open(ledger_id).root).load()[0]
+        return TaxSettings(regime=profile.tax_regime, regimes=tax.info(), marks=profile.tax_marks)
+
     def _budgets(self, ledger_id: str, today: dt.date) -> list[BudgetStatus]:
         ledger = self._store.open(ledger_id)
         profile = ProfileStore(ledger.root).load()[0]
@@ -164,6 +220,8 @@ class ViewService:
             held = goal_logic.holdings(balances, goal)
             rates = self._rates_into(entries, goal.target.currency, set(held), today)
             found.append(goal_logic.status(gid, goal, balances, today, rates))
+        shared = goal_logic.overlapping(profile.goals)
+        found = [status.model_copy(update={"overlaps": shared[status.id]}) for status in found]
         order = {"behind": 0, "on_track": 1, "open": 2, "reached": 3}
         return sorted(found, key=lambda s: (order[s.state], s.by or dt.date.max, s.id))
 

@@ -11,6 +11,8 @@ from beancount_mcp.models.changes import (
     Caller,
     ChangeStatus,
     PendingChange,
+    Provenance,
+    SplitLine,
     ResolveChangeRequest,
     SubmitChangeRequest,
 )
@@ -52,6 +54,7 @@ from beancount_mcp.models.operations import (
     UpdateDirective,
     AddTransaction,
     AttachReceipt,
+    ClearEntries,
     CloseAccount,
     DeleteTransaction,
     OpenAccount,
@@ -71,6 +74,6 @@ from beancount_mcp.models.profile import (
     ProfileView,
     RecipeInfo,
 )
-from beancount_mcp.models.transactions import Posting, Transaction, TransactionInput, TransactionPage
+from beancount_mcp.models.transactions import Posting, Transaction, TransactionInput, TransactionPage, TransactionResults
 
 __all__ = [name for name in dir() if not name.startswith("_")]
