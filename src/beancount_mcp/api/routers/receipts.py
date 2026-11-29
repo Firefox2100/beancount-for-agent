@@ -39,6 +39,12 @@ async def attach_receipt(ledger_id: str, transaction: str, path: str, service: R
     return await service.attach(ledger_id, transaction, path, caller)
 
 
+@router.delete("/receipts")
+async def delete_receipt(ledger_id: str, path: str, service: ReceiptServiceDep, caller: CallerDep) -> dict[str, str]:
+    """Remove a stored receipt that no entry links to. The file moves to the ledger's trash folder, so it is recoverable by hand."""
+    return {"trashed_to": await service.delete(ledger_id, path, caller)}
+
+
 @router.get("/receipts/file")
 async def receipt_file(ledger_id: str, path: str, service: ReceiptServiceDep) -> Response:
     """The receipt itself, for a person to look at."""

@@ -12,6 +12,8 @@ from typing import Annotated, Any, Literal
 
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.server.dependencies import get_http_headers
+from fastmcp.server.middleware import Middleware
 from pydantic import Field
 
 from beancount_mcp.ledger.errors import ChangeRejected, LedgerStoreError
@@ -42,6 +44,8 @@ from beancount_mcp.models.budgets import BudgetStatus, BudgetSuggestion
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.goals import GoalStatus
 from beancount_mcp.models.analytics import Breakdown, BreakdownRequest, Sample
+from beancount_mcp.models.holdings import Holdings
+from beancount_mcp.models.debt import DebtOverride, DebtPlan, DebtPlanRequest
 from beancount_mcp.models.forecast import Forecast, ForecastRequest, OneOff, Patterns
 from beancount_mcp.models.tax import TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
@@ -76,9 +80,9 @@ TOOL_GROUPS: dict[str, frozenset[str]] = {
         "list_ledgers", "create_ledger", "list_account_types", "list_accounts", "get_balances", "search_transactions", "get_transaction",
         "record_expense", "record_income", "record_transfer", "reconcile_account", "open_account", "close_account", "amend_transaction",
         "delete_transaction", "list_recipes", "perform_recipe", "get_open_items", "get_due", "get_credit_pools", "get_financial_position",
-        "list_my_proposals", "get_proposal", "withdraw_proposal", "propose_transaction",
+        "list_my_proposals", "get_proposal", "request_approval", "withdraw_proposal", "propose_transaction",
     }),
-    "planning": frozenset({"get_budgets", "suggest_budgets", "get_goals", "get_recurring", "suggest_recurring", "record_recurring", "get_income_statement", "get_checks", "get_breakdown", "calculate", "get_tax_summary", "get_forecast", "get_patterns"}),
+    "planning": frozenset({"get_budgets", "suggest_budgets", "get_goals", "get_recurring", "suggest_recurring", "record_recurring", "get_income_statement", "get_checks", "get_breakdown", "calculate", "get_tax_summary", "get_forecast", "get_patterns", "get_debt_plan", "get_holdings"}),
     "statements": frozenset({"list_imports", "get_import", "propose_import", "submit_statement", "propose_reconciliation"}),
     "receipts": frozenset({"get_receipt"}),
     "setup": frozenset({"get_setup", "preview_recipe", "propose_setup"}),
@@ -131,9 +135,47 @@ def _caller(context: Context) -> Caller:
     return Caller(actor="agent", client_id="mcp", session_id=session)
 
 
+TOOL_GROUPS_HEADER = "x-tool-groups"
+
+
+def requested_tools(header: str | None) -> frozenset[str] | None:
+    """The tools one connection asked for with `X-Tool-Groups`: the core group always, plus the groups named. No header, an empty one
+    or `all` means everything the deployment registered. A name nobody knows is ignored, so a typo hides nothing more than it says."""
+    if header is None:
+        return None
+    wanted = {part.strip().lower() for part in header.split(",") if part.strip()}
+    if not wanted or "all" in wanted:
+        return None
+    return frozenset(name for group in {"core", *wanted} if group in TOOL_GROUPS for name in TOOL_GROUPS[group])
+
+
+class _ConnectionGroups(Middleware):
+    """Lets a client narrow the tools it is offered, per connection, without the service holding any session state: the
+    plugin sends the groups its user chose as a header. It can only hide what the deployment registered, never add."""
+
+    @staticmethod
+    def _allowed() -> frozenset[str] | None:
+        try:
+            return requested_tools(get_http_headers().get(TOOL_GROUPS_HEADER))
+        except RuntimeError:
+            return None  # not an HTTP request: nothing to narrow
+
+    async def on_list_tools(self, context, call_next):
+        tools = await call_next(context)
+        allowed = self._allowed()
+        return tools if allowed is None else [item for item in tools if item.name in allowed]
+
+    async def on_call_tool(self, context, call_next):
+        allowed = self._allowed()
+        if allowed is not None and context.message.name not in allowed:
+            raise ToolError(f"{context.message.name} is switched off for this connection: the user chose which tool groups to offer")
+        return await call_next(context)
+
+
 def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: ReceiptAccess = ReceiptAccess(), groups: str = "all") -> FastMCP:
     active = {name for group in enabled_groups(groups) for name in TOOL_GROUPS[group]}
     mcp = FastMCP("beancount", instructions=INSTRUCTIONS + (RECEIPT_INSTRUCTIONS if receipts.enabled else ""))
+    mcp.add_middleware(_ConnectionGroups())
 
     def tool(group: str, *, read_only: bool = False, extra_tags: tuple[str, ...] = ()):
         """Register a tool under a group tag, with annotations that tell clients whether it changes anything."""
@@ -212,6 +254,11 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
     async def get_proposal(change_id: str, ledger: Ledger = None, full: bool = False) -> AgentProposal:
         """One proposal by id. A large one (such as an import) is a summary unless `full` is true."""
         return await agent.proposal(ledger, change_id, full)
+
+    @tool("read", read_only=True)
+    async def request_approval(change_id: str, ledger: Ledger = None) -> AgentProposal:
+        """Ask the user to look at one of your pending proposals now. In a harness that can show the user the exact postings here, they are shown and the user may approve in place; otherwise this only returns the proposal and the user approves it where they usually do. It never approves anything itself, so afterwards say what you proposed and wait: do not assume it was approved until the result or a later look at the proposal says so."""
+        return await agent.proposal(ledger, change_id, False)
 
     @tool("propose")
     async def record_expense(
@@ -391,6 +438,22 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         """Expected balances over the coming days as a range (low, middle, high), with planned items placed on their dates, the lowest balance reached and the chance of dipping below a buffer. To answer "can I afford X on date Y", pass it in one_offs and read `scenario`. State the method, the confidence and the assumptions when you report it, and never call it a promise."""
         request = ForecastRequest(horizon_days=horizon_days, one_offs=one_offs or [], buffer=buffer, accounts=accounts, method=method, include_irregular_income=include_irregular_income)
         return await agent.forecast(ledger, request)
+
+    @tool("read", read_only=True)
+    async def get_debt_plan(
+        ledger: Ledger = None,
+        monthly_budget: Annotated[str | None, Field(description="The most the user can put towards all debts each month. Leave out to see the minimums only.")] = None,
+        strategy: Annotated[Literal["avalanche", "snowball", "minimum"], Field(description="avalanche: extra goes to the highest rate, least interest. snowball: smallest balance first.")] = "avalanche",
+        debts: Annotated[list[DebtOverride] | None, Field(description="Rates and minimum payments the ledger does not hold, each {account, rate (annual percent), minimum}. Ask the user for them rather than guessing.")] = None,
+    ) -> DebtPlan:
+        """A month-by-month plan to clear the loans and credit cards with a balance, when each is cleared, total interest and the interest saved against paying only the minimums. Say which rates and minimums were assumed."""
+        request = DebtPlanRequest(monthly_budget=monthly_budget, strategy=strategy, debts=debts or [])
+        return await agent.debt_plan(ledger, request)
+
+    @tool("read", read_only=True)
+    async def get_holdings(ledger: Ledger = None) -> Holdings:
+        """Investments held: units, cost, value at the latest recorded price, the unrealised gain and the annual return (XIRR). A holding with no price on file has no value: say so and ask the user for a price."""
+        return await agent.holdings(ledger)
 
     @tool("read", read_only=True)
     async def get_patterns(

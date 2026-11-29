@@ -25,6 +25,7 @@ const sidebars: SidebarsConfig = {
         'concepts/reports',
         'concepts/analytics',
         'concepts/forecasting',
+        'concepts/debt',
         'concepts/tax',
         'concepts/recurring',
         'concepts/receipts',

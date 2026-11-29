@@ -4,14 +4,16 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from beancount_mcp.models.common import AccountName
+from beancount_mcp.models.holdings import GainsSummary
 
 TaxKind = Literal[
-    "employment", "self_employment", "interest", "dividends", "property", "pension", "other", "exempt",
+    "employment", "employment_net", "self_employment", "interest", "dividends", "property", "pension", "other", "exempt",
     "tax_paid", "tax_advantaged_savings",
 ]
 
 KIND_HELP: dict[str, str] = {
     "employment": "Income account: pay from a job.",
+    "employment_net": "Income account: pay already received after tax and National Insurance were taken (a net salary). It is listed, but not taxed again.",
     "self_employment": "Income account: profit from working for yourself.",
     "interest": "Income account: interest on savings.",
     "dividends": "Income account: dividends.",
@@ -89,6 +91,7 @@ class TaxSummary(BaseModel):
     tax_paid: str
     estimate: TaxEstimate | None = Field(default=None, description="Absent when this regime has no rates on file for the year.")
     allowances: list[AllowanceUse] = Field(default_factory=list)
+    gains: GainsSummary | None = Field(default=None, description="Capital gains on shares and funds sold in the year. Absent when nothing was sold.")
     notes: list[str] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
     unverified: list[str] = Field(default_factory=list, description="Figures for this year that were not confirmed on an official page.")

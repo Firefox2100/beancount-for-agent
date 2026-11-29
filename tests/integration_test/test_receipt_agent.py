@@ -52,7 +52,7 @@ def test_reading_is_off_unless_enabled_and_the_agent_is_not_told_about_it(tmp_pa
     app = build(tmp_path)
     client = TestClient(app)
     path = start(client)
-    assert client.get("/agent/capabilities", headers=AGENT).json() == {"receipts": {"text": False, "images": False}}
+    assert client.get("/agent/capabilities", headers=AGENT).json()["receipts"] == {"text": False, "images": False}
     refused = client.get("/agent/receipts/read", params={"receipt": path}, headers=AGENT)
     assert refused.status_code == 422 and "switched off" in refused.json()["detail"]
 

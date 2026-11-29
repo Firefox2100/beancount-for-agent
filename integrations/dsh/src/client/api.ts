@@ -75,6 +75,23 @@ export interface DueItem {
   days_until_due?: number | null
 }
 
+export interface Settled<T> { data: T | null; problem: string | null }
+export interface DebtPlanData {
+  currency: string; strategy: string; monthly_budget: string; total_owed: string
+  debts: { account: string; balance: string; rate: string; rate_source: string; minimum: string; paid_off: string | null; interest: string }[]
+  debt_free: string | null; total_interest: string; interest_saved: string | null; assumptions: string[]; notes: string[]
+}
+export interface HoldingsData {
+  holdings: { account: string; commodity: string; units: string; cost: string; cost_currency: string; value: string | null; gain: string | null }[]
+  annual_return: Record<string, string>; notes: string[]
+}
+export interface ForecastData {
+  currency: string; starting_balance: string; method: string; confidence: string
+  lowest: { low: string; middle: string; date_of_middle_low: string; chance_below_buffer: string }
+  notes: string[]
+}
+export interface PlanningData { ledger: string | null; debt?: Settled<DebtPlanData>; holdings?: Settled<HoldingsData>; forecast?: Settled<ForecastData> }
+
 export interface PendingItem {
   ledger: string
   text: string

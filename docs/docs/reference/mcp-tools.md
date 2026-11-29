@@ -68,6 +68,17 @@ Shared credit limits with used and available credit.
 | --- | --- | --- |
 | `ledger` | string |  |
 
+### `get_debt_plan`
+
+A month-by-month plan to clear the loans and credit cards with a balance, when each is cleared, total interest and the interest saved against paying only the minimums. Say which rates and minimums were assumed.
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `debts` | array |  |
+| `ledger` | string |  |
+| `monthly_budget` | string |  |
+| `strategy` | string |  |
+
 ### `get_due`
 
 Accounts with money due soon: amount owed, due date and autopay source.
@@ -104,6 +115,14 @@ Expected balances over the coming days as a range (low, middle, high), with plan
 ### `get_goals`
 
 The user's savings goals: what is saved, what remains and, with a deadline, what to put aside each month. Behind first.
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `ledger` | string |  |
+
+### `get_holdings`
+
+Investments held: units, cost, value at the latest recorded price, the unrealised gain and the annual return (XIRR). A holding with no price on file has no value: say so and ask the user for a price.
 
 | Argument | Type | Required |
 | --- | --- | --- |
@@ -258,6 +277,15 @@ The transaction a recipe would record for these parameters on this account, chec
 | `id` | string | yes |
 | `ledger` | string |  |
 | `params` | object |  |
+
+### `request_approval`
+
+Ask the user to look at one of your pending proposals now. In a harness that can show the user the exact postings here, they are shown and the user may approve in place; otherwise this only returns the proposal and the user approves it where they usually do. It never approves anything itself, so afterwards say what you proposed and wait: do not assume it was approved until the result or a later look at the proposal says so.
+
+| Argument | Type | Required |
+| --- | --- | --- |
+| `change_id` | string | yes |
+| `ledger` | string |  |
 
 ### `search_transactions`
 

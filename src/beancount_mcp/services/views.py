@@ -10,7 +10,7 @@ from beancount.core import prices
 from beancount_mcp.ledger import budgets as budget_logic
 from beancount_mcp.ledger import checks as check_logic
 from beancount_mcp.ledger import goals as goal_logic
-from beancount_mcp.ledger import analytics, patterns, recurring, reports, views
+from beancount_mcp.ledger import analytics, debt, patterns, recurring, reports, views
 from beancount_mcp.ledger import forecast as forecasting
 from beancount_mcp.ledger.conversion import Rates
 from beancount_mcp.ledger.errors import RecipeError
@@ -25,6 +25,9 @@ from beancount_mcp.models.goals import GoalStatus
 from beancount_mcp.models.budgets import Budget, BudgetStatus, BudgetSuggestion
 from beancount_mcp import tax
 from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.ledger import holdings as holdings_logic
+from beancount_mcp.models.holdings import Holdings
+from beancount_mcp.models.debt import DebtPlan, DebtPlanRequest
 from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
 from beancount_mcp.models.tax import TaxSettings, TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
@@ -78,6 +81,12 @@ class ViewService:
 
     async def forecast(self, ledger_id: str, request: ForecastRequest, today: dt.date | None = None) -> Forecast:
         return await asyncio.to_thread(self._forecast, ledger_id, request, today or dt.date.today())
+
+    async def debt_plan(self, ledger_id: str, request: DebtPlanRequest, today: dt.date | None = None) -> DebtPlan:
+        return await asyncio.to_thread(self._debt_plan, ledger_id, request, today or dt.date.today())
+
+    async def holdings(self, ledger_id: str, today: dt.date | None = None) -> Holdings:
+        return await asyncio.to_thread(self._holdings, ledger_id, today or dt.date.today())
 
     async def patterns(self, ledger_id: str, kind: str, account: str | None, depth: int, today: dt.date | None = None) -> Patterns:
         return await asyncio.to_thread(self._patterns, ledger_id, kind, account, depth, today or dt.date.today())
@@ -156,6 +165,15 @@ class ViewService:
         entries = ledger.load()[0]
         goals = self._goals(ledger_id, today) if profile.goals else []
         return forecasting.forecast(ledger_id, entries, ledger.transactions(), ledger.accounts(), profile, request, today, goals)
+
+    def _debt_plan(self, ledger_id: str, request: DebtPlanRequest, today: dt.date) -> DebtPlan:
+        ledger = self._store.open(ledger_id)
+        profile = ProfileStore(ledger.root).load()[0]
+        rates = {name: Decimal(str(p.interest_rate)) for name, p in profile.accounts.items() if p.interest_rate is not None}
+        return debt.plan(ledger.load()[0], ledger_id, ledger.accounts(), rates, request, today)
+
+    def _holdings(self, ledger_id: str, today: dt.date) -> Holdings:
+        return holdings_logic.holdings(self._store.open(ledger_id).load()[0], ledger_id, today)
 
     def _patterns(self, ledger_id: str, kind: str, account: str | None, depth: int, today: dt.date) -> Patterns:
         ledger = self._store.open(ledger_id)

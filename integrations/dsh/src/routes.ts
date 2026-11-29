@@ -132,6 +132,30 @@ export function createRoutes(deps: RouteDeps): Route[] {
       }
     }),
 
+    // Planning reads three things that can each fail for their own reason (no debt, no prices, too little history),
+    // so each travels as data or as a sentence and one failure never blanks the tab.
+    route('/planning', ['GET'], async (request) => {
+      const url = new URL(request.url)
+      const handle = sessionOf(url.searchParams.get('session'))
+      const strategy = url.searchParams.get('strategy') ?? 'avalanche'
+      if (strategy !== 'avalanche' && strategy !== 'snowball' && strategy !== 'minimum') throw new BadRequest('strategy must be avalanche, snowball or minimum')
+      const budget = url.searchParams.get('budget') ?? ''
+      if (budget !== '' && !/^\d+(\.\d{1,2})?$/.test(budget)) throw new BadRequest('budget must be a plain amount such as 400')
+      const state = handle.state()
+      const ledgers = await finance.user<LedgerInfo[]>('GET', '/agent/ledgers')
+      const active = state.ledger ?? (ledgers.length === 1 ? ledgers[0]?.id ?? null : null)
+      if (active === null) return json({ ledger: null })
+      const settled = async <T>(run: Promise<T>): Promise<{ data: T | null; problem: string | null }> => {
+        try { return { data: await run, problem: null } } catch (error) { return { data: null, problem: error instanceof Error ? error.message : String(error) } }
+      }
+      const [debt, holdings, forecast] = await Promise.all([
+        settled(finance.user('POST', `/ledgers/${id(active)}/analytics/debt-plan`, { body: { strategy, ...(budget === '' ? {} : { monthly_budget: budget }) } })),
+        settled(finance.user('GET', `/ledgers/${id(active)}/holdings`)),
+        settled(finance.user('POST', `/ledgers/${id(active)}/analytics/forecast`, { body: { horizon_days: 90 } })),
+      ])
+      return json({ ledger: active, debt, holdings, forecast })
+    }),
+
     route('/ledger', ['POST'], async (request) => {
       const values = await body(request)
       const handle = sessionOf(text(values, 'session'))

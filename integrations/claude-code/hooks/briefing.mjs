@@ -15,11 +15,50 @@ async function get(path) {
   return await response.json();
 }
 
+async function post(path, body) {
+  const response = await fetch(url + path, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return await response.json();
+}
+
 /** What is owed, per currency: `120.00 USD, 50.00 CNY`. */
 const owed = (amounts) =>
   Object.entries(amounts ?? {})
     .map(([currency, value]) => `${value} ${currency}`)
     .join(", ");
+
+/** Each extra is optional: a service without the route, or a slow one, just leaves its line out. */
+async function extras(ledgers) {
+  const lines = [];
+  for (const { id } of Array.isArray(ledgers) ? ledgers : []) {
+    if (typeof id !== "string" || id === "") continue;
+    const base = `/ledgers/${encodeURIComponent(id)}`;
+    const [recurring, checks, tax] = await Promise.all([
+      get(`${base}/recurring`).catch(() => []),
+      get(`${base}/checks`).catch(() => []),
+      get(`${base}/tax/summary`).catch(() => null),
+    ]);
+    for (const item of Array.isArray(recurring) ? recurring : []) {
+      const late = (item.occurrences ?? []).filter((o) => o.status === "overdue");
+      if (late.length > 0) lines.push(`Ledger ${id}: ${item.title} is overdue (${late.map((o) => o.date).join(", ")}) and not recorded yet.`);
+    }
+    const warnings = (Array.isArray(checks) ? checks : []).filter((f) => f.severity === "warning");
+    for (const finding of warnings.slice(0, 5)) lines.push(`Ledger ${id}: worth a look: ${finding.title}.`);
+    if (warnings.length > 5) lines.push(`Ledger ${id}: and ${warnings.length - 5} more findings (get_checks).`);
+    const isa = (tax?.allowances ?? []).find((a) => a.name === "ISA subscriptions" && a.remaining != null);
+    if (isa) lines.push(`Ledger ${id}: ISA allowance for ${tax.year}: ${isa.remaining} left of ${isa.limit}.`);
+    const forecast = await post(`${base}/analytics/forecast`, { horizon_days: 30, paths: 200 }).catch(() => null);
+    if (forecast?.lowest && Number(forecast.lowest.low) < 0) {
+      lines.push(`Ledger ${id}: the 30-day forecast can dip to ${forecast.lowest.low} (bad case) around ${forecast.lowest.date_of_middle_low}; use get_forecast before agreeing to a large payment.`);
+    }
+  }
+  return lines;
+}
 
 try {
   // The hook's input is not needed: the briefing only reports what the service already knows.
@@ -37,6 +76,7 @@ try {
       lines.push(`Ledger ${id}: ${bill.account} is due ${bill.due_date ?? "soon"}, owing ${owed(bill.owed)}.`);
     }
   }
+  lines.push(...(await extras(ledgers)));
   if (lines.length > 0) {
     process.stdout.write(
       JSON.stringify({

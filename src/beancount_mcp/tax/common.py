@@ -8,7 +8,7 @@ from beancount.core import data
 
 from beancount_mcp.models.tax import TaxMark
 
-INCOME_KINDS = ("employment", "self_employment", "interest", "dividends", "property", "pension", "other")
+INCOME_KINDS = ("employment", "employment_net", "self_employment", "interest", "dividends", "property", "pension", "other")
 
 # Only ever a suggestion for an unmarked account: nothing is counted until a person marks it.
 _GUESSES = (

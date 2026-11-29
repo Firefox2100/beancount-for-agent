@@ -454,6 +454,25 @@ describe('the finance tools', () => {
     expect(text).toContain('not a promise')
   })
 
+  it('debt plan posts the budget and reports what was assumed', async () => {
+    const body = { currency: 'GBP', strategy: 'avalanche', monthly_budget: '400.00', total_owed: '4200.00', debts: [{ account: 'Liabilities:Card', balance: '1200.00', rate: '24', rate_source: 'profile', minimum: '36.00', minimum_source: 'assumed', paid_off: '2027-03-01', months: 4, interest: '40.00' }], debt_free: '2027-03-01', total_interest: '40.00', baseline_interest: '90.00', interest_saved: '50.00', assumptions: ['minimum assumed'], notes: [] }
+    const { run } = await setup({ 'POST /agent/analytics/debt-plan': { status: 200, body } })
+    const text = await run('finance_debt_plan', { monthly_budget: '400' })
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toMatchObject({ ledger: 'personal', monthly_budget: '400' })
+    expect(text).toContain('Debt free by 2027-03-01')
+    expect(text).toContain('50.00 less than paying only the minimums')
+    expect(text).toContain('Assumption: minimum assumed')
+  })
+
+  it('holdings lists what is held and flags a missing price', async () => {
+    const body = { ledger: 'personal', as_of: '2026-11-29', holdings: [{ account: 'Assets:Broker', commodity: 'STOCK', units: '10', cost: '1000.00', average_cost: '100.00', cost_currency: 'GBP', price: '120', price_date: '2026-11-01', value: '1200.00', gain: '200.00' }, { account: 'Assets:Broker', commodity: 'FUND', units: '5', cost: '50.00', average_cost: '10.00', cost_currency: 'GBP' }], totals: {}, annual_return: { GBP: '20.0' }, notes: [] }
+    const { run } = await setup({ 'GET /agent/holdings': { status: 200, body } })
+    const text = await run('finance_holdings', {})
+    expect(text).toContain('worth 1200.00 at 120')
+    expect(text).toContain('no price on file')
+    expect(text).toContain('Annual return in GBP: 20.0%')
+  })
+
   it('patterns says what it found and what it could not', async () => {
     const { run } = await setup({ 'GET /agent/analytics/patterns': { status: 200, body: { kind: 'trends', method: 'm', months_of_history: 2, items: [], notes: ['too little history'] } } })
     const text = await run('finance_patterns', { kind: 'trends' })

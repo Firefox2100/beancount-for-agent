@@ -32,6 +32,12 @@ Each ledger has an **overview**, the same one the DeepSeek Harness dock shows: a
 
 **Budgets** (per ledger) shows each limit with a progress bar and a marker for how far through the period you are, the projection, the daily allowance and the earlier periods. It suggests budgets from your history and has a form to add one. Budgets that are over or ahead also appear on the overview. See [Budgets](../concepts/budgets.md).
 
+## Debt and investments
+
+**Debt** (per ledger) plans how to pay off the loans and cards you owe on: choose a monthly budget and a strategy and it shows when each debt is cleared, the interest, and what that saves against paying only the minimums, with every rate or minimum it had to assume. See [Paying off debt](../concepts/debt.md).
+
+**Investments** shows what is held at cost and at the latest price recorded in the ledger, with the unrealised gain and the annual return. Capital gains on what was sold are on the **Tax** page. See [Tax](../concepts/tax.md).
+
 ## Reports
 
 **Reports** (per ledger) shows income and expenses over a period by account, with a month or week breakdown, an optional comparison with the period before, and drill-down into a group. See [Reports](../concepts/reports.md).

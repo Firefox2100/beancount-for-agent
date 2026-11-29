@@ -51,6 +51,8 @@ from beancount_mcp.models.budgets import BudgetStatus, BudgetSuggestion
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.goals import GoalStatus
 from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.holdings import Holdings
+from beancount_mcp.models.debt import DebtPlan, DebtPlanRequest
 from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
 from beancount_mcp.models.tax import TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
@@ -217,6 +219,15 @@ class AgentService:
         if request.accounts:
             request = request.model_copy(update={"accounts": [await self.lookup(ledger_id, name, subtree=True) for name in request.accounts]})
         return await self._views.forecast(ledger_id, request)
+
+    async def debt_plan(self, ledger: str | None, request: DebtPlanRequest) -> DebtPlan:
+        ledger_id = await self.resolve_ledger(ledger)
+        if request.debts:
+            request = request.model_copy(update={"debts": [d.model_copy(update={"account": await self.lookup(ledger_id, d.account)}) for d in request.debts]})
+        return await self._views.debt_plan(ledger_id, request)
+
+    async def holdings(self, ledger: str | None) -> Holdings:
+        return await self._views.holdings(await self.resolve_ledger(ledger))
 
     async def patterns(self, ledger: str | None, kind: str, account: str | None, depth: int) -> Patterns:
         ledger_id = await self.resolve_ledger(ledger)

@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from beancount_mcp.ledger.errors import LedgerStoreError
 from beancount_mcp.models.analytics import BreakdownRequest, Sample
+from beancount_mcp.models.debt import DebtPlanRequest
 from beancount_mcp.models.forecast import ForecastRequest, OneOff
 from beancount_mcp.models import (
     AccountDetails,
@@ -230,6 +231,16 @@ async def attach_receipt(request: Request, ledger: str, form: dict = Depends(che
     return back(path, "Linked.")
 
 
+@protected.post("/ledgers/{ledger}/receipts/delete")
+async def delete_receipt(request: Request, ledger: str, form: dict = Depends(checked_form)):
+    path = f"/ui/ledgers/{ledger}/receipts"
+    try:
+        await request.app.state.receipt_service.delete(ledger, form.get("path", ""), USER)
+    except LedgerStoreError as exc:
+        return back(path, str(exc), "error")
+    return back(path, "Removed. The file is in the ledger's trash folder.")
+
+
 @protected.get("/ledgers/{ledger}/receipts/file")
 async def receipt_file(request: Request, ledger: str, path: str):
     try:
@@ -398,6 +409,24 @@ async def forecast_page(request: Request, ledger: str, days: int = 90, spend: st
                   form={"days": days, "spend": spend, "on": on, "buffer": buffer, "label": label})
 
 
+@protected.get("/ledgers/{ledger}/debt")
+async def debt_page(request: Request, ledger: str, budget: str = "", strategy: str = "avalanche"):
+    """A payoff plan for loans and cards: the same plan the agent's tool reads."""
+    plan, problem = None, None
+    try:
+        asked = DebtPlanRequest(monthly_budget=budget.strip() or None, strategy=strategy)
+        plan = await request.app.state.view_service.debt_plan(ledger, asked)
+    except (ValueError, LedgerStoreError) as exc:
+        problem = str(exc)
+    return render(request, "debt.html", ledger=ledger, plan=plan, problem=problem, form={"budget": budget, "strategy": strategy})
+
+
+@protected.get("/ledgers/{ledger}/investments")
+async def investments_page(request: Request, ledger: str):
+    """What is held, at cost and at the latest recorded prices."""
+    return render(request, "investments.html", ledger=ledger, held=await request.app.state.view_service.holdings(ledger))
+
+
 @protected.get("/ledgers/{ledger}/tax")
 async def tax_page(request: Request, ledger: str, year: str = ""):
     """The tax summary and how accounts are marked for it. The summary is the one the agent's tool reads."""
@@ -422,7 +451,8 @@ async def tax_page(request: Request, ledger: str, year: str = ""):
     kinds = {"Income": [k for k in regime.kinds if k not in ("tax_paid", "tax_advantaged_savings")], "Expenses": ["tax_paid"], "Assets": ["tax_advantaged_savings"]}
     from beancount_mcp.models.tax import KIND_HELP
 
-    return render(request, "tax.html", ledger=ledger, summary=summary, problem=problem, settings=settings, regime=regime, rows=rows, kinds=kinds, help=KIND_HELP, year=year)
+    held = await views.holdings(ledger)
+    return render(request, "tax.html", ledger=ledger, held=held, summary=summary, problem=problem, settings=settings, regime=regime, rows=rows, kinds=kinds, help=KIND_HELP, year=year)
 
 
 @protected.post("/ledgers/{ledger}/tax/marks")

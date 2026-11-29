@@ -68,7 +68,7 @@ export interface GroupedTool {
 export const CATALOGUE: Record<'core' | Group, readonly string[]> = {
   core: ['finance_overview', 'finance_ledgers', 'finance_use_ledger', 'finance_create_ledger', 'finance_account_types', 'finance_accounts', 'finance_balances', 'finance_transactions', 'finance_proposals', 'finance_receipt'],
   record: ['finance_expense', 'finance_income', 'finance_transfer', 'finance_batch', 'finance_reconcile', 'finance_recipes', 'finance_recipe', 'finance_open_account', 'finance_close_account', 'finance_amend', 'finance_delete', 'finance_withdraw', 'finance_statements', 'finance_import', 'finance_record_recurring', 'finance_preview_recipe', 'finance_propose_setup', 'finance_submit_statement', 'finance_propose_reconciliation'],
-  analysis: ['finance_setup', 'finance_goals', 'finance_checks', 'finance_budgets', 'finance_report', 'finance_breakdown', 'finance_forecast', 'finance_patterns', 'finance_tax', 'finance_calculate', 'finance_position', 'finance_open_items', 'finance_due', 'finance_credit_pools', 'finance_recurring'],
+  analysis: ['finance_setup', 'finance_goals', 'finance_checks', 'finance_budgets', 'finance_report', 'finance_breakdown', 'finance_forecast', 'finance_debt_plan', 'finance_holdings', 'finance_patterns', 'finance_tax', 'finance_calculate', 'finance_position', 'finance_open_items', 'finance_due', 'finance_credit_pools', 'finance_recurring'],
 }
 
 const WAITING = 'It is waiting for the user to approve it; nothing is recorded until then. Tell the user what you proposed.'
@@ -514,6 +514,16 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       include_irregular_income: { type: 'boolean', description: 'Also expect the usual unplanned income. Off by default.' },
     }, async ({ args, session, ledger, signal }) =>
       format.forecast(await write(session, '/agent/analytics/forecast', clean({ ledger, horizon_days: args.horizon_days, one_offs: args.one_offs, buffer: args.buffer, accounts: args.accounts, method: args.method, include_irregular_income: args.include_irregular_income }), signal))),
+
+    textTool('analysis', 'finance_debt_plan', 'A month-by-month plan to pay off loans and credit cards: when each is cleared, the interest, and what it saves over paying only the minimums.', {
+      monthly_budget: string('The most the user can put towards all debts each month, such as "400". Leave out to see the minimums only.'),
+      strategy: { type: 'string', enum: ['avalanche', 'snowball', 'minimum'], description: 'avalanche: highest rate first (least interest). snowball: smallest balance first. Default avalanche.' },
+      debts: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Rates and minimum payments the ledger does not hold, each {account, rate (annual percent), minimum}. Ask the user rather than guessing.' },
+    }, async ({ args, session, ledger, signal }) =>
+      format.debtPlan(await write(session, '/agent/analytics/debt-plan', clean({ ledger, monthly_budget: args.monthly_budget, strategy: args.strategy, debts: args.debts }), signal))),
+
+    textTool('analysis', 'finance_holdings', 'Investments held: units, cost, value at the latest recorded price, unrealised gain and the annual return.', {},
+      async ({ session, ledger, signal }) => format.holdings(await read(session, '/agent/holdings', { ledger }, signal))),
 
     textTool('analysis', 'finance_patterns', 'Recurring patterns: what repeats, when, and how much.', {
       kind: { type: 'string', enum: ['anomalies', 'trends', 'seasonality'], description: 'Default anomalies.' },

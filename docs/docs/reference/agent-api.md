@@ -21,6 +21,7 @@ The agent API serves the [MCP tools](mcp-tools.md)' operations over HTTP, for ha
 | `POST` | `/agent/accounts/open` | Open Account |
 | `POST` | `/agent/actions` | Propose a recipe action on an account. `params` follows the schema from `/agent/recipes`. |
 | `POST` | `/agent/analytics/breakdown` | Spending or income over chosen days (November of every year, the first week of each month against the last), grouped by account, payee, tag or time. |
+| `POST` | `/agent/analytics/debt-plan` | A month-by-month plan to pay off loans and cards (avalanche, snowball or minimums), with the interest saved against paying only the minimums. |
 | `POST` | `/agent/analytics/forecast` | Expected balances over the coming days as a range, with planned items on their dates. Add one_offs to test a payment ("can I afford this?"). |
 | `GET` | `/agent/analytics/patterns` | Unusually large entries, rising or falling categories, or seasonal ones. |
 | `GET` | `/agent/balances` | Balances |
@@ -34,6 +35,7 @@ The agent API serves the [MCP tools](mcp-tools.md)' operations over HTTP, for ha
 | `POST` | `/agent/expenses` | Record Expense |
 | `GET` | `/agent/financial-position` | Financial Position |
 | `GET` | `/agent/goals` | Savings goals: saved, remaining and, with a deadline, what to put aside each month. Behind first. |
+| `GET` | `/agent/holdings` | What is held in investment accounts, at cost and at the latest recorded prices, with the annual return. |
 | `GET` | `/agent/imports` | Statements the user has uploaded, with how many of their lines are still new. |
 | `GET` | `/agent/imports/{import_id}` | One uploaded statement, each line marked new, already imported or a possible duplicate. |
 | `POST` | `/agent/imports/{import_id}/proposal` | Propose the new lines of a statement as one batch for the user to approve. |

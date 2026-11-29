@@ -39,6 +39,8 @@ from beancount_mcp.models.budgets import BudgetStatus, BudgetSuggestion
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.goals import GoalStatus
 from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.holdings import Holdings
+from beancount_mcp.models.debt import DebtPlan, DebtPlanRequest
 from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
 from beancount_mcp.models.tax import TaxSummary
 from beancount_mcp.models.reports import IncomeStatement
@@ -236,10 +238,22 @@ async def breakdown(agent: AgentServiceDep, request: BreakdownRequest, ledger: L
     return await agent.breakdown(ledger, request)
 
 
+@router.post("/analytics/debt-plan")
+async def debt_plan(agent: AgentServiceDep, request: DebtPlanRequest, ledger: LedgerQuery = None) -> DebtPlan:
+    """A month-by-month plan to pay off loans and cards (avalanche, snowball or minimums), with the interest saved against paying only the minimums."""
+    return await agent.debt_plan(ledger, request)
+
+
 @router.post("/analytics/forecast")
 async def forecast(agent: AgentServiceDep, request: ForecastRequest, ledger: LedgerQuery = None) -> Forecast:
     """Expected balances over the coming days as a range, with planned items on their dates. Add one_offs to test a payment ("can I afford this?")."""
     return await agent.forecast(ledger, request)
+
+
+@router.get("/holdings")
+async def holdings(agent: AgentServiceDep, ledger: LedgerQuery = None) -> Holdings:
+    """What is held in investment accounts, at cost and at the latest recorded prices, with the annual return."""
+    return await agent.holdings(ledger)
 
 
 @router.get("/analytics/patterns")
@@ -337,7 +351,9 @@ async def preview_recipe(request: RecipePreview, agent: AgentServiceDep) -> Oper
 async def capabilities(agent: AgentServiceDep) -> dict:
     """What this deployment lets an agent do beyond the basics, so a plugin shows only the tools that can work."""
     access = agent.receipt_access
-    return {"receipts": {"text": access.text, "images": access.images}}
+    from beancount_mcp.mcp_server.server import TOOL_GROUPS
+
+    return {"receipts": {"text": access.text, "images": access.images}, "tool_groups": {name: sorted(tools) for name, tools in TOOL_GROUPS.items()}}
 
 
 @router.get("/receipts/read")

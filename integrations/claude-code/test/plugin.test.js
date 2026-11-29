@@ -126,6 +126,28 @@ test("briefing reports pending proposals and bills due, with the plugin's token"
   assert.equal(service.requests[0].headers.authorization, "Bearer t0k");
 });
 
+test("briefing adds overdue items, findings, the ISA allowance and a tight forecast, and survives their routes being absent", async () => {
+  const service = await stubService({
+    "GET /ledgers": { body: [{ id: "main" }] },
+    "GET /ledgers/main/recurring": { body: [{ title: "Rent", occurrences: [{ date: "2026-11-01", status: "overdue" }, { date: "2026-12-01", status: "upcoming" }] }] },
+    "GET /ledgers/main/checks": { body: [{ severity: "warning", title: "Barclays Current is overdrawn" }, { severity: "info", title: "unused account" }] },
+    "GET /ledgers/main/tax/summary": { body: { year: "2026-27", allowances: [{ name: "ISA subscriptions", limit: "20000", remaining: "15000" }] } },
+    "POST /ledgers/main/analytics/forecast": { body: { lowest: { low: "-120.00", date_of_middle_low: "2026-12-02" } } },
+  });
+  const result = await run(`${root}/hooks/briefing.mjs`, [], { env: { CLAUDE_PLUGIN_OPTION_URL: service.url }, input: "{}" });
+  const text = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  assert.match(text, /Rent is overdue \(2026-11-01\)/);
+  assert.match(text, /worth a look: Barclays Current is overdrawn/);
+  assert.doesNotMatch(text, /unused account/);
+  assert.match(text, /ISA allowance for 2026-27: 15000 left of 20000/);
+  assert.match(text, /can dip to -120.00/);
+  const quiet = await stubService({ "GET /ledgers": { body: [{ id: "main" }] } });
+  const bare = await run(`${root}/hooks/briefing.mjs`, [], { env: { CLAUDE_PLUGIN_OPTION_URL: quiet.url }, input: "{}" });
+  await service.close();
+  await quiet.close();
+  assert.equal(bare.stdout, "");
+});
+
 test("briefing fails open when the service is down", async () => {
   const result = await run(`${root}/hooks/briefing.mjs`, [], { env: { BEANCOUNT_MCP_URL: "http://127.0.0.1:1" }, input: "{}" });
   assert.equal(result.code, 0);

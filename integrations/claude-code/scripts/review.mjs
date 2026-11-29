@@ -19,14 +19,18 @@
 //   else the first line of BEANCOUNT_MCP_TOKEN_FILE
 //   (default ~/.config/beancount-mcp/token)
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename } from "node:path";
+import { format, request, requestForm, url } from "./service.mjs";
 
 const USAGE = `review pending [LEDGER]        proposals waiting for approval, across ledgers
 review show LEDGER ID          one proposal with its postings
 review approve LEDGER ID       commit it
 review reject LEDGER ID [NOTE] refuse it
 review due [LEDGER]            what is due soon
+review receipt LEDGER FILE [TRANSACTION]
+                               store a receipt file from this computer, optionally linking it
+review unreceipt LEDGER PATH   remove a stored receipt no entry links to (kept in the trash folder)
+review tools                   the groups of tools on offer and how to change them
 review details LEDGER ACCOUNT [FIELD=VALUE ...] [-FIELD ...]
                                show an account's bank details in full, set fields, or clear
                                them with a leading dash`;
@@ -37,60 +41,13 @@ const fail = (text) => {
   process.exit(1);
 };
 
-let url = process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000";
-while (url.endsWith("/")) url = url.slice(0, -1);
-
-/** The token file is either `BEANCOUNT_MCP_AUTH_TOKEN=…`, or the service's env file: its first bare non-comment line. */
-function tokenFromFile(file) {
-  let text;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return "";
-  }
-  const lines = text.split(/\r?\n/);
-  for (const line of lines) {
-    const match = /^BEANCOUNT_MCP_AUTH_TOKEN=(.*)$/.exec(line);
-    const value = match?.[1].replace(/\s+/g, "") ?? "";
-    if (value !== "") return value;
-  }
-  for (const line of lines) {
-    if (/^[^#=\s]+$/.test(line)) return line.replace(/\s+/g, "");
-  }
-  return "";
-}
-
-const token =
-  process.env.BEANCOUNT_MCP_AUTH_TOKEN ||
-  process.env.CLAUDE_PLUGIN_OPTION_API_TOKEN ||
-  tokenFromFile(process.env.BEANCOUNT_MCP_TOKEN_FILE || join(homedir(), ".config", "beancount-mcp", "token"));
-
-/** The service's own words for a refusal, whether it answered with `{detail}` or with plain text. */
-function reason(text) {
-  try {
-    const detail = JSON.parse(text).detail;
-    if (typeof detail === "string") return detail;
-    if (detail !== undefined && detail !== null) return JSON.stringify(detail);
-  } catch {
-    // Not JSON: say what it said.
-  }
-  return text;
-}
-
 /** api METHOD PATH [JSON]: print the body, fail with the service's reason. */
 async function api(method, path, body) {
-  const headers = { "x-actor": "user", "x-client-id": "claude-code-review" };
-  if (token !== "") headers.authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["content-type"] = "application/json";
-  let response;
   try {
-    response = await fetch(url + path, { method, headers, body, signal: AbortSignal.timeout(15000) });
-  } catch {
-    fail(`cannot reach ${url}`);
+    return await request(method, path, body);
+  } catch (error) {
+    return fail(error.message);
   }
-  const text = await response.text();
-  if (response.status >= 400) fail(`${response.status}: ${reason(text)}`);
-  return text;
 }
 
 /** Ledgers to act on: the one named, or everyone the service knows. */
@@ -98,47 +55,6 @@ async function ledgerIds(argument) {
   if (argument !== undefined && argument !== "") return argument.split(/\s+/).filter((id) => id !== "");
   const ledgers = JSON.parse(await api("GET", "/ledgers"));
   return (Array.isArray(ledgers) ? ledgers : []).map((ledger) => ledger.id).filter((id) => typeof id === "string");
-}
-
-const posting = ({ account, units, price }) =>
-  `    ${account}  ${units ? `${units.number} ${units.currency}` : ""}${price ? ` @ ${price.number} ${price.currency}` : ""}`;
-
-/** One operation as reviewable lines, indented under the proposal. */
-function operationLines(operation, prefix) {
-  switch (operation?.kind) {
-    case "add_transaction":
-    case "update_transaction": {
-      const transaction = operation.transaction ?? {};
-      const label = operation.kind === "add_transaction" ? "add" : `update ${operation.id}`;
-      const head = [transaction.date, transaction.payee, transaction.narration]
-        .filter((value) => value !== null && value !== undefined && value !== "")
-        .join(" ");
-      const postings = (transaction.postings ?? []).map((entry) => `${prefix}${posting(entry)}`);
-      return [`${prefix}${label}: ${head}`, ...postings];
-    }
-    case "batch":
-      return (operation.operations ?? []).flatMap((entry) => operationLines(entry, `${prefix}  `));
-    case "open_account":
-      return [`${prefix}open ${operation.account}${operation.type ? ` (${operation.type})` : ""}`];
-    case "close_account":
-      return [`${prefix}close ${operation.account}`];
-    case "reconcile":
-      return [
-        `${prefix}reconcile ${operation.account} to ${operation.amount.number} ${operation.amount.currency} on ${operation.date}`,
-      ];
-    default:
-      return [`${prefix}${operation?.kind ?? ""}`];
-  }
-}
-
-/** One proposal as reviewable text. */
-function format(change) {
-  const caller = [change.caller?.actor, change.caller?.client_id]
-    .filter((value) => value !== null && value !== undefined && value !== "")
-    .join("/");
-  const lines = [`${change.id}  [${change.ledger_id}]  ${change.status}`, `from ${caller}`];
-  if (change.note) lines.push(`note: ${change.note}`);
-  return [...lines, ...operationLines(change.operation, "")].join("\n");
 }
 
 const owed = (amounts) =>
@@ -211,6 +127,43 @@ switch (command) {
     }
     await api("PUT", `/ledgers/${ledger}/accounts/${account}/details`, JSON.stringify(body));
     out("saved");
+    break;
+  }
+  case "receipt": {
+    if (args.length < 2) fail("usage: review receipt LEDGER FILE [TRANSACTION]");
+    const [ledger, file, transaction] = args;
+    let bytes;
+    try {
+      bytes = readFileSync(file);
+    } catch {
+      fail(`cannot read ${file}`);
+    }
+    const form = new FormData();
+    form.append("file", new Blob([bytes]), basename(file));
+    if (transaction) form.append("transaction", transaction);
+    try {
+      const stored = JSON.parse(await requestForm(`/ledgers/${encodeURIComponent(ledger)}/receipts`, form));
+      out(`stored ${stored.path}${transaction ? ` and linked it to ${transaction}` : ""}`);
+    } catch (error) {
+      fail(error.message);
+    }
+    break;
+  }
+  case "unreceipt": {
+    if (args.length < 2) fail("usage: review unreceipt LEDGER PATH");
+    const result = JSON.parse(await api("DELETE", `/ledgers/${encodeURIComponent(args[0])}/receipts?path=${encodeURIComponent(args[1])}`));
+    out(`removed; kept at ${result.trashed_to}`);
+    break;
+  }
+  case "tools": {
+    const found = JSON.parse(await api("GET", "/agent/capabilities"));
+    const groups = found.tool_groups ?? {};
+    const chosen = (process.env.CLAUDE_PLUGIN_OPTION_TOOL_GROUPS || "all").trim();
+    const on = chosen === "" || chosen.toLowerCase().split(",").map((part) => part.trim()).includes("all")
+      ? new Set(Object.keys(groups))
+      : new Set(["core", ...chosen.toLowerCase().split(",").map((part) => part.trim())]);
+    for (const [name, list] of Object.entries(groups)) out(`${on.has(name) ? "on " : "off"}  ${name} (${list.length}): ${list.join(", ")}`);
+    out(`\nChosen: ${chosen}. Change it with /plugin configure beancount (Tool groups), then /reload-plugins. The core group is always on.`);
     break;
   }
   default:

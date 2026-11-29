@@ -3,7 +3,10 @@
     "beancount": {
       "type": "http",
       "url": "${user_config.url}/mcp",
-      "headers": { "Authorization": "Bearer ${user_config.api_token}" }
+      "headers": {
+        "Authorization": "Bearer ${user_config.api_token}",
+        "X-Tool-Groups": "${user_config.tool_groups}"
+      }
     }
   }
 }

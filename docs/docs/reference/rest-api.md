@@ -101,6 +101,7 @@ The complete CRUD surface, used by people, scripts and harness plugins that act 
 
 | Method | Path | What it does |
 | --- | --- | --- |
+| `DELETE` | `/ledgers/{ledger_id}/receipts` | Remove a stored receipt that no entry links to. The file moves to the ledger's trash folder, so it is recoverable by hand. |
 | `GET` | `/ledgers/{ledger_id}/receipts` | Every image and PDF in the ledger's documents folder, uploaded or put there by hand, and whether the ledger links it. |
 | `POST` | `/ledgers/{ledger_id}/receipts` | Upload Receipt |
 | `POST` | `/ledgers/{ledger_id}/receipts/attach` | Link a stored receipt to a transaction. |
@@ -140,11 +141,13 @@ The complete CRUD surface, used by people, scripts and harness plugins that act 
 | Method | Path | What it does |
 | --- | --- | --- |
 | `POST` | `/ledgers/{ledger_id}/analytics/breakdown` | Totals over chosen days grouped by account, payee, tag or time. Read-only: POST only because the samples are structured. |
+| `POST` | `/ledgers/{ledger_id}/analytics/debt-plan` | A month-by-month payoff plan for the loans and cards with a balance owed. Read-only. |
 | `POST` | `/ledgers/{ledger_id}/analytics/forecast` | Expected balances over the coming days, as a range, with planned items placed on their dates. Read-only. |
 | `GET` | `/ledgers/{ledger_id}/analytics/patterns` | Unusually large entries, rising or falling categories, or seasonal ones. |
 | `GET` | `/ledgers/{ledger_id}/checks` | Things in the books worth a look: ledger errors, overdrawn accounts, stale balances, likely duplicates, uncategorised entries. |
 | `GET` | `/ledgers/{ledger_id}/due` | Accounts with a statement or due day: what is owed and when. `within_days` keeps only those due soon with a balance. |
 | `GET` | `/ledgers/{ledger_id}/financial-position` | Assets, liabilities and net position, with explicitly approximate reference valuations. |
+| `GET` | `/ledgers/{ledger_id}/holdings` | What is held in investment accounts, at cost and at the latest recorded prices, with the money-weighted annual return. Read-only. |
 | `GET` | `/ledgers/{ledger_id}/open-items` | Unsettled claims, invoices, loans and bills, grouped by link. Without `account`, every receivable and payable. |
 | `GET` | `/ledgers/{ledger_id}/pools` | Shared credit limits: used and available, converting with the ledger's price directives. |
 | `POST` | `/ledgers/{ledger_id}/reference-rates/refresh` | Forget the cached rates, so the next valuation fetches fresh ones. The cache is shared by every ledger, and only the user may clear it. |

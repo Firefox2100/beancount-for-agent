@@ -157,3 +157,10 @@ def test_rates_read_as_percentages_never_in_exponent_form():
     rates = [(l.label, l.rate) for l in tax(0, 30000, 0).lines]
     assert rates == [("Savings at the basic rate", "20")]
     assert [l.rate for l in tax(0, 0, 60000).lines] == ["10.75", "35.75"]
+
+
+def test_pay_received_after_tax_is_listed_but_not_taxed_again():
+    result = summary({"Income:Salary": "employment_net"})
+    assert [line.kind for line in result.income] == ["employment_net"]
+    assert result.estimate.total_tax == "0.00"
+    assert any("not taxed again" in note for note in result.notes)

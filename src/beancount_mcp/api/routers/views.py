@@ -8,6 +8,8 @@ from beancount_mcp.ledger.errors import ApprovalRequired
 from beancount_mcp.models.common import AccountName
 from beancount_mcp.models.checks import Finding
 from beancount_mcp.models.analytics import Breakdown, BreakdownRequest
+from beancount_mcp.models.holdings import Holdings
+from beancount_mcp.models.debt import DebtPlan, DebtPlanRequest
 from beancount_mcp.models.forecast import Forecast, ForecastRequest, Patterns
 from beancount_mcp.models.reports import IncomeStatement
 from beancount_mcp.models.views import DueItem, FinancialPosition, OpenItems, PoolStatus, ReferenceRateStatus
@@ -41,10 +43,22 @@ async def breakdown(ledger_id: str, service: ViewServiceDep, request: BreakdownR
     return await service.breakdown(ledger_id, request)
 
 
+@router.post("/analytics/debt-plan")
+async def debt_plan(ledger_id: str, service: ViewServiceDep, request: DebtPlanRequest) -> DebtPlan:
+    """A month-by-month payoff plan for the loans and cards with a balance owed. Read-only."""
+    return await service.debt_plan(ledger_id, request)
+
+
 @router.post("/analytics/forecast")
 async def forecast(ledger_id: str, service: ViewServiceDep, request: ForecastRequest) -> Forecast:
     """Expected balances over the coming days, as a range, with planned items placed on their dates. Read-only."""
     return await service.forecast(ledger_id, request)
+
+
+@router.get("/holdings")
+async def holdings(ledger_id: str, service: ViewServiceDep) -> Holdings:
+    """What is held in investment accounts, at cost and at the latest recorded prices, with the money-weighted annual return. Read-only."""
+    return await service.holdings(ledger_id)
 
 
 @router.get("/analytics/patterns")

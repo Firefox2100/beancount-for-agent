@@ -326,6 +326,22 @@ export function forecast(f: any): string {
   return lines.join('\n')
 }
 
+export function debtPlan(p: any): string {
+  const lines = [`${p.strategy} plan for ${p.currency} ${p.total_owed} owed, paying ${p.monthly_budget} a month.`]
+  lines.push(...p.debts.map((d: any) => `  ${d.account}: ${d.balance} at ${d.rate}% (${d.rate_source}), minimum ${d.minimum} (${d.minimum_source}); ${d.paid_off == null ? 'not cleared in the plan' : `cleared ${d.paid_off}`}, interest ${d.interest}`))
+  lines.push(p.debt_free == null ? 'The debts are not cleared within the plan.' : `Debt free by ${p.debt_free}. Interest ${p.total_interest}${p.interest_saved == null ? '' : `, ${p.interest_saved} less than paying only the minimums (${p.baseline_interest})`}.`)
+  lines.push(...p.assumptions.map((a: string) => `Assumption: ${a}`), ...p.notes.map((n: string) => `Note: ${n}`), 'A reference calculation, not a promise or financial advice.')
+  return lines.join('\n')
+}
+
+export function holdings(h: any): string {
+  if (h.holdings.length === 0) return 'Nothing is held in investment accounts.'
+  const lines = [`Holdings on ${h.as_of}:`, ...h.holdings.map((r: any) => `  ${r.commodity} in ${r.account}: ${r.units} units, cost ${r.cost} ${r.cost_currency}${r.value == null ? ', no price on file' : `, worth ${r.value} at ${r.price} (${r.price_date}), unrealised ${r.gain}`}`)]
+  lines.push(...Object.entries(h.annual_return as Record<string, string>).map(([currency, rate]) => `Annual return in ${currency}: ${rate}%`))
+  lines.push(...h.notes.map((n: string) => `Note: ${n}`))
+  return lines.join('\n')
+}
+
 export function patterns(p: any): string {
   const lines = [`${p.kind} by ${p.method}; ${p.months_of_history} whole months of history.`]
   lines.push(...(p.items.length === 0 ? ['Nothing found.'] : p.items.map((i: any) => `${i.group}: ${i.summary}${i.entries.length > 0 ? ` (entry ${i.entries.join(', ')})` : ''}`)))
@@ -342,6 +358,11 @@ export function tax(summary: any): string {
   if (e != null) {
     lines.push(`Estimate (personal allowance ${e.personal_allowance}):`, ...e.lines.map((l: any) => `  ${l.label}: ${l.taxable} at ${l.rate}% = ${l.tax}`), `Estimated tax ${e.total_tax}; ${Number(e.balance) >= 0 ? 'still to pay' : 'possible refund'} ${e.balance.replace('-', '')} after ${e.tax_paid} paid`)
     lines.push(...e.assumptions.map((a: string) => `Assumption: ${a}`))
+  }
+  const g = summary.gains
+  if (g != null) {
+    lines.push('Capital gains:', ...g.disposals.map((d: any) => `  ${d.date} ${d.commodity} ${d.units} units (${d.rule}): proceeds ${d.proceeds}, cost ${d.cost}, gain ${d.gain}`), `Net gain ${g.net_gain}${g.annual_exempt_amount == null ? '' : `; annual exempt amount ${g.annual_exempt_amount}, taxable ${g.taxable_gain}, estimated tax ${g.estimated_tax}`}`)
+    lines.push(...g.notes.map((n: string) => `Note: ${n}`))
   }
   lines.push(...summary.allowances.map((a: any) => `${a.name}: used ${a.used}${a.limit == null ? '' : ` of ${a.limit}, ${a.remaining} left`}${a.note == null ? '' : ` (${a.note})`}`))
   lines.push(...summary.notes.map((n: string) => `Note: ${n}`), ...summary.unverified.map((u: string) => `Not confirmed on an official page: ${u}`), summary.disclaimer)

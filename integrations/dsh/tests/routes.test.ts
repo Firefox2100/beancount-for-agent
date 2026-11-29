@@ -70,6 +70,23 @@ describe('dock routes', () => {
     expect(updates).toEqual([])
   })
 
+  it('plan debt, holdings and the forecast on one route, each failing on its own', async () => {
+    const { call } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'POST /ledgers/personal/analytics/debt-plan': { body: { currency: 'GBP', debt_free: '2027-03-01' } },
+      'GET /ledgers/personal/holdings': { body: { holdings: [], annual_return: {}, notes: [] } },
+      'POST /ledgers/personal/analytics/forecast': { status: 422, body: { detail: 'there is not enough history to forecast ordinary spending' } },
+    })
+    const result = await call('/planning?session=s1&strategy=snowball&budget=400')
+    expect(result.status).toBe(200)
+    expect(result.body.debt.data.debt_free).toBe('2027-03-01')
+    expect(result.body.forecast.data).toBeNull()
+    expect(result.body.forecast.problem).toContain('not enough history')
+    const sent = service?.requests.find(request => request.path.endsWith('/debt-plan'))
+    expect(JSON.parse(sent?.body ?? '{}')).toEqual({ strategy: 'snowball', monthly_budget: '400' })
+    expect((await call('/planning?session=s1&budget=abc')).status).toBe(400)
+  })
+
   it('answer the valuation on its own route, with the interval it was asked for', async () => {
     const { call } = await setup({
       'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },

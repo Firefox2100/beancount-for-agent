@@ -26,6 +26,8 @@ const COVERS: Record<string, readonly string[]> = {
   finance_due: ['get_due'],
   finance_position: ['get_financial_position'],
   finance_forecast: ['get_forecast'],
+  finance_holdings: ['get_holdings'],
+  finance_debt_plan: ['get_debt_plan'],
   finance_goals: ['get_goals'],
   finance_statements: ['list_imports', 'get_import'],
   finance_report: ['get_income_statement'],
@@ -60,6 +62,9 @@ const contract = JSON.parse(
   readFileSync(new URL('../../contract/mcp-tools.json', import.meta.url), 'utf8'),
 ) as ContractTool[]
 
+/** Answered by a tool the plugin registers on its own (the approval card), not through the catalogue. */
+const ELSEWHERE: Record<string, string> = { request_approval: 'finance_review' }
+
 const registered = [...CATALOGUE.core, ...CATALOGUE.record, ...CATALOGUE.analysis]
 
 describe('coverage of the service tools', () => {
@@ -69,7 +74,7 @@ describe('coverage of the service tools', () => {
   })
 
   it('answers every tool the service publishes', () => {
-    const covered = new Set(Object.values(COVERS).flat())
+    const covered = new Set([...Object.values(COVERS).flat(), ...Object.keys(ELSEWHERE)])
     const missing = contract.map(tool => tool.name).filter(name => !covered.has(name))
     expect(missing).toEqual([])
   })
@@ -87,5 +92,17 @@ describe('coverage of the service tools', () => {
       'finance_overview',
       'finance_use_ledger',
     ])
+  })
+
+  it('keeps the two skills in step: what one tells the model about a tool, the other does too', () => {
+    const dsh = readFileSync(new URL('../skills/finance/SKILL.md', import.meta.url), 'utf8')
+    const claude = readFileSync(new URL('../../claude-code/skills/beancount/SKILL.md', import.meta.url), 'utf8')
+    const only: string[] = []
+    for (const [tool, answers] of Object.entries(COVERS)) {
+      const inDsh = dsh.includes(tool)
+      const inClaude = answers.some(name => claude.includes(name))
+      if (inDsh !== inClaude) only.push(`${tool} ${inDsh ? 'is in the DSH skill only' : 'is in the Claude skill only'}`)
+    }
+    expect(only).toEqual([])
   })
 })

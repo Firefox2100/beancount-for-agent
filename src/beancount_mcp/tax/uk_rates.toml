@@ -1,5 +1,5 @@
 # UK income tax figures for England, Wales and Northern Ireland. Scotland has different bands and rates and is not covered.
-# Everything here was read from gov.uk on 2026-11-28. Numbers are strings so they stay exact. A figure not confirmed on an
+# Everything here was read from gov.uk on 2026-11-28 and 2026-11-29 (capital gains tax, ISA and savings allowance re-read). Numbers are strings so they stay exact. A figure not confirmed on an
 # official page for its year is listed in `unverified` and the summary says so. When a new tax year is published, add a
 # section: nothing else needs to change.
 
@@ -16,13 +16,17 @@ rates = { basic = "0.20", higher = "0.40", additional = "0.45" }
 savings_rates = { basic = "0.20", higher = "0.40", additional = "0.45" }
 dividend_rates = { basic = "0.1075", higher = "0.3575", additional = "0.3935" }
 isa_limit = "20000"
-unverified = ["savings_rates (higher and additional): taken from the band table, not a savings page", "additional_threshold: gov.uk pages differ by 1 pound (125,140 or 125,141)"]
+cgt_exempt = "3000"                 # annual exempt amount
+cgt_rates = { basic = "0.18", higher = "0.24" }  # shares and other assets, from 6 April 2026
+unverified = ["savings_rates (higher and additional): taken from the band table, not a savings page", "additional_threshold: gov.uk table says higher rate runs to 125,140 and additional is over 125,141, a one pound gap the page does not explain; 125,140 is used"]
 sources = [
   "https://www.gov.uk/income-tax-rates",
   "https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past",
   "https://www.gov.uk/apply-tax-free-interest-on-savings/how-much-is-tax-free",
   "https://www.gov.uk/tax-on-dividends",
   "https://www.gov.uk/individual-savings-accounts",
+  "https://www.gov.uk/capital-gains-tax/allowances",
+  "https://www.gov.uk/capital-gains-tax/rates",
 ]
 
 [years."2025-26"]

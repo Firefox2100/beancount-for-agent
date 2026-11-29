@@ -611,6 +611,108 @@
     ]
   },
   {
+    "description": "A month-by-month plan to clear the loans and credit cards with a balance, when each is cleared, total interest and the interest saved against paying only the minimums. Say which rates and minimums were assumed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "debts": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "What the ledger does not know about one debt. Anything left out comes from the profile or a stated assumption.",
+                "properties": {
+                  "account": {
+                    "description": "A loan or credit card account.",
+                    "type": "string"
+                  },
+                  "minimum": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "The smallest payment the lender asks for each month."
+                  },
+                  "rate": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Annual interest rate in percent."
+                  }
+                },
+                "required": [
+                  "account"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rates and minimum payments the ledger does not hold, each {account, rate (annual percent), minimum}. Ask the user for them rather than guessing."
+        },
+        "ledger": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "monthly_budget": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The most the user can put towards all debts each month. Leave out to see the minimums only."
+        },
+        "strategy": {
+          "default": "avalanche",
+          "description": "avalanche: extra goes to the highest rate, least interest. snowball: smallest balance first.",
+          "enum": [
+            "avalanche",
+            "snowball",
+            "minimum"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_debt_plan",
+    "readOnly": true,
+    "tags": [
+      "read"
+    ]
+  },
+  {
     "description": "Accounts with money due soon: amount owed, due date and autopay source.",
     "inputSchema": {
       "additionalProperties": false,
@@ -844,6 +946,31 @@
       "type": "object"
     },
     "name": "get_goals",
+    "readOnly": true,
+    "tags": [
+      "read"
+    ]
+  },
+  {
+    "description": "Investments held: units, cost, value at the latest recorded price, the unrealised gain and the annual return (XIRR). A holding with no price on file has no value: say so and ask the user for a price.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ledger": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_holdings",
     "readOnly": true,
     "tags": [
       "read"
@@ -2643,6 +2770,37 @@
     "readOnly": false,
     "tags": [
       "propose"
+    ]
+  },
+  {
+    "description": "Ask the user to look at one of your pending proposals now. In a harness that can show the user the exact postings here, they are shown and the user may approve in place; otherwise this only returns the proposal and the user approves it where they usually do. It never approves anything itself, so afterwards say what you proposed and wait: do not assume it was approved until the result or a later look at the proposal says so.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "change_id": {
+          "type": "string"
+        },
+        "ledger": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "change_id"
+      ],
+      "type": "object"
+    },
+    "name": "request_approval",
+    "readOnly": true,
+    "tags": [
+      "read"
     ]
   },
   {

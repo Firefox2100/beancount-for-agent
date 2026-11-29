@@ -1,7 +1,7 @@
 """UK income tax for England, Wales and Northern Ireland, from rates held in `uk_rates.toml`.
 
 This is an estimate for reference. It leaves out National Insurance, the Scottish rates, gift aid, pension reliefs,
-the marriage allowance, benefits in kind and capital gains. Savings and dividends are stacked on top of other income,
+the marriage allowance and benefits in kind. Capital gains on shares and funds are estimated separately. Savings and dividends are stacked on top of other income,
 as the rules require.
 """
 
@@ -12,14 +12,18 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from functools import cache
 from pathlib import Path
 
+from beancount.core import data
+
+from beancount_mcp.ledger import holdings
 from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.models.holdings import GainsSummary
 from beancount_mcp.models.profile import Profile
 from beancount_mcp.models.tax import AllowanceUse, TaxAccount, TaxEstimate, TaxIncomeLine, TaxLine, TaxSummary, UnmarkedIncome
 from beancount_mcp.tax import common
 
 ZERO = Decimal(0)
 LABELS = {
-    "employment": "Employment", "self_employment": "Self-employment", "interest": "Savings interest", "dividends": "Dividends",
+    "employment": "Employment", "employment_net": "Employment, received after tax", "self_employment": "Self-employment", "interest": "Savings interest", "dividends": "Dividends",
     "property": "Property", "pension": "Pensions", "other": "Other income",
 }
 
@@ -39,6 +43,8 @@ class Rates:
     savings_rates: dict[str, Decimal]
     dividend_rates: dict[str, Decimal]
     isa_limit: Decimal | None
+    cgt_exempt: Decimal | None
+    cgt_rates: dict[str, Decimal]
     unverified: list[str]
     sources: list[str]
 
@@ -58,7 +64,8 @@ def _table() -> dict[str, Rates]:
             psa={k: _dec(v) for k, v in row["psa"].items()}, dividend_allowance=_dec(row["dividend_allowance"]),
             rates={k: _dec(v) for k, v in row["rates"].items()}, savings_rates={k: _dec(v) for k, v in row["savings_rates"].items()},
             dividend_rates={k: _dec(v) for k, v in row["dividend_rates"].items()},
-            isa_limit=_dec(row["isa_limit"]) if "isa_limit" in row else None, unverified=list(row.get("unverified", [])), sources=list(row.get("sources", [])),
+            isa_limit=_dec(row["isa_limit"]) if "isa_limit" in row else None,
+            cgt_exempt=_dec(row["cgt_exempt"]) if "cgt_exempt" in row else None, cgt_rates={k: _dec(v) for k, v in row.get("cgt_rates", {}).items()}, unverified=list(row.get("unverified", [])), sources=list(row.get("sources", [])),
         )
     return tables
 
@@ -72,6 +79,11 @@ def tax_year(day: dt.date) -> str:
 def bounds(year: str) -> tuple[dt.date, dt.date]:
     first = int(year[:4])
     return dt.date(first, 4, 6), dt.date(first + 1, 4, 5)
+
+
+def basic_remaining(rates: Rates, taxable_income: Decimal) -> Decimal:
+    """What is left of the basic rate band once income has used some of it."""
+    return rates.basic_band - taxable_income
 
 
 def _round(value: Decimal) -> Decimal:
@@ -194,12 +206,14 @@ class UkRegime:
             ledger=ledger, regime=self.id, regime_title=self.title, year=year, start=start, end=end, currency=self.currency, income=lines, unmarked=unmarked,
             other_currencies={c: str(n) for c, n in foreign.items()}, tax_paid=str(_round(paid)), notes=notes,
         )
+        if totals.get("employment_net"):
+            summary.notes.append("pay marked as received after tax is listed but not taxed again: PAYE has already taken its tax, so the estimate leaves it out and cannot see the tax and National Insurance behind it. Record the gross pay and the tax paid (a salary entry with deductions) to include it")
         wrapper = found.contributions.get(self.currency, ZERO)
         if rates is None:
             summary.notes.append(f"there are no rates on file for the {year} tax year, so there is no estimate")
             summary.allowances = [AllowanceUse(name="ISA subscriptions", used=str(_round(wrapper)))] if wrapper else []
             return summary
-        nonsavings = sum((totals.get(k, ZERO) for k in common.INCOME_KINDS if k not in ("interest", "dividends")), ZERO)
+        nonsavings = sum((totals.get(k, ZERO) for k in common.INCOME_KINDS if k not in ("interest", "dividends", "employment_net")), ZERO)
         savings, dividends = totals.get("interest", ZERO), totals.get("dividends", ZERO)
         result = estimate(rates, nonsavings, savings, dividends, paid)
         summary.estimate = result
@@ -217,6 +231,28 @@ class UkRegime:
         psa = rates.psa[tier]
         allowances.append(AllowanceUse(name="Personal savings allowance", used=str(_round(min(savings, psa))), limit=str(psa), remaining=str(_round(max(ZERO, psa - savings))), note=f"{tier} rate taxpayer"))
         summary.allowances = allowances
+        summary.gains = self._gains(entries, profile, rates, start, end, max(ZERO, basic_remaining(rates, taxable_total)))
+        return summary
+
+    def _gains(self, entries: list, profile: Profile, rates: Rates, start: dt.date, end: dt.date, basic_left: Decimal) -> GainsSummary | None:
+        excluded = {a for a in {p.account for e in entries if isinstance(e, data.Transaction) for p in e.postings} if (m := common.mark_for(a, profile.tax_marks)) and m.kind == "tax_advantaged_savings"}
+        found, notes = holdings.uk_disposals(entries, self.currency, excluded)
+        found = [d for d in found if start <= d.date <= end]
+        if not found:
+            return None
+        gains = sum((Decimal(d.gain) for d in found if Decimal(d.gain) > 0), ZERO)
+        losses = -sum((Decimal(d.gain) for d in found if Decimal(d.gain) < 0), ZERO)
+        net = gains - losses
+        summary = GainsSummary(currency=self.currency, disposals=found, total_gains=str(_round(gains)), total_losses=str(_round(losses)), net_gain=str(_round(net)), notes=notes)
+        summary.notes.append("shares and funds only: sales are matched by the same-day, 30-day and section 104 pool rules, ISA accounts are left out, and dealing costs, losses carried forward and residential property are not included")
+        if rates.cgt_exempt is None or not rates.cgt_rates:
+            summary.notes.append(f"the annual exempt amount and rates for {rates.year} are not on file, so no tax is estimated")
+            return summary
+        taxable = max(ZERO, net - rates.cgt_exempt)
+        at_basic = min(taxable, basic_left)
+        tax = at_basic * rates.cgt_rates["basic"] + (taxable - at_basic) * rates.cgt_rates["higher"]
+        summary.annual_exempt_amount, summary.taxable_gain, summary.estimated_tax = str(rates.cgt_exempt), str(_round(taxable)), str(_round(tax))
+        summary.notes.append("the gain is taxed at the lower rate only as far as it fits in what is left of the basic rate band after the income above")
         return summary
 
 

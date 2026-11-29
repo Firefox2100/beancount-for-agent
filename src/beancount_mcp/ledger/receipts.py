@@ -59,6 +59,18 @@ def resolve(root: Path, relative: str) -> Path:
     return path
 
 
+def discard(root: Path, relative: str, entries: list) -> str:
+    """Move a receipt that nothing links to into the sidecar's trash, so it can still be got back by hand."""
+    path = resolve(root, relative)
+    if relative in linked_paths(entries, root):
+        raise ReceiptRefused(f"{relative} is linked to an entry in the ledger: remove the link in the ledger first, or keep the receipt")
+    trash = root / ".sidecar" / "trash"
+    trash.mkdir(parents=True, exist_ok=True)
+    target = trash / f"{dt.datetime.now(dt.UTC):%Y%m%dT%H%M%S}-{path.name}"
+    os.replace(path, target)
+    return f".sidecar/trash/{target.name}"
+
+
 def describe(root: Path, path: Path, linked: set[str], used_by: dict[str, list[str]] | None = None) -> Receipt:
     content = path.read_bytes()
     relative = path.relative_to(root).as_posix()

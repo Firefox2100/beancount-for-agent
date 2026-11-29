@@ -14,6 +14,7 @@ Nothing is counted until an account is marked, because a ledger cannot say by it
 
 | Mark | On | Meaning |
 | --- | --- | --- |
+| `employment_net` | Income accounts | Pay already received after tax and National Insurance were taken, such as a net salary. It is listed, but **not taxed again** and not part of the estimate, because PAYE has already settled it. Record gross pay and the tax paid (a salary entry with deductions) and mark the gross account `employment` to include it. |
 | `employment`, `self_employment`, `interest`, `dividends`, `property`, `pension`, `other` | Income accounts | Taxable income of that kind. |
 | `exempt` | Income accounts | Not taxable (interest inside an ISA, a gift, a refund). |
 | `tax_paid` | Expenses accounts | Tax already paid or withheld, such as PAYE. |
@@ -144,5 +145,29 @@ These are also cases the regime's tests check by hand.
 The estimate does not include National Insurance, the Scottish rates, gift aid, pension contributions and relief, the marriage allowance, benefits in kind, losses, or capital gains. Income in other currencies is not converted. Where the ledger records pay after tax was taken, the estimate understates the tax: record pay before tax and the tax withheld as an expense marked `tax_paid`.
 
 ### Adding a tax year or a regime
+
+## Capital gains
+
+Sales of shares and funds in the tax year are listed in the summary with their gain, matched to a cost by the UK rules for individuals, in this order:
+
+1. **Same day.** A sale is matched with units bought on the same day.
+2. **Next 30 days.** Units bought in the 30 days *after* the sale are matched next, earliest first ("bed and breakfasting").
+3. **Section 104 pool.** The rest is matched with the pool of everything else bought earlier, at its average cost: $\bar c = \frac{\text{total cost of pool}}{\text{units in pool}}$. A sale of $n$ units costs $n \bar c$ and takes $n$ units and $n \bar c$ out of the pool.
+
+For each match, $\text{gain} = \text{units} \times (\text{sale price} - \text{cost per unit})$. Gains and losses in the year are netted, then:
+
+$$\text{taxable} = \max(0,\ \text{net gain} - \text{annual exempt amount})$$
+
+The taxable gain is taxed at the lower rate (18% in 2026-27) only as far as it fits in what is left of the basic rate band after income, and the rest at the higher rate (24%). The exempt amount (£3,000) and rates are in `uk_rates.toml` with their gov.uk sources, and a year with no figures on file lists the gains but estimates no tax.
+
+Accounts marked as a tax-free wrapper (an ISA) are left out. Not modelled: dealing costs and fees, losses carried forward from earlier years, residential property and other assets, and the rules for foreign or reorganised shares. A sale with no recorded price is not counted, and a sale of units the ledger never shows being bought is reported and left out.
+
+## Holdings and returns
+
+`get_holdings` lists each commodity held at cost in `Assets` accounts, its value at the latest `price` directive, and the unrealised gain. The **annual return** is the money-weighted rate (XIRR): the rate $r$ for which
+
+$$\sum_i \frac{F_i}{(1 + r)^{d_i / 365}} = 0$$
+
+where $F_i$ are the purchases (negative), sales (positive) and today's value (positive), and $d_i$ is the days since the first. It is solved by bisection, so there is no extra dependency. Dividends and fees are not included, and a currency with no purchase, no later value or no price gets no return.
 
 For a new tax year, add a section to `uk_rates.toml` with its figures, the pages they came from, and an `unverified` list for anything not confirmed; nothing else needs to change. For another country, write a module with a `Regime` (it says its tax years, and turns entries and marks into a `TaxSummary`) and register it in `beancount_mcp/tax/__init__.py`, with its method documented here.

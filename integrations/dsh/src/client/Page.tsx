@@ -4,10 +4,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Group } from '../types.ts'
-import { getJson, postJson, type FinancialPosition, type Interval, type OverviewData, type PendingItem, type PositionData } from './api.ts'
+import { getJson, postJson, type FinancialPosition, type Interval, type OverviewData, type PendingItem, type PlanningData, type PositionData } from './api.ts'
 import { Approval } from './Approval.tsx'
 import type { BeancountKey } from './locales.ts'
 import { Overview } from './Overview.tsx'
+import { Planning, type Strategy } from './Planning.tsx'
 import css from './Page.module.css'
 
 /** What the page is handed besides the slot's own props: its session and the page-wide memory of unsent input. */
@@ -18,7 +19,7 @@ export interface PageInjected {
 }
 
 type Props = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<PageInjected> & PropsLocale<'beancount'>
-type Tab = 'overview' | 'approval'
+type Tab = 'overview' | 'planning' | 'approval'
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -30,12 +31,18 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
   const view = useProjection('beancount')
   const session = String(sessionId)
   const tabKey = `${session}:tab`
-  const [tab, setTabState] = useState<Tab>(drafts.get(tabKey) === 'approval' ? 'approval' : 'overview')
+  const [tab, setTabState] = useState<Tab>(drafts.get(tabKey) === 'approval' ? 'approval' : drafts.get(tabKey) === 'planning' ? 'planning' : 'overview')
   const intervalKey = `${session}:interval`
   const [interval, setIntervalState] = useState<Interval>(drafts.get(intervalKey) === 'week' ? 'week' : 'month')
   const [overview, setOverview] = useState<OverviewData | null>(null)
   const [pending, setPending] = useState<PendingItem[] | null>(null)
   const [position, setPosition] = useState<FinancialPosition | null>(null)
+  const [planning, setPlanning] = useState<PlanningData | null>(null)
+  const [planningError, setPlanningError] = useState<string | null>(null)
+  const strategyKey = `${session}:strategy`
+  const budgetKey = `${session}:budget`
+  const [strategy, setStrategyState] = useState<Strategy>((drafts.get(strategyKey) as Strategy | undefined) ?? 'avalanche')
+  const [budget, setBudgetState] = useState(drafts.get(budgetKey) ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const [overviewError, setOverviewError] = useState<string | null>(null)
   const [pendingError, setPendingError] = useState<string | null>(null)
@@ -81,6 +88,24 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
     return () => { controller.abort() }
   }, [session, turns, nonce, interval])
 
+  // Planning is only asked for while its tab is open: it runs a simulation and a forecast.
+  useEffect(() => {
+    if (tab !== 'planning') return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const query = `session=${encodeURIComponent(session)}&strategy=${strategy}${budget === '' ? '' : `&budget=${encodeURIComponent(budget)}`}`
+        const data = await getJson<PlanningData>(`/planning?${query}`, controller.signal)
+        if (controller.signal.aborted) return
+        setPlanning(data)
+        setPlanningError(null)
+      } catch (error) {
+        if (!controller.signal.aborted) setPlanningError(message(error))
+      }
+    })()
+    return () => { controller.abort() }
+  }, [tab, session, turns, nonce, strategy, budget])
+
   const change = async (run: () => Promise<unknown>) => {
     setBusy(true)
     try {
@@ -95,6 +120,7 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
       <div className={css.bar}>
         <div className={css.tabs} role="tablist" aria-label={t('tabList')}>
           <button type="button" role="tab" aria-selected={tab === 'overview'} className={css.tab} onClick={() => { setTab('overview') }}>{t('tabOverview')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'planning'} className={css.tab} onClick={() => { setTab('planning') }}>{t('tabPlanning')}</button>
           <button type="button" role="tab" aria-selected={tab === 'approval'} className={css.tab} onClick={() => { setTab('approval') }}>
             {t('tabApproval')}{count > 0 && <span className={css.badge}>{count}</span>}
           </button>
@@ -117,6 +143,21 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
             const ledger = overview?.state.ledger ?? overview?.active ?? null
             if (ledger === null) return
             void change(() => postJson('/refresh-rates', { ledger }))
+          }}
+        />
+      )}
+      {tab === 'planning' && (
+        <Planning
+          t={t}
+          data={planning}
+          error={planningError}
+          strategy={strategy}
+          budget={budget}
+          onChange={(nextStrategy, nextBudget) => {
+            drafts.set(strategyKey, nextStrategy)
+            drafts.set(budgetKey, nextBudget)
+            setStrategyState(nextStrategy)
+            setBudgetState(nextBudget)
           }}
         />
       )}

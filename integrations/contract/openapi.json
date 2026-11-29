@@ -2556,6 +2556,327 @@
         "title": "CustomString",
         "type": "object"
       },
+      "DebtLine": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "interest": {
+            "description": "Interest paid until it is cleared.",
+            "title": "Interest",
+            "type": "string"
+          },
+          "minimum": {
+            "title": "Minimum",
+            "type": "string"
+          },
+          "minimum_source": {
+            "enum": [
+              "request",
+              "assumed"
+            ],
+            "title": "Minimum Source",
+            "type": "string"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "paid_off": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when it is not cleared within the plan.",
+            "title": "Paid Off"
+          },
+          "rate": {
+            "description": "Annual percent.",
+            "title": "Rate",
+            "type": "string"
+          },
+          "rate_source": {
+            "enum": [
+              "request",
+              "profile",
+              "assumed"
+            ],
+            "title": "Rate Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "balance",
+          "rate",
+          "rate_source",
+          "minimum",
+          "minimum_source",
+          "interest"
+        ],
+        "title": "DebtLine",
+        "type": "object"
+      },
+      "DebtOverride": {
+        "description": "What the ledger does not know about one debt. Anything left out comes from the profile or a stated assumption.",
+        "properties": {
+          "account": {
+            "description": "A loan or credit card account.",
+            "title": "Account",
+            "type": "string"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The smallest payment the lender asks for each month.",
+            "title": "Minimum"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Annual interest rate in percent.",
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "title": "DebtOverride",
+        "type": "object"
+      },
+      "DebtPlan": {
+        "description": "A month-by-month payoff plan. A reference calculation from balances and rates, not an offer or a promise.",
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "baseline_interest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Interest if only the minimums were paid, for comparison.",
+            "title": "Baseline Interest"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "debt_free": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last debt is cleared. Absent when the plan never clears them.",
+            "title": "Debt Free"
+          },
+          "debts": {
+            "items": {
+              "$ref": "#/components/schemas/DebtLine"
+            },
+            "title": "Debts",
+            "type": "array"
+          },
+          "interest_saved": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Saved"
+          },
+          "ledger": {
+            "title": "Ledger",
+            "type": "string"
+          },
+          "monthly_budget": {
+            "title": "Monthly Budget",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "schedule": {
+            "description": "Yearly checkpoints of what is left.",
+            "items": {
+              "$ref": "#/components/schemas/DebtStep"
+            },
+            "title": "Schedule",
+            "type": "array"
+          },
+          "strategy": {
+            "enum": [
+              "avalanche",
+              "snowball",
+              "minimum"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "total_interest": {
+            "title": "Total Interest",
+            "type": "string"
+          },
+          "total_owed": {
+            "title": "Total Owed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ledger",
+          "currency",
+          "strategy",
+          "monthly_budget",
+          "total_owed",
+          "debts",
+          "total_interest"
+        ],
+        "title": "DebtPlan",
+        "type": "object"
+      },
+      "DebtPlanRequest": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One currency per plan. Defaults to the currency most debt is in.",
+            "title": "Currency"
+          },
+          "debts": {
+            "items": {
+              "$ref": "#/components/schemas/DebtOverride"
+            },
+            "title": "Debts",
+            "type": "array"
+          },
+          "monthly_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most to put towards all debts each month. Leave out to pay only the minimums.",
+            "title": "Monthly Budget"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First payment month. Defaults to the month after today.",
+            "title": "Start"
+          },
+          "strategy": {
+            "default": "avalanche",
+            "description": "avalanche: extra goes to the highest rate (least interest). snowball: extra goes to the smallest balance (fewest debts soonest). minimum: only the minimums.",
+            "enum": [
+              "avalanche",
+              "snowball",
+              "minimum"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "title": "DebtPlanRequest",
+        "type": "object"
+      },
+      "DebtStep": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "paid",
+          "remaining"
+        ],
+        "title": "DebtStep",
+        "type": "object"
+      },
       "DeleteDirective": {
         "properties": {
           "id": {
@@ -2592,6 +2913,51 @@
           "id"
         ],
         "title": "DeleteTransaction",
+        "type": "object"
+      },
+      "Disposal": {
+        "properties": {
+          "commodity": {
+            "title": "Commodity",
+            "type": "string"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "gain": {
+            "title": "Gain",
+            "type": "string"
+          },
+          "proceeds": {
+            "title": "Proceeds",
+            "type": "string"
+          },
+          "rule": {
+            "description": "same day, 30 day or section 104: how the cost was found.",
+            "title": "Rule",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "commodity",
+          "units",
+          "proceeds",
+          "cost",
+          "gain",
+          "rule"
+        ],
+        "title": "Disposal",
         "type": "object"
       },
       "DocumentDirective": {
@@ -3250,6 +3616,83 @@
         "title": "FormatInfo",
         "type": "object"
       },
+      "GainsSummary": {
+        "description": "Capital gains for a tax year, by the matching rules of the regime. Reference only.",
+        "properties": {
+          "annual_exempt_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Exempt Amount"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "disposals": {
+            "items": {
+              "$ref": "#/components/schemas/Disposal"
+            },
+            "title": "Disposals",
+            "type": "array"
+          },
+          "estimated_tax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Tax"
+          },
+          "net_gain": {
+            "title": "Net Gain",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "taxable_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxable Gain"
+          },
+          "total_gains": {
+            "title": "Total Gains",
+            "type": "string"
+          },
+          "total_losses": {
+            "title": "Total Losses",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "disposals",
+          "total_gains",
+          "total_losses",
+          "net_gain"
+        ],
+        "title": "GainsSummary",
+        "type": "object"
+      },
       "Goal-Input": {
         "description": "Something to save up for. Progress is what the named accounts hold, so there is nothing to record by hand.",
         "properties": {
@@ -3551,6 +3994,147 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Holding": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "average_cost": {
+            "title": "Average Cost",
+            "type": "string"
+          },
+          "commodity": {
+            "title": "Commodity",
+            "type": "string"
+          },
+          "cost": {
+            "description": "What the units cost in total, in the cost currency.",
+            "title": "Cost",
+            "type": "string"
+          },
+          "cost_currency": {
+            "title": "Cost Currency",
+            "type": "string"
+          },
+          "gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value less cost: unrealised, so nothing has been sold.",
+            "title": "Gain"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest price directive, per unit.",
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "units": {
+            "title": "Units",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Units times the latest price. Absent when no price is on file.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "account",
+          "commodity",
+          "units",
+          "cost",
+          "average_cost",
+          "cost_currency"
+        ],
+        "title": "Holding",
+        "type": "object"
+      },
+      "Holdings": {
+        "description": "What is held in the investment accounts, at cost and at the latest recorded prices.",
+        "properties": {
+          "annual_return": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per cost currency: the money-weighted annual return (XIRR) of the trades and today's value, in percent.",
+            "title": "Annual Return",
+            "type": "object"
+          },
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/Holding"
+            },
+            "title": "Holdings",
+            "type": "array"
+          },
+          "ledger": {
+            "title": "Ledger",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "totals": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "description": "Per cost currency: cost, value and gain, counting only holdings that have a price.",
+            "title": "Totals",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ledger",
+          "as_of",
+          "holdings"
+        ],
+        "title": "Holdings",
         "type": "object"
       },
       "ImportProposal": {
@@ -8229,6 +8813,7 @@
           "kind": {
             "enum": [
               "employment",
+              "employment_net",
               "self_employment",
               "interest",
               "dividends",
@@ -8363,6 +8948,17 @@
               }
             ],
             "description": "Absent when this regime has no rates on file for the year."
+          },
+          "gains": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GainsSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Capital gains on shares and funds sold in the year. Absent when nothing was sold."
           },
           "income": {
             "items": {
@@ -8870,6 +9466,7 @@
               {
                 "enum": [
                   "employment",
+                  "employment_net",
                   "self_employment",
                   "interest",
                   "dividends",
@@ -9987,6 +10584,68 @@
         ]
       }
     },
+    "/agent/analytics/debt-plan": {
+      "post": {
+        "description": "A month-by-month plan to pay off loans and cards (avalanche, snowball or minimums), with the interest saved against paying only the minimums.",
+        "operationId": "debt_plan_agent_analytics_debt_plan_post",
+        "parameters": [
+          {
+            "description": "Ledger id. May be left out when there is exactly one.",
+            "in": "query",
+            "name": "ledger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ledger id. May be left out when there is exactly one.",
+              "title": "Ledger"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebtPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Debt Plan",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/agent/analytics/forecast": {
       "post": {
         "description": "Expected balances over the coming days as a range, with planned items on their dates. Add one_offs to test a payment (\"can I afford this?\").",
@@ -10808,6 +11467,58 @@
           }
         },
         "summary": "Goals",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/holdings": {
+      "get": {
+        "description": "What is held in investment accounts, at cost and at the latest recorded prices, with the annual return.",
+        "operationId": "holdings_agent_holdings_get",
+        "parameters": [
+          {
+            "description": "Ledger id. May be left out when there is exactly one.",
+            "in": "query",
+            "name": "ledger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ledger id. May be left out when there is exactly one.",
+              "title": "Ledger"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holdings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Holdings",
         "tags": [
           "agent"
         ]
@@ -13815,6 +14526,59 @@
         ]
       }
     },
+    "/ledgers/{ledger_id}/analytics/debt-plan": {
+      "post": {
+        "description": "A month-by-month payoff plan for the loans and cards with a balance owed. Read-only.",
+        "operationId": "debt_plan_ledgers__ledger_id__analytics_debt_plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebtPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Debt Plan",
+        "tags": [
+          "views"
+        ]
+      }
+    },
     "/ledgers/{ledger_id}/analytics/forecast": {
       "post": {
         "description": "Expected balances over the coming days, as a range, with planned items placed on their dates. Read-only.",
@@ -15929,6 +16693,49 @@
         ]
       }
     },
+    "/ledgers/{ledger_id}/holdings": {
+      "get": {
+        "description": "What is held in investment accounts, at cost and at the latest recorded prices, with the money-weighted annual return. Read-only.",
+        "operationId": "holdings_ledgers__ledger_id__holdings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holdings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Holdings",
+        "tags": [
+          "views"
+        ]
+      }
+    },
     "/ledgers/{ledger_id}/import-formats": {
       "get": {
         "description": "The file formats that can be read: the built-in standards and any installed plugins.",
@@ -16950,6 +17757,106 @@
       }
     },
     "/ledgers/{ledger_id}/receipts": {
+      "delete": {
+        "description": "Remove a stored receipt that no entry links to. The file moves to the ledger's trash folder, so it is recoverable by hand.",
+        "operationId": "delete_receipt_ledgers__ledger_id__receipts_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "default": "user",
+              "enum": [
+                "user",
+                "agent"
+              ],
+              "title": "X-Actor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Delete Receipt Ledgers  Ledger Id  Receipts Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Receipt",
+        "tags": [
+          "receipts"
+        ]
+      },
       "get": {
         "description": "Every image and PDF in the ledger's documents folder, uploaded or put there by hand, and whether the ledger links it.",
         "operationId": "list_receipts_ledgers__ledger_id__receipts_get",

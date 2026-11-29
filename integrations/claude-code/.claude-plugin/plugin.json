@@ -14,6 +14,12 @@
       "title": "Service token",
       "description": "The service's BEANCOUNT_MCP_AUTH_TOKEN. Leave empty when it has none.",
       "sensitive": true
+    },
+    "tool_groups": {
+      "type": "string",
+      "title": "Tool groups",
+      "description": "Which groups of tools Claude is offered: all, or names separated by commas from planning, statements, receipts, setup (the core group is always on). Change it with /plugin configure, then /reload-plugins.",
+      "default": "all"
     }
   }
 }

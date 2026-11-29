@@ -6,6 +6,7 @@ A receipt is a photo or PDF kept with the entry it belongs to. The service store
 
 ## Keeping receipts
 
+- **You can remove** a receipt that no entry links to, from the Receipts page. It moves to the ledger's `.sidecar/trash/` folder instead of being erased, so it can be got back by hand. A receipt an entry links to is kept: take the link out first. Agents cannot remove receipts.
 - **You upload** a receipt in the web interface (**Receipts**), optionally linking it to a transaction. Only a person can upload or link one. Images (JPEG, PNG, WebP) and PDFs are accepted, decided by the file's content and not its name, up to a size limit.
 - **Linking** writes two things so other tools understand it: a `document` entry on the transaction's account, and a `document` note on the transaction naming the file. A transaction can have several receipts.
 - **Files you add by hand** to `documents/` are found and listed like uploaded ones. Link them with a `document` entry as usual.

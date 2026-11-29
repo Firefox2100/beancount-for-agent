@@ -60,6 +60,17 @@ class ReceiptService:
 
         return await asyncio.to_thread(run)
 
+    async def delete(self, ledger_id: str, path: str, caller: Caller) -> str:
+        """Remove a stored receipt nothing links to. Only a person does this, and the file is kept in a trash folder."""
+        if caller.actor == "agent":
+            raise ApprovalRequired("receipts are removed by the user")
+
+        def run() -> str:
+            ledger = self._store.open(ledger_id)
+            return receipts.discard(ledger.root, path, ledger.load()[0])
+
+        return await asyncio.to_thread(run)
+
     async def listing(self, ledger_id: str) -> list[Receipt]:
         def run() -> list[Receipt]:
             ledger = self._store.open(ledger_id)
