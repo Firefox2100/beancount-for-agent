@@ -6,13 +6,21 @@ title: Claude Code
 
 ## 安装
 
-仓库的 `.claude-plugin/marketplace.json` 是插件市场配置。添加市场后即可安装插件。若只想在一个项目中使用，请选择本地作用域：
+不需要克隆任何东西。Claude Code 直接从仓库的插件市场安装插件，并保存自己的副本：
 
 ```bash
-cd /path/to/beancount-for-agent
-claude plugin marketplace add ./ --scope local
+claude plugin marketplace add Firefox2100/beancount-for-agent#v1.0.0
 claude plugin install beancount@beancount-mcp --scope local
 ```
+
+`#v1.0.0` 把插件市场固定到某个发布版本（换成你想要的版本；省略则跟随默认分支）。插件与服务使用相同的版本号，所以请安装与你的服务匹配的那一个。之后要升级到更新的版本：
+
+```bash
+claude plugin marketplace add Firefox2100/beancount-for-agent#v1.1.0     # 或者：claude plugin marketplace update beancount-mcp
+claude plugin update beancount@beancount-mcp
+```
+
+然后运行 `/reload-plugins`。正在开发插件的人可以改为添加本地检出（`claude plugin marketplace add ./`），它会就地加载文件。
 
 `user` 作用域会在所有项目中启用插件；`project` 会把配置写入项目并提交；`local` 则只对你本人和当前项目生效。财务插件适合使用 `local`：财务提示不会混入编程项目，插件选项和令牌也不会进入版本库。
 
@@ -46,14 +54,11 @@ printf '{"url":"http://127.0.0.1:8421","api_token":"<token>"}' \
 
 ## 在对话中批准
 
-模型提交提案后，可以用提案 ID 调用 `request_approval`。随后由钩子从服务获取提案，并在 Claude Code 自带的权限提示中显示准确分录。选择 **Yes** 会以你的身份批准，选择 **No** 则让提案继续等待。模型只能决定把自己的哪一项待处理提案交给你；问题、分录和最终决定都来自服务和你本人。
+提出提案后，模型可以用提案 ID 调用 `request_approval`。服务随后会通过 Claude Code 自己的输入对话框（一个 MCP 征求）询问你：它显示已保存的确切操作和一个“批准此提案”的勾选框。勾选并选择 **Accept** 才会记录该提案；**Decline**、按 Esc 或任何其他回答都会让它继续等待。模型只决定把自己的哪一个待处理提案放到你面前：问题、操作和答案都来自服务和你本人。
 
-这里有几层保护：
-
-- 即使你已把工具加入允许列表，提示仍会出现，因为提问动作由钩子发起。
-- 只支持 `default` 和 `acceptEdits` 权限模式。在 `auto`、`plan`、`dontAsk` 或绕过模式中，提示可能在无人参与时被回答，因此插件不会批准，需改用 `/beancount:approve` 或网页界面。
-- 只有同一次调用中确实由钩子发起过询问才会批准；带令牌签名的标记会证明这一点，模型无法通过其他调用路径绕过。
-- 提案若已不再等待处理，就不会弹出问题。
+- 不回答该对话框就不会批准任何内容。模型无法回答它，而 `claude -p`（没有人可问）会取消它。
+- 只会为该客户端本可以获批的提案提问，并且你接受时服务会再检查一次。
+- 如果你根本不想允许这条路径，请在服务上设置 `BEANCOUNT_MCP_MCP_REQUEST_APPROVAL=false`；下面的命令和网页界面仍然可用。
 
 ## 审核提案
 

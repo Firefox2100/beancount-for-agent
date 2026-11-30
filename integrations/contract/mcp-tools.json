@@ -2773,7 +2773,7 @@
     ]
   },
   {
-    "description": "Ask the user to look at one of your pending proposals now. In a harness that can show the user the exact postings here, they are shown and the user may approve in place; otherwise this only returns the proposal and the user approves it where they usually do. It never approves anything itself, so afterwards say what you proposed and wait: do not assume it was approved until the result or a later look at the proposal says so.",
+    "description": "Ask the user to approve one of your pending proposals. A client with MCP elicitation shows a server-generated form containing the exact stored operation; only an explicit approval commits it. Declining or cancelling leaves it pending. Clients without elicitation receive the proposal for their existing user-only review flow, and nothing is approved here.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -2798,9 +2798,9 @@
       "type": "object"
     },
     "name": "request_approval",
-    "readOnly": true,
+    "readOnly": false,
     "tags": [
-      "read"
+      "approve"
     ]
   },
   {

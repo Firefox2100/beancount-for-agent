@@ -8,7 +8,7 @@ Connects Claude Code to a running beancount-mcp service (started with `MCP_ENABL
 - **Briefing** (`hooks/briefing.mjs`, SessionStart): proposals waiting and bills due within a week. Fails open.
 - **Review commands**, user-only (`disable-model-invocation`): `/beancount:pending`, `/beancount:approve LEDGER ID`, `/beancount:reject LEDGER ID [REASON]`, `/beancount:due`. They run `scripts/review.mjs`, which calls the REST API. The script is deliberately not in `bin/`, which Claude Code puts on the agent's PATH.
 
-- **In-session approval** (`hooks/approval.mjs`): the model calls `request_approval`; the hook shows you the exact postings in the permission prompt and approves only on your yes, and only in `default` and `acceptEdits` modes. See the guide in `docs/docs/guides/claude-code.md`.
+- **In-session approval**: the model calls `request_approval` and Claude Code shows the service's own dialog with the exact operation; nothing is approved unless you accept it. See the guide in `docs/docs/guides/claude-code.md`.
 - **Analyst subagent** (`agents/analyst.md`): read tools only, for long questions. Its tool list is checked against the contract.
 - **Tool groups**: the `tool_groups` option is sent as `X-Tool-Groups`; `/beancount:tools` shows what is on.
 - **More user-only commands**: `/beancount:receipt`, `/beancount:remove-receipt`, `/beancount:tools`.

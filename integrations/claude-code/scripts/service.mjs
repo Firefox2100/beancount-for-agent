@@ -1,5 +1,5 @@
-// What the review script and the in-session approval hook share: where the service is, the token, one request
-// function and the text that shows a proposal. Never imported by anything the agent can run.
+// What the review script shares: where the service is, the token, one request function and the text that shows a
+// proposal. Never imported by anything the agent can run.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -61,6 +61,27 @@ test("receipt uploads a file as the user and can link it, and unreceipt removes 
   const missing = await review(service, ["receipt", "main", join(dir, "nope.jpg")]);
   assert.notEqual(missing.code, 0);
   await service.close();
+});
+
+test("the plugin runs from a copy of its own folder alone, as it does once a marketplace has installed it", async () => {
+  const copy = mkdtempSync(join(tmpdir(), "plugin-copy-"));
+  cpSync(root, copy, { recursive: true, filter: (path) => !path.includes("node_modules") });
+  const service = await stubService({ "GET /agent/capabilities": { body: { tool_groups: { core: ["a"], planning: ["b"] } } } });
+  try {
+    const shown = await run(join(copy, "scripts/review.mjs"), ["tools"], { env: { CLAUDE_PLUGIN_OPTION_URL: service.url }, input: "" });
+    assert.match(shown.stdout, /on +core/);
+    const briefing = await run(join(copy, "hooks/briefing.mjs"), [], { env: { CLAUDE_PLUGIN_OPTION_URL: service.url }, input: "{}" });
+    assert.equal(briefing.code, 0);
+  } finally {
+    await service.close();
+  }
+  for (const folder of ["hooks", "scripts"]) {
+    for (const name of readdirSync(join(root, folder)).filter((file) => file.endsWith(".mjs"))) {
+      for (const match of readFileSync(join(root, folder, name), "utf8").matchAll(/from "(\.\.?\/[^"]+)"/g)) {
+        assert.ok(join(root, folder, match[1]).startsWith(`${root}`), `${folder}/${name} imports ${match[1]}, which is outside the plugin`);
+      }
+    }
+  }
 });
 
 test("the skill tells the model how to put a proposal in front of the user", () => {

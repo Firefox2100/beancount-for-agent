@@ -4,7 +4,7 @@ A suite of services and integrations that lets AI agents manage your finances in
 
 - Agents work through intent-shaped operations (record an expense, pay a card bill, reconcile an account). The service turns them into validated postings.
 - Every agent change is a **proposal**. You review the exact postings and approve it in a web interface or inside your agent harness.
-- An MCP endpoint serves any MCP client. Native plugins exist for Claude Code and DeepSeek Harness.
+- An MCP endpoint serves any MCP client. Integrations exist for Codex, Claude Code and DeepSeek Harness.
 
 Read the documentation in [`docs/`](docs/), built with Docusaurus:
 

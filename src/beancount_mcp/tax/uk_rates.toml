@@ -41,12 +41,15 @@ dividend_allowance = "500"
 rates = { basic = "0.20", higher = "0.40", additional = "0.45" }
 savings_rates = { basic = "0.20", higher = "0.40", additional = "0.45" }
 dividend_rates = { basic = "0.0875", higher = "0.3375", additional = "0.3935" }
+cgt_exempt = "3000"                 # annual exempt amount
+cgt_rates = { basic = "0.18", higher = "0.24" }  # shares and other assets, 6 April 2025 to 5 April 2026
 unverified = [
   "personal savings allowance: the same as 2026-27, but no page states it for this year",
   "ISA limit: not confirmed for this year, so no limit is shown",
   "savings_rates (higher and additional): taken from the band table, not a savings page",
-  "additional_threshold: not on a page for this year, taken from 2026-27",
+  "additional_threshold: the multi-year table on gov.uk gives 125,140 as the top of the higher band for this year and says additional is over 125,141; 125,140 is used",
 ]
 sources = [
   "https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past",
+  "https://www.gov.uk/government/publications/rates-and-allowances-capital-gains-tax/capital-gains-tax-rates-and-annual-tax-free-allowances",
 ]

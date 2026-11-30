@@ -10,6 +10,7 @@ from beancount_mcp.imports.registry import ImporterRegistry
 from beancount_mcp.ledger import errors
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.mcp_server import create_mcp
+from beancount_mcp.mcp_server.auth import oidc_provider
 from beancount_mcp.recipes import default_registry
 from beancount_mcp.recipes.registry import RecipeRegistry
 from beancount_mcp.ui import install as install_ui
@@ -74,7 +75,38 @@ def create_app(settings: Settings | None = None, registry: RecipeRegistry | None
     agent = AgentService(store, ledger_service, change_service, actions_service, view_service, import_service, receipt_service, profile_service, reconciliation_service)
     mcp_app = mcp_instance = None
     if settings.mcp_enabled:
-        mcp = create_mcp(agent, settings.mcp_raw_transactions, receipt_service.access, settings.mcp_tool_groups)
+        mcp_auth = None
+        if settings.oidc_enabled:
+            assert settings.public_url is not None
+            assert settings.oidc_config_url is not None
+            assert settings.oidc_client_id is not None
+            assert settings.oidc_client_secret is not None
+            assert settings.oidc_identity_value is not None
+            mcp_auth = oidc_provider(
+                config_url=settings.oidc_config_url,
+                client_id=settings.oidc_client_id,
+                client_secret=settings.oidc_client_secret.get_secret_value(),
+                public_url=settings.public_url,
+                audience=settings.oidc_audience,
+                verify_id_token=settings.oidc_verify_id_token,
+                required_scopes=settings.oidc_required_scopes,
+                identity_claim=settings.oidc_identity_claim,
+                identity_value=settings.oidc_identity_value.get_secret_value(),
+                signing_key=(
+                    settings.oidc_signing_key.get_secret_value()
+                    if settings.oidc_signing_key is not None
+                    else None
+                ),
+                storage_directory=str(settings.data_dir / ".service" / "oauth"),
+            )
+        mcp = create_mcp(
+            agent,
+            settings.mcp_raw_transactions,
+            receipt_service.access,
+            settings.mcp_tool_groups,
+            auth=mcp_auth,
+            request_approval=settings.mcp_request_approval,
+        )
         mcp_app = mcp.http_app(path="/mcp")
         mcp_instance = mcp
 
@@ -121,7 +153,22 @@ def create_app(settings: Settings | None = None, registry: RecipeRegistry | None
     if mcp_app is not None:
         app.mount("/", mcp_app)
     if token is not None:
-        app.add_middleware(BearerTokenMiddleware, token=token, exempt_prefix="/ui")
+        oauth_prefixes = (
+            "/mcp",
+            "/.well-known",
+            "/authorize",
+            "/token",
+            "/register",
+            "/revoke",
+            "/auth",
+            "/consent",
+        ) if settings.oidc_enabled else ()
+        app.add_middleware(
+            BearerTokenMiddleware,
+            token=token,
+            exempt_prefix="/ui",
+            exempt_prefixes=oauth_prefixes,
+        )
     # Added last, so it is the outermost layer: an over-large body is refused before a handler (or a parser) sees it,
     # and before the token check reads anything more than the headers.
     app.add_middleware(BodyLimitMiddleware, limit=body_cap(settings.import_max_bytes, settings.receipts_max_bytes))

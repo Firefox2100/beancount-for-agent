@@ -40,5 +40,5 @@ accepted range; run `pnpm sync:dsh` after editing it. A range says what the pack
 
 ## Development
 
-`pnpm test` runs the unit tests against a stub service. `scripts/dev.sh start` runs a `beancount-dev` profile on port
+`pnpm test` runs the unit tests against a stub service. `scripts/dev.sh start` runs a `beancount-dev` profile (in its own DSH home, `~/workspace/dsh-dev-home` unless `DSH_HOME` says otherwise) on port
 38092; point its `beancount` entry at a throwaway service, never at real ledgers.

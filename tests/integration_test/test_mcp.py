@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from fastmcp.exceptions import ToolError
 
 from beancount_mcp.api.app import create_app
 from beancount_mcp.config import Settings
+from beancount_mcp.mcp_server.server import _request_approval
 
 
 def build(tmp_path, **settings):
@@ -93,6 +95,61 @@ def test_agent_workflow_proposes_and_user_approves(tmp_path):
     assert balances["Expenses:Food"] == {"USD": "12.50"}
 
 
+@pytest.mark.parametrize(("answer", "status"), [(True, "approved"), (False, "pending")])
+def test_request_approval_uses_client_elicitation_and_only_true_commits(tmp_path, answer, status):
+    prompts = []
+
+    proposal = SimpleNamespace(
+        id="c1", ledger_id="home", note="Lunch", status="pending",
+        operation=SimpleNamespace(model_dump_json=lambda **kwargs: '{\n  "kind": "open_account",\n  "account": "Assets:Bank"\n}'),
+    )
+
+    class Agent:
+        approved = False
+
+        async def proposal(self, ledger, change_id, full):
+            assert (ledger, change_id, full) == (None, "c1", True)
+            return proposal
+
+        async def check_approval_request(self, ledger, change_id, caller, bind_session=True):
+            return None
+
+        async def approve_after_elicitation(self, ledger, change_id, caller, bind_session=True):
+            self.approved = True
+            return SimpleNamespace(**{**proposal.__dict__, "status": "approved"})
+
+    class ElicitingContext:
+        session_id = "test-session"
+        session = SimpleNamespace(client_capabilities=SimpleNamespace(elicitation=object()))
+
+        async def elicit(self, message, response_type, **kwargs):
+            prompts.append((message, response_type, kwargs))
+            return SimpleNamespace(action="accept", data=answer)
+
+    agent = Agent()
+    result = asyncio.run(_request_approval(agent, "c1", None, ElicitingContext()))
+    assert result.status == status
+    assert agent.approved is answer
+    assert len(prompts) == 1
+    assert "proposal" in prompts[0][0] and '"account": "Assets:Bank"' in prompts[0][0]
+    assert prompts[0][1] is bool
+
+
+def test_request_approval_without_elicitation_keeps_existing_review_flow(tmp_path):
+    proposal = SimpleNamespace(id="c1", ledger_id="home", note=None, status="pending", operation=object())
+
+    class Agent:
+        async def proposal(self, ledger, change_id, full):
+            return proposal
+
+    class PlainContext:
+        session_id = "test-session"
+        session = SimpleNamespace(client_capabilities=SimpleNamespace(elicitation=None))
+
+    result = asyncio.run(_request_approval(Agent(), "c1", None, PlainContext()))
+    assert result.status == "pending"
+
+
 def test_unknown_account_gives_a_readable_error(tmp_path):
     app = build(tmp_path)
 
@@ -149,6 +206,7 @@ def test_tools_carry_groups_annotations_and_a_consistent_ledger_argument(tmp_pat
     tools = {tool.name: tool for tool in run(build(tmp_path, mcp_raw_transactions=True), steps)}
     groups = {name: set(tool.meta["fastmcp"]["tags"]) for name, tool in tools.items()}
     assert groups["get_balances"] == {"read"} and tools["get_balances"].annotations.read_only_hint is True
+    assert groups["request_approval"] == {"approve"} and tools["request_approval"].annotations.read_only_hint is False
     assert groups["record_expense"] == {"propose"} and tools["record_expense"].annotations.read_only_hint is False
     assert groups["perform_recipe"] == {"recipe", "propose"}
     assert groups["create_ledger"] == {"admin"} and groups["propose_transaction"] >= {"raw"}

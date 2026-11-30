@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from beancount_mcp.models import Layout
@@ -21,8 +21,20 @@ class Settings(BaseSettings):
     mcp_enabled: bool = False
     mcp_raw_transactions: bool = False
     mcp_tool_groups: str = "all"
+    mcp_request_approval: bool = True
     agent_approval_required: bool = True
     auth_token: SecretStr | None = None
+    oidc_enabled: bool = False
+    public_url: str | None = None
+    oidc_config_url: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: SecretStr | None = None
+    oidc_audience: str | None = None
+    oidc_verify_id_token: bool = False
+    oidc_required_scopes: list[str] = Field(default_factory=lambda: ["openid", "profile"])
+    oidc_identity_claim: str = "sub"
+    oidc_identity_value: SecretStr | None = None
+    oidc_signing_key: SecretStr | None = None
     import_max_bytes: int = 5_000_000
     receipts_max_bytes: int = 15_000_000
     receipts_ocr_enabled: bool = False
@@ -38,6 +50,38 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_means_unset(cls, value: SecretStr | None) -> SecretStr | None:
         return value if value is not None and value.get_secret_value().strip() else None
+
+    @field_validator("oidc_identity_claim")
+    @classmethod
+    def _valid_identity_claim(cls, value: str) -> str:
+        value = value.strip()
+        if not value or any(character.isspace() for character in value):
+            raise ValueError("OIDC identity claim must be a non-empty top-level claim name without whitespace")
+        return value
+
+    @model_validator(mode="after")
+    def _complete_oidc_configuration(self) -> "Settings":
+        if not self.oidc_enabled:
+            return self
+        missing = [
+            name
+            for name, value in {
+                "AUTH_TOKEN": self.auth_token,
+                "PUBLIC_URL": self.public_url,
+                "OIDC_CONFIG_URL": self.oidc_config_url,
+                "OIDC_CLIENT_ID": self.oidc_client_id,
+                "OIDC_CLIENT_SECRET": self.oidc_client_secret,
+                "OIDC_IDENTITY_VALUE": self.oidc_identity_value,
+            }.items()
+            if value is None
+        ]
+        if missing:
+            raise ValueError("OIDC is enabled but these settings are missing: " + ", ".join(missing))
+        if not self.oidc_verify_id_token and self.oidc_audience is None:
+            raise ValueError("OIDC_AUDIENCE is required unless OIDC_VERIFY_ID_TOKEN is true")
+        if not self.oidc_required_scopes:
+            raise ValueError("OIDC_REQUIRED_SCOPES must contain at least one scope")
+        return self
 
 
 def load_settings() -> Settings:

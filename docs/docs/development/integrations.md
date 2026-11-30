@@ -35,7 +35,7 @@ A marketplace file at the repository root (`.claude-plugin/marketplace.json`) ma
 
 ## Codex
 
-`integrations/codex` uses the portable Agent Plugins layout: root `plugin.json`, root `mcp.json`, and skills. The MCP manifest points to the Docker default loopback endpoint and declares bearer API-key authentication, so no credential is stored in the package. It is desktop-local because each user runs their own service. The setup skill requires MCP elicitation to surface to `approvals_reviewer = "user"`; `request_approval` is the only MCP path that can resolve a proposal, and it is bound to the originating client session.
+`integrations/codex` has a portable MCP connection manifest and the plugin compatibility manifest used by the current Linux desktop client. Both point to the local service and declare OAuth discovery; no credential is stored in the package or the agent environment. The service proxies a generic upstream OIDC provider and accepts only one configured identity claim and value. The setup skill requires MCP elicitation to surface to `approvals_reviewer = "user"`; `request_approval` is the only MCP path that can resolve a proposal, and it is bound to the originating client session.
 
 ## DeepSeek Harness
 

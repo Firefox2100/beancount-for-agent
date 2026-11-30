@@ -6,13 +6,21 @@ The plugin in `integrations/claude-code` gives Claude Code the MCP connection, a
 
 ## Install
 
-The repository contains a marketplace file at `.claude-plugin/marketplace.json`. Add it and install the plugin. To use it only in one project, use local scope:
+You do not need to clone anything. Claude Code installs plugins straight from the repository's marketplace and keeps its own copy:
 
 ```bash
-cd /path/to/beancount-for-agent
-claude plugin marketplace add ./ --scope local
+claude plugin marketplace add Firefox2100/beancount-for-agent#v1.0.0
 claude plugin install beancount@beancount-mcp --scope local
 ```
+
+`#v1.0.0` pins the marketplace to a release (use the version you want, and leave it out to follow the default branch). The plugin carries the same version as the service, so install the one that matches your service. To move to a newer release later:
+
+```bash
+claude plugin marketplace add Firefox2100/beancount-for-agent#v1.1.0     # or: claude plugin marketplace update beancount-mcp
+claude plugin update beancount@beancount-mcp
+```
+
+then run `/reload-plugins`. A developer working on the plugin can instead add a local checkout (`claude plugin marketplace add ./`), which loads the files in place.
 
 **Scopes.** `user` enables a plugin everywhere, `project` records it in the project's committed settings, and `local` records it for you in that project only. For a finance setup, local scope in one folder keeps the finance prompts out of your coding projects, and keeps the options (and the token) out of a committed file.
 
@@ -46,16 +54,11 @@ Restart Claude Code, or run `/reload-plugins`, and check `/mcp` for `beancount` 
 
 ## Approving in the conversation
 
-After proposing, the model can call `request_approval` with the proposal's id. A hook (not the model) then fetches the proposal from the service and asks you in Claude Code's own permission prompt, showing the exact entries. **Yes** approves it as you and the model is told; **No** leaves it waiting. The model decides only *which* of its pending proposals to put in front of you: the question, the entries and the answer come from the service and from you.
+After proposing, the model can call `request_approval` with the proposal's id. The service then asks you through Claude Code's own input dialog (an MCP elicitation): it shows the exact stored operation and an *Approve this proposal* box. Tick it and choose **Accept** to record the proposal; **Decline**, Esc or any other answer leaves it waiting. The model decides only *which* of its pending proposals to put in front of you: the question, the operation and the answer come from the service and from you.
 
-The service's `request_approval` also tries an MCP elicitation, which is how Codex asks. Claude Code cannot answer one on current MCP versions, so that part fails harmlessly (nothing is approved, and the proposal is returned as pending) and the hook above is what asks you. If a future Claude Code answers elicitation too, the hook notices the proposal is already approved and says so instead of approving twice.
-
-Safeguards:
-
-- The prompt always appears, even if you have allowed the tool, because it is asked by the hook.
-- It works only in the `default` and `acceptEdits` permission modes. In `auto`, `plan`, `dontAsk` or bypass modes a prompt can be answered without a person, so nothing is approved and you use `/beancount:approve` or the web interface instead.
-- Approval happens only if the hook asked in that same call (a signed marker proves it), so the model cannot reach it by calling the tool some other way.
-- If the proposal is no longer pending, nothing is asked.
+- Nothing is approved without that dialog being answered. The model cannot answer it, and `claude -p` (no one to ask) cancels it.
+- The question is only asked for a proposal this client may have approved, and the service checks again when you accept.
+- If you would rather not allow this path at all, set `BEANCOUNT_MCP_MCP_REQUEST_APPROVAL=false` on the service; the commands below and the web interface remain.
 
 ## Reviewing proposals
 

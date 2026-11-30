@@ -15,17 +15,23 @@ class BearerTokenMiddleware:
     but keeps them in a session cookie instead.
     """
 
-    def __init__(self, app: ASGIApp, token: str, exempt_prefix: str | None = None):
+    def __init__(
+        self,
+        app: ASGIApp,
+        token: str,
+        exempt_prefix: str | None = None,
+        exempt_prefixes: tuple[str, ...] = (),
+    ):
         self._app = app
         self._token = token.encode()
-        self._exempt = exempt_prefix
+        self._exempt = tuple(prefix for prefix in (exempt_prefix, *exempt_prefixes) if prefix)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
         path = scope["path"]
-        if self._exempt and (path == self._exempt or path.startswith(self._exempt + "/")):
+        if any(path == prefix or path.startswith(prefix + "/") for prefix in self._exempt):
             await self._app(scope, receive, send)
             return
         headers = dict(scope["headers"])

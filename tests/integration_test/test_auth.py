@@ -1,4 +1,6 @@
 from fastapi.testclient import TestClient
+import pytest
+from pydantic import ValidationError
 
 from beancount_mcp.api.app import create_app
 from beancount_mcp.config import Settings
@@ -37,3 +39,33 @@ def test_the_token_is_never_printed(tmp_path):
 
 def test_a_blank_token_does_not_open_a_back_door(tmp_path):
     assert Settings(auth_token="  ").auth_token is None
+
+
+def test_oidc_is_complete_and_single_user_when_enabled(tmp_path):
+    with pytest.raises(ValidationError, match="OIDC_IDENTITY_VALUE"):
+        Settings(
+            data_dir=tmp_path,
+            auth_token="api-token",
+            oidc_enabled=True,
+            public_url="http://127.0.0.1:8421",
+            oidc_config_url="https://idp.example/.well-known/openid-configuration",
+            oidc_client_id="client",
+            oidc_client_secret="secret",
+            oidc_audience="beancount",
+        )
+
+    configured = Settings(
+        data_dir=tmp_path,
+        auth_token="api-token",
+        oidc_enabled=True,
+        public_url="http://127.0.0.1:8421",
+        oidc_config_url="https://idp.example/.well-known/openid-configuration",
+        oidc_client_id="client",
+        oidc_client_secret="client-secret-value",
+        oidc_audience="beancount",
+        oidc_identity_claim="employee_id",
+        oidc_identity_value="identity-value",
+    )
+    assert configured.oidc_identity_claim == "employee_id"
+    assert "client-secret-value" not in repr(configured)
+    assert "identity-value" not in repr(configured)

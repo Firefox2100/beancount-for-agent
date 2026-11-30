@@ -18,7 +18,7 @@ The service holds your financial data and lets software act on it, so the bounda
 
 There is no second credential for approval. The `/agent` API has no approve or reject operation, and MCP has no general resolution operation. Its `request_approval` tool can resolve only the exact stored proposal it displays through MCP elicitation, and only after the client returns an explicit true answer. The server generates the question and operation; decline, cancel, unsupported elicitation and stale proposals fail closed.
 
-This boundary trusts the MCP client to put elicitation in front of a person. Deployments that do not trust that client should hide `request_approval` or use the web interface, a harness plugin, or the REST API instead. The pending list, full proposal view and decision history keep the elicited decision visible before and after resolution.
+This boundary trusts the MCP client to put elicitation in front of a person. Deployments that do not trust that client should set `BEANCOUNT_MCP_MCP_REQUEST_APPROVAL=false` (which removes the tool) and approve in or use the web interface, a harness plugin, or the REST API instead. The pending list, full proposal view and decision history keep the elicited decision visible before and after resolution.
 
 ## The token
 

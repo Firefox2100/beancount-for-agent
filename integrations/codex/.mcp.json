@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "beancount": {
+      "type": "http",
+      "url": "http://127.0.0.1:8421/mcp",
+      "oauth_resource": "http://127.0.0.1:8421/mcp"
+    }
+  }
+}

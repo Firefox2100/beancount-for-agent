@@ -12,7 +12,7 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from beancount_mcp.models.details import for_agent
-from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.ledger.errors import ApprovalRequired, RecipeError
 from beancount_mcp.ledger.recurring import DEFAULT_LOOKBACK_DAYS, DEFAULT_WITHIN_DAYS
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.models import (
@@ -163,6 +163,31 @@ class AgentService:
     async def proposal(self, ledger: str | None, change_id: str, full: bool = False) -> Proposal:
         """One proposal by id, with its whole operation when asked or when it is small."""
         return brief(await self._changes.get(await self.resolve_ledger(ledger), change_id), full)
+
+    async def check_approval_request(self, ledger: str | None, change_id: str, caller: Caller, bind_session: bool = True):
+        """Refuse before asking the user when this client may not have this proposal approved: only the session that made it may.
+
+        `bind_session` is false on connections that have no lasting session (every call carries a fresh id); there the client
+        must still match and the user still sees the exact operation before anything is committed."""
+        ledger_id = await self.resolve_ledger(ledger)
+        change = await self._changes.get(ledger_id, change_id)
+        wrong_client = change.caller.client_id != caller.client_id
+        wrong_session = bind_session and change.caller.session_id != caller.session_id  # a proposal with no recorded session is approvable only by a call with none either
+        if wrong_client or wrong_session:
+            raise ApprovalRequired("an MCP client can request approval only for its own proposal")
+        return ledger_id
+
+    async def approve_after_elicitation(
+        self, ledger: str | None, change_id: str, caller: Caller, bind_session: bool = True
+    ) -> Proposal:
+        """Approve an MCP proposal after its client has elicited the user's decision.
+
+        This is deliberately not exposed by either transport as a general approval
+        operation.  The MCP adapter calls it only after an accepted elicitation whose
+        contents it generated from the stored proposal.
+        """
+        ledger_id = await self.check_approval_request(ledger, change_id, caller, bind_session)
+        return brief(await self._changes.approve(ledger_id, change_id, None), True)
 
     async def recipes(self, ledger: str | None, account: str) -> list[RecipeInfo]:
         ledger_id = await self.resolve_ledger(ledger)

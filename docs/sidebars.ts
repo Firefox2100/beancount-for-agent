@@ -6,7 +6,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Getting started',
-      items: ['getting-started/quickstart', 'getting-started/configuration', 'getting-started/first-ledger'],
+      items: ['getting-started/quickstart', 'getting-started/configuration', 'getting-started/first-ledger', 'getting-started/backup-and-upgrade'],
     },
     {
       type: 'category',
@@ -32,6 +32,7 @@ const sidebars: SidebarsConfig = {
         'concepts/reconciliation',
         'concepts/imports',
         'concepts/security',
+        'concepts/stability',
       ],
     },
     {
@@ -55,7 +56,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Development',
-      items: ['development/architecture', 'development/testing', 'development/integrations'],
+      items: ['development/architecture', 'development/testing', 'development/integrations', 'development/releasing'],
     },
   ],
 }

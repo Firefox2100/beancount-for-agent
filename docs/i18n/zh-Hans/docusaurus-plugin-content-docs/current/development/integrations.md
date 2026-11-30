@@ -35,7 +35,7 @@ MCP 是通用的无状态界面：服务不保存会话状态，也没有固定�
 
 ## Codex
 
-`integrations/codex` 使用可移植的 Agent Plugins 布局：根 `plugin.json`、根 `mcp.json` 和技能。MCP manifest 指向 Docker 默认回环端点，并声明 bearer API key 身份验证，所以包内不存储凭据。每个用户都在本机运行自己的服务，因此这是桌面本地插件。设置技能要求 MCP 征求向 `approvals_reviewer = "user"` 展示。`request_approval` 是 MCP 中唯一能处理提案的路径，并与原始客户端会话绑定。
+`integrations/codex` 有一份可移植的 MCP 连接 manifest，以及当前 Linux 桌面客户端使用的插件兼容 manifest。两者都指向本地服务并声明 OAuth 发现；包内和智能体环境中都不存储凭据。服务代理一个通用的上游 OIDC 提供方，并且只接受一个配置好的身份声明及其值。设置技能要求 MCP 征求显示给 `approvals_reviewer = "user"`；`request_approval` 是唯一能处理提案的 MCP 路径，并且绑定到发起它的客户端会话。
 
 ## DeepSeek Harness
 

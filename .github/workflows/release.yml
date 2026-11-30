@@ -1,0 +1,255 @@
+name: Release
+
+# Pushing a tag v<version> is the release, and it is a deliberate act. This workflow decides only whether the release is
+# POSSIBLE: the tag must name the version in every package, the changelog must have notes for it, and every artifact
+# (the Python distribution, the npm package, the Docker images) must build and start. It does not wait for CI or read its
+# result: failing tests are visible to the person who tags, and tagging anyway is their call.
+#
+# The publishing jobs are independent of each other, so one failing (npm not ready, a registry down) never stops the
+# others, and each can be re-run on its own: they skip what is already published. `workflow_dispatch` re-runs against an
+# existing tag to resume a partial release.
+#
+# One-time setup, done by the owner:
+#   - Docker Hub: repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a token with push rights to the image).
+#   - npm: create the package `dsh-beancount`, publish its first version by hand, then add this repository and the
+#     workflow file `release.yml` (environment `npm`) as its trusted publisher. Later versions publish with no token.
+#   - GitHub: an environment named `npm` (protection rules are optional).
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: firefox2100/beancount-mcp
+
+jobs:
+  prepare:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+    steps:
+      - name: Only a tag can be released
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::run this workflow against a tag (v<version>), not a branch"
+          exit 1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version from the tag
+        id: tag
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag ${tag} is not v<major>.<minor>.<patch>[-prerelease]"
+            exit 1
+          fi
+          version="${tag#v}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Every package carries the tag's version
+        run: python3 scripts/sync_versions.py --check "${{ steps.tag.outputs.version }}"
+      - name: The changelog has notes for it
+        run: python3 scripts/changelog.py check "${{ steps.tag.outputs.version }}"
+
+  python:
+    name: Build the Python distribution
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Build
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ needs.prepare.outputs.version }}
+        run: uv build --out-dir dist
+      - name: The wheel installs and reports the tag's version
+        run: |
+          reported="$(uv run --no-project --isolated --with ./dist/*.whl python -c "import importlib.metadata as m; print(m.version('beancount-mcp'))")"
+          test "$reported" = "${{ needs.prepare.outputs.version }}" || { echo "::error::the wheel reports ${reported}"; exit 1; }
+      - name: Keep the distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+
+  dsh:
+    name: Build the DeepSeek Harness package
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm"
+          pnpm --filter dsh-beancount pack --pack-destination "$RUNNER_TEMP/npm"
+          cp "$RUNNER_TEMP"/npm/*.tgz .
+      - name: The package is complete and names the tag's version
+        run: |
+          tarball="$(ls dsh-beancount-*.tgz)"
+          test "$tarball" = "dsh-beancount-${{ needs.prepare.outputs.version }}.tgz" || { echo "::error::built ${tarball}"; exit 1; }
+          listing="$(tar -tzf "$tarball")"
+          for file in package/lib/index.js package/lib/client.js package/package.json package/README.md; do
+            echo "$listing" | grep -qx "$file" || { echo "::error::${file} is missing from the package"; exit 1; }
+          done
+          if tar -xzOf "$tarball" package/package.json | grep -q 'workspace:'; then
+            echo "::error::the packed package.json still has a workspace: dependency"
+            exit 1
+          fi
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsh-package
+          path: dsh-beancount-*.tgz
+          if-no-files-found: error
+
+  image:
+    name: Docker image (${{ matrix.variant }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      # One variant failing to build must not hide that the other would have been fine, nor stop it publishing.
+      fail-fast: false
+      matrix:
+        include:
+          - variant: slim
+            extras: ""
+            suffix: ""
+          - variant: ocr
+            extras: "--extra receipts --extra ocr"
+            suffix: "-ocr"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build it and see that it starts
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: beancount-mcp:smoke
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            EXTRAS=${{ matrix.extras }}
+      - name: The image reports the tag's version
+        run: |
+          reported="$(docker run --rm beancount-mcp:smoke python -c "import importlib.metadata as m; print(m.version('beancount-mcp'))")"
+          test "$reported" = "${{ needs.prepare.outputs.version }}" || { echo "::error::the image reports ${reported}"; exit 1; }
+      - name: Work out the tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: |
+            latest=auto
+            suffix=${{ matrix.suffix }},onlatest=true
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref_name, 'v0.') }}
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Push it
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            EXTRAS=${{ matrix.extras }}
+
+  npm:
+    name: Publish to npm
+    needs: [prepare, dsh]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dsh-package
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The npm client can publish with a trusted publisher
+        run: |
+          npm --version
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if (a<11 || (a===11 && (b<5 || (b===5 && c<1)))) { console.error("::error::npm 11.5.1 or newer is needed for trusted publishing"); process.exit(1) }' "$(npm --version)"
+      - name: Publish unless this version is already there
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          if npm view "dsh-beancount@${VERSION}" version >/dev/null 2>&1; then
+            echo "dsh-beancount@${VERSION} is already published; nothing to do"
+            exit 0
+          fi
+          tag=latest
+          if [ "$PRERELEASE" = "true" ]; then tag=next; fi
+          npm publish "./dsh-beancount-${VERSION}.tgz" --access public --provenance --tag "$tag"
+
+  github-release:
+    name: GitHub release
+    needs: [prepare, python, dsh]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          python3 scripts/changelog.py notes "$VERSION" > notes.md
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+            gh release upload "$GITHUB_REF_NAME" artifacts/*/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/*/* --title "$GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}"
+          fi

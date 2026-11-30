@@ -1,0 +1,104 @@
+name: CI
+
+# Tells you whether the code is healthy. It is deliberately NOT part of releasing: a release is a tag you push
+# (.github/workflows/release.yml), that workflow has its own checks of whether the artifacts can be built, and it neither
+# waits for this one nor reads its result. A red CI is information for you, not a lock on the release.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install dependencies
+        run: uv sync --frozen --dev
+      - name: Run the tests
+        run: uv run pytest -q
+
+  integrations:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Test the plugins and the client
+        run: pnpm test
+
+  consistency:
+    name: Contract, docs and versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: |
+          uv python install 3.12
+          uv sync --frozen --dev
+          pnpm install --frozen-lockfile
+      - name: The exported contract is current
+        run: uv run python scripts/export_contract.py --check
+      - name: The generated reference pages are current
+        run: uv run python scripts/generate_docs.py --check
+      - name: Every package is on one version
+        run: uv run python scripts/sync_versions.py --check
+      - name: The documentation builds
+        run: pnpm --filter beancount-mcp-docs build
+
+  image:
+    name: Image builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: beancount-mcp:ci
+          build-args: VERSION=0.0.0
+      - name: The image starts and reports its version
+        run: docker run --rm beancount-mcp:ci python -c "import importlib.metadata as m; print(m.version('beancount-mcp'))"

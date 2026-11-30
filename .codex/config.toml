@@ -1,0 +1,3 @@
+# The Beancount MCP connection and bearer-auth scheme are packaged by the
+# beancount-mcp plugin in integrations/codex. Codex owns the entered credential;
+# project configuration must not contain or retrieve it.

@@ -241,3 +241,6 @@ node_modules/
 
 # Docusaurus
 .docusaurus/
+
+# pnpm store created inside the project when the home store is on another filesystem
+.pnpm-store/

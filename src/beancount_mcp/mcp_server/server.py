@@ -1,19 +1,22 @@
 """The curated MCP tool set.
 
 Tools express intent (record an expense, perform a recipe) and never expose files.
-Every write is proposed as a pending change that a human approves through the API,
-so there is deliberately no approve or reject tool here.
+Every write is proposed as a pending change. There is no general approve or reject
+tool; request_approval can resolve only one stored proposal after client elicitation.
 """
 
 import datetime as dt
+import logging
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Annotated, Any, Literal
 
 from fastmcp import Context, FastMCP
+from fastmcp.server.auth.auth import AuthProvider
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware
+from mcp_types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
 from pydantic import Field
 
 from beancount_mcp.ledger.errors import ChangeRejected, LedgerStoreError
@@ -135,6 +138,83 @@ def _caller(context: Context) -> Caller:
     return Caller(actor="agent", client_id="mcp", session_id=session)
 
 
+def _approval_message(proposal: AgentProposal) -> str:
+    """The immutable, server-owned proposal shown in an elicitation prompt."""
+    operation = proposal.operation
+    assert operation is not None  # request_approval always fetches the full proposal
+    details = operation.model_dump_json(indent=2, exclude_none=True)
+    note = f"\nAgent note: {proposal.note}" if proposal.note else ""
+    return (
+        f"Approve proposal {proposal.id} for ledger {proposal.ledger_id}?{note}\n\n"
+        "Exact proposed operation:\n"
+        f"{details}\n\n"
+        "Approval revalidates this proposal against the current ledger before committing it."
+    )
+
+
+_APPROVAL_KEY = "approve"
+_APPROVAL_SCHEMA = {
+    "type": "object",
+    "properties": {"approve": {"type": "boolean", "title": "Approve this proposal", "description": "Choose true only after reviewing the exact operation above."}},
+    "required": ["approve"],
+}
+
+
+def _is_modern(context: Context) -> bool:
+    """The 2026-07-28 era has no way for a server to ask in the middle of a call: it returns what it needs and is called again."""
+    check = getattr(context, "_is_modern_protocol", None)
+    return bool(check()) if callable(check) else False
+
+
+def _answer_of(answers: dict | None) -> tuple[str | None, bool | None]:
+    """The client's answer to our one question, whatever shape the library hands it in: the action and the boolean."""
+    answer = (answers or {}).get(_APPROVAL_KEY)
+    if answer is None:
+        return None, None
+    action = answer.get("action") if isinstance(answer, dict) else getattr(answer, "action", None)
+    content = answer.get("content") if isinstance(answer, dict) else getattr(answer, "content", None)
+    return action, (content or {}).get(_APPROVAL_KEY) if isinstance(content, dict) else None
+
+
+async def _request_approval(
+    agent: AgentService, change_id: str, ledger: Ledger, context: Context
+) -> "AgentProposal | InputRequiredResult":
+    """Implementation kept outside tool registration so the elicitation boundary is testable.
+
+    On the older protocol the server asks in the middle of the call. On the 2026-07-28 one it returns an
+    `InputRequiredResult` carrying the question, and the client calls again with the user's answer; the library
+    seals `request_state`, so the answer is only accepted for the proposal the question was about.
+    """
+    proposal = await agent.proposal(ledger, change_id, True)
+    if context.session.client_capabilities.elicitation is None:
+        return proposal
+    modern = _is_modern(context)
+    await agent.check_approval_request(ledger, change_id, _caller(context), not modern)  # never ask the user about a proposal this client cannot have approved
+    if modern:
+        action, approved = _answer_of(context.input_responses)
+        if action is None or context.request_state != change_id:
+            return InputRequiredResult(
+                input_requests={_APPROVAL_KEY: ElicitRequest(params=ElicitRequestFormParams(message=_approval_message(proposal), requested_schema=_APPROVAL_SCHEMA))},
+                request_state=change_id,
+            )
+        if action == "accept" and approved is True:
+            return await agent.approve_after_elicitation(ledger, change_id, _caller(context), not modern)
+        return proposal
+    try:
+        decision = await context.elicit(
+            _approval_message(proposal),
+            bool,
+            response_title="Approve this proposal",
+            response_description="Choose true only after reviewing the exact operation above.",
+        )
+    except Exception as error:  # noqa: BLE001 - a client that advertises elicitation but cannot ask is a client without it
+        logging.getLogger(__name__).warning("request_approval: the client could not be asked (%s); the proposal stays pending", error)
+        return proposal
+    if decision.action == "accept" and decision.data is True:
+        return await agent.approve_after_elicitation(ledger, change_id, _caller(context), not modern)
+    return proposal
+
+
 TOOL_GROUPS_HEADER = "x-tool-groups"
 
 
@@ -172,9 +252,11 @@ class _ConnectionGroups(Middleware):
         return await call_next(context)
 
 
-def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: ReceiptAccess = ReceiptAccess(), groups: str = "all") -> FastMCP:
+def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: ReceiptAccess = ReceiptAccess(), groups: str = "all", auth: AuthProvider | None = None, request_approval: bool = True) -> FastMCP:
     active = {name for group in enabled_groups(groups) for name in TOOL_GROUPS[group]}
-    mcp = FastMCP("beancount", instructions=INSTRUCTIONS + (RECEIPT_INSTRUCTIONS if receipts.enabled else ""))
+    if not request_approval:
+        active.discard("request_approval")  # a deployment that does not trust its MCP clients to put a prompt in front of a person
+    mcp = FastMCP("beancount", instructions=INSTRUCTIONS + (RECEIPT_INSTRUCTIONS if receipts.enabled else ""), auth=auth)
     mcp.add_middleware(_ConnectionGroups())
 
     def tool(group: str, *, read_only: bool = False, extra_tags: tuple[str, ...] = ()):
@@ -255,10 +337,12 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         """One proposal by id. A large one (such as an import) is a summary unless `full` is true."""
         return await agent.proposal(ledger, change_id, full)
 
-    @tool("read", read_only=True)
-    async def request_approval(change_id: str, ledger: Ledger = None) -> AgentProposal:
-        """Ask the user to look at one of your pending proposals now. In a harness that can show the user the exact postings here, they are shown and the user may approve in place; otherwise this only returns the proposal and the user approves it where they usually do. It never approves anything itself, so afterwards say what you proposed and wait: do not assume it was approved until the result or a later look at the proposal says so."""
-        return await agent.proposal(ledger, change_id, False)
+    @tool("approve")
+    async def request_approval(
+        change_id: str, ledger: Ledger = None, context: Context = None
+    ) -> AgentProposal | InputRequiredResult:
+        """Ask the user to approve one of your pending proposals. A client with MCP elicitation shows a server-generated form containing the exact stored operation; only an explicit approval commits it. Declining or cancelling leaves it pending. Clients without elicitation receive the proposal for their existing user-only review flow, and nothing is approved here."""
+        return await _request_approval(agent, change_id, ledger, context)
 
     @tool("propose")
     async def record_expense(

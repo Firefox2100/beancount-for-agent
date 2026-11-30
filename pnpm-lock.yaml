@@ -174,6 +174,8 @@ importers:
 
   integrations/client: {}
 
+  integrations/codex: {}
+
   integrations/dsh:
     dependencies:
       '@deepseek-ai/dsh':
@@ -10510,9 +10512,6 @@ packages:
   zod@4.4.3:
     resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
 
-  zod@4.6.7:
-    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
-
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
@@ -10682,7 +10681,7 @@ snapshots:
       '@aws-sdk/types': 3.975.1
       '@smithy/core': 3.41.1
       '@smithy/fetch-http-handler': 5.8.1
-      '@smithy/node-http-handler': 4.12.1
+      '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
@@ -13040,7 +13039,7 @@ snapshots:
       '@deepseek-ai/dsh-experimental-translator': 0.2.2-rc.1(@deepseek-ai/cordis-plugin-loader@1.1.0)(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-credentials@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-launch-environment@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session-persistence@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-brand@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-timeout@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-timeout@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-util-values@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/dsh-typert-protocol': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/schemastery': 3.19.0
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@deepseek-ai/dsh-experimental-client-ui-forge@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-experimental-forge@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-experimental-worktree@0.2.2-rc.1(72f99440e9896b8248daf7314d1dbd90))(@deepseek-ai/dsh-fs@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-brand@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-sandbox@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-storage@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-timeout@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))':
     dependencies:
@@ -13055,7 +13054,7 @@ snapshots:
       '@deepseek-ai/dsh-util-values': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/schemastery': 3.19.0
       diff: 9.0.0
-      zod: 4.6.7
+      zod: 4.4.3
     transitivePeerDependencies:
       - '@deepseek-ai/dsh-storage'
 
@@ -13114,7 +13113,7 @@ snapshots:
       '@deepseek-ai/dsh-timeout': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/schemastery': 3.19.0
       execa: 10.2.1
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@deepseek-ai/dsh-experimental-forge-session@0.2.2-rc.1(6dcaded0e10f90c0871356d791128234)':
     dependencies:
@@ -13126,7 +13125,7 @@ snapshots:
       '@deepseek-ai/dsh-util-values': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/schemastery': 3.19.0
       shell-quote: 1.12.0
-      zod: 4.6.7
+      zod: 4.4.3
     optionalDependencies:
       '@deepseek-ai/dsh-sandbox-policy': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-agent@0.2.2-rc.1(d9740b81bf2b48fd86b0c38a41e906a0))(@deepseek-ai/dsh-sandbox@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))))(@deepseek-ai/dsh-session-projection@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-system-prompt@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))
       '@deepseek-ai/dsh-shell': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-sandbox@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))))(@deepseek-ai/dsh-subprocess@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-http-proxy@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))
@@ -13876,7 +13875,7 @@ snapshots:
       hosted-git-info: 9.0.3
       minisearch: 7.2.0
       semver: 7.8.6
-      zod: 4.6.7
+      zod: 4.4.3
     optionalDependencies:
       '@deepseek-ai/dsh-settings': 0.2.2-rc.1(7e4e3f9246745c1740d0f3c70960718f)
     transitivePeerDependencies:
@@ -14990,7 +14989,7 @@ snapshots:
     dependencies:
       '@deepseek-ai/cordis': 4.1.0(@deepseek-ai/cordis-plugin-include@1.1.0)(@deepseek-ai/cordis-plugin-loader@1.1.0)
       '@deepseek-ai/dsh-brand': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@deepseek-ai/dsh-typert-registry@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)':
     dependencies:
@@ -15331,7 +15330,7 @@ snapshots:
       '@deepseek-ai/dsh-session-projection': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))
       '@deepseek-ai/dsh-system-prompt': 0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/schemastery': 3.19.0
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@deepseek-ai/dsh-workspace-changes@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-agent@0.2.2-rc.1(d9740b81bf2b48fd86b0c38a41e906a0))(@deepseek-ai/dsh-fs@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-brand@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-sandbox@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))))(@deepseek-ai/dsh-session@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-scope@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-subprocess@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-http-proxy@0.2.2-rc.1(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-tools@0.2.2-rc.1(71e9b8099add9aaf7bb42662f07c41a3))':
     dependencies:
@@ -15531,15 +15530,20 @@ snapshots:
       - ws
       - zod
 
-  '@deepseek-ai/libreoffice-kit-darwin-arm64@0.1.5': {}
+  '@deepseek-ai/libreoffice-kit-darwin-arm64@0.1.5':
+    optional: true
 
-  '@deepseek-ai/libreoffice-kit-darwin-x64@0.1.5': {}
+  '@deepseek-ai/libreoffice-kit-darwin-x64@0.1.5':
+    optional: true
 
-  '@deepseek-ai/libreoffice-kit-wasm@0.1.5': {}
+  '@deepseek-ai/libreoffice-kit-wasm@0.1.5':
+    optional: true
 
-  '@deepseek-ai/libreoffice-kit-win32-arm64@0.1.5': {}
+  '@deepseek-ai/libreoffice-kit-win32-arm64@0.1.5':
+    optional: true
 
-  '@deepseek-ai/libreoffice-kit-win32-x64@0.1.5': {}
+  '@deepseek-ai/libreoffice-kit-win32-x64@0.1.5':
+    optional: true
 
   '@deepseek-ai/libreoffice-kit@0.1.5':
     dependencies:
@@ -15554,13 +15558,17 @@ snapshots:
       '@deepseek-ai/libreoffice-kit-win32-arm64': 0.1.5
       '@deepseek-ai/libreoffice-kit-win32-x64': 0.1.5
 
-  '@deepseek-ai/node-addon-system-darwin-arm64@0.1.2': {}
+  '@deepseek-ai/node-addon-system-darwin-arm64@0.1.2':
+    optional: true
 
-  '@deepseek-ai/node-addon-system-darwin-x64@0.1.2': {}
+  '@deepseek-ai/node-addon-system-darwin-x64@0.1.2':
+    optional: true
 
-  '@deepseek-ai/node-addon-system-linux-arm64@0.1.2': {}
+  '@deepseek-ai/node-addon-system-linux-arm64@0.1.2':
+    optional: true
 
-  '@deepseek-ai/node-addon-system-linux-x64@0.1.2': {}
+  '@deepseek-ai/node-addon-system-linux-x64@0.1.2':
+    optional: true
 
   '@deepseek-ai/node-addon-system@0.1.2':
     optionalDependencies:
@@ -17040,35 +17048,50 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@koromix/koffi-darwin-arm64@3.1.1': {}
+  '@koromix/koffi-darwin-arm64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-darwin-x64@3.1.1': {}
+  '@koromix/koffi-darwin-x64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-freebsd-arm64@3.1.1': {}
+  '@koromix/koffi-freebsd-arm64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-freebsd-ia32@3.1.1': {}
+  '@koromix/koffi-freebsd-ia32@3.1.1':
+    optional: true
 
-  '@koromix/koffi-freebsd-x64@3.1.1': {}
+  '@koromix/koffi-freebsd-x64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-linux-arm64@3.1.1': {}
+  '@koromix/koffi-linux-arm64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-linux-ia32@3.1.1': {}
+  '@koromix/koffi-linux-ia32@3.1.1':
+    optional: true
 
-  '@koromix/koffi-linux-loong64@3.1.1': {}
+  '@koromix/koffi-linux-loong64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-linux-riscv64@3.1.1': {}
+  '@koromix/koffi-linux-riscv64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-linux-x64@3.1.1': {}
+  '@koromix/koffi-linux-x64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-openbsd-ia32@3.1.1': {}
+  '@koromix/koffi-openbsd-ia32@3.1.1':
+    optional: true
 
-  '@koromix/koffi-openbsd-x64@3.1.1': {}
+  '@koromix/koffi-openbsd-x64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-win32-arm64@3.1.1': {}
+  '@koromix/koffi-win32-arm64@3.1.1':
+    optional: true
 
-  '@koromix/koffi-win32-ia32@3.1.1': {}
+  '@koromix/koffi-win32-ia32@3.1.1':
+    optional: true
 
-  '@koromix/koffi-win32-x64@3.1.1': {}
+  '@koromix/koffi-win32-x64@3.1.1':
+    optional: true
 
   '@leichtgewicht/ip-codec@2.0.5': {}
 
@@ -17122,11 +17145,11 @@ snapshots:
       eventsource-parser: 3.1.1
       jose: 6.2.18
       pkce-challenge: 5.0.2
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@modelcontextprotocol/core@2.2.0':
     dependencies:
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@module-federation/error-codes@0.22.0': {}
 
@@ -18173,29 +18196,41 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
-  '@vscode/ripgrep-darwin-arm64@1.18.0': {}
+  '@vscode/ripgrep-darwin-arm64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-darwin-x64@1.18.0': {}
+  '@vscode/ripgrep-darwin-x64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-arm64@1.18.0': {}
+  '@vscode/ripgrep-linux-arm64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-arm@1.18.0': {}
+  '@vscode/ripgrep-linux-arm@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-ia32@1.18.0': {}
+  '@vscode/ripgrep-linux-ia32@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-ppc64@1.18.0': {}
+  '@vscode/ripgrep-linux-ppc64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-riscv64@1.18.0': {}
+  '@vscode/ripgrep-linux-riscv64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-s390x@1.18.0': {}
+  '@vscode/ripgrep-linux-s390x@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-linux-x64@1.18.0': {}
+  '@vscode/ripgrep-linux-x64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-win32-arm64@1.18.0': {}
+  '@vscode/ripgrep-win32-arm64@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-win32-ia32@1.18.0': {}
+  '@vscode/ripgrep-win32-ia32@1.18.0':
+    optional: true
 
-  '@vscode/ripgrep-win32-x64@1.18.0': {}
+  '@vscode/ripgrep-win32-x64@1.18.0':
+    optional: true
 
   '@vscode/ripgrep@1.18.0':
     optionalDependencies:
@@ -22643,13 +22678,17 @@ snapshots:
 
   shell-quote@1.12.0: {}
 
-  sherpa-onnx-darwin-arm64@1.13.8: {}
+  sherpa-onnx-darwin-arm64@1.13.8:
+    optional: true
 
-  sherpa-onnx-darwin-x64@1.13.8: {}
+  sherpa-onnx-darwin-x64@1.13.8:
+    optional: true
 
-  sherpa-onnx-linux-arm64@1.13.8: {}
+  sherpa-onnx-linux-arm64@1.13.8:
+    optional: true
 
-  sherpa-onnx-linux-x64@1.13.8: {}
+  sherpa-onnx-linux-x64@1.13.8:
+    optional: true
 
   sherpa-onnx-node@1.13.8:
     optionalDependencies:
@@ -22660,9 +22699,11 @@ snapshots:
       sherpa-onnx-win-ia32: 1.13.8
       sherpa-onnx-win-x64: 1.13.8
 
-  sherpa-onnx-win-ia32@1.13.8: {}
+  sherpa-onnx-win-ia32@1.13.8:
+    optional: true
 
-  sherpa-onnx-win-x64@1.13.8: {}
+  sherpa-onnx-win-x64@1.13.8:
+    optional: true
 
   side-channel-list@1.0.1:
     dependencies:
@@ -23449,7 +23490,5 @@ snapshots:
       '@yuku-parser/binding-win32-x64': 0.8.7
 
   zod@4.4.3: {}
-
-  zod@4.6.7: {}
 
   zwitch@2.0.4: {}
