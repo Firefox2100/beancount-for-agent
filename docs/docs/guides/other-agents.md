@@ -32,14 +32,17 @@ The server's own instructions tell the model to start with `list_accounts`, to p
 
 - Read tools are `list_ledgers`, `list_accounts`, `list_account_types`, `get_balances`, `search_transactions`, `get_open_items`, `get_due`, `get_credit_pools` and `list_recipes`.
 - Proposal tools are `record_expense`, `record_income`, `record_transfer`, `reconcile_account`, `open_account`, `close_account`, `perform_recipe`, `amend_transaction` and `delete_transaction`.
-- Agents can inspect or withdraw their own proposals with `list_my_proposals` and `withdraw_proposal`. There is no approve tool.
+- Agents can inspect or withdraw their own proposals with `list_my_proposals` and `withdraw_proposal`.
+- `request_approval` asks an elicitation-capable client to show the exact stored operation to its user. A true answer approves that one proposal; decline, cancel or any other answer leaves it pending. On clients without elicitation it only returns the proposal for the client's existing review flow.
 - `create_ledger` is the only direct write.
 
 Every tool carries annotations (`readOnlyHint`, `destructiveHint`) and a tag (`read`, `propose`, `recipe`, `admin`), so a client can mask or gate groups of them. `ledger` has the same name and is optional on every tool that takes it, so a client or proxy can inject or mask it mechanically.
 
 ## Approving
 
-An MCP client cannot approve. Use the [web interface](web-interface.md), or call the REST API yourself. If your harness supports plugins, a plugin can do it inside the harness, as the [Claude Code](claude-code.md) and [DeepSeek Harness](deepseek-harness.md) integrations do.
+An MCP client that implements elicitation can approve one exact proposal through `request_approval`. The service writes the question and includes the stored operation; the model supplies neither. Clients should route elicitation to the person and fail closed when no person can answer. This trusts the client to implement MCP elicitation as a user boundary.
+
+Without elicitation, use the [web interface](web-interface.md), or call the REST API yourself. Harness plugins can also provide their own user-only boundary, as the [Claude Code](claude-code.md) and [DeepSeek Harness](deepseek-harness.md) integrations do.
 
 ## Give the model the guide
 

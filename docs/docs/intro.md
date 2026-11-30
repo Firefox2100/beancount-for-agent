@@ -22,6 +22,7 @@ Agents are useful for bookkeeping. They can read a receipt, understand "I paid t
 | **Account types and recipes** | Built-in behaviour for checking and savings accounts, cash and wallets, credit cards (also in two currencies), loans, receivables and payables, and brokerage. |
 | **Web interface** | A server-rendered page to approve or reject proposals, edit bank details and profiles, and manage credit pools. |
 | **Claude Code plugin** | The MCP connection, a skill that explains how the books are modelled, a guard hook, and user-only review commands. |
+| **Codex plugin** | A portable local MCP package, finance skill, and server-owned approval elicitation shown to the user. |
 | **DeepSeek Harness plugin** | Native tools, a ledger held in the session, and a right-dock page for the overview and for approvals. |
 | **Fava** | Optional. Open the same ledger in Fava to read it and edit it by hand. |
 
@@ -47,7 +48,7 @@ The agent-facing surfaces (MCP and the agent REST API) can only **propose**. App
 
 - To run it: [Quickstart](getting-started/quickstart.md), then [Create your first ledger](getting-started/first-ledger.md).
 - To understand how it models money: [Ledgers](concepts/ledgers.md), [Proposals](concepts/proposals.md), [Accounts](concepts/accounts.md) and [Recipes](concepts/recipes.md).
-- To connect an agent: [Claude Code](guides/claude-code.md), [DeepSeek Harness](guides/deepseek-harness.md) or [any other MCP client](guides/other-agents.md).
+- To connect an agent: [Codex](guides/codex.md), [Claude Code](guides/claude-code.md), [DeepSeek Harness](guides/deepseek-harness.md) or [any other MCP client](guides/other-agents.md).
 - For a realistic walk-through, including a credit card billed in two currencies: [Worked examples](guides/worked-examples.md).
 
 :::caution Status

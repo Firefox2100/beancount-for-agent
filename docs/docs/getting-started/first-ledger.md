@@ -6,7 +6,7 @@ You can do this three ways. They all end in the same place: a folder under the d
 
 ## Through your agent
 
-Once an agent is connected ([Claude Code](../guides/claude-code.md), [DeepSeek Harness](../guides/deepseek-harness.md), [other MCP clients](../guides/other-agents.md)), ask it:
+Once an agent is connected ([Codex](../guides/codex.md), [Claude Code](../guides/claude-code.md), [DeepSeek Harness](../guides/deepseek-harness.md), [other MCP clients](../guides/other-agents.md)), ask it:
 
 > Create a ledger called `personal`. My main currency is GBP, and I also use CNY and USD.
 

@@ -278,15 +278,6 @@ The transaction a recipe would record for these parameters on this account, chec
 | `ledger` | string |  |
 | `params` | object |  |
 
-### `request_approval`
-
-Ask the user to look at one of your pending proposals now. In a harness that can show the user the exact postings here, they are shown and the user may approve in place; otherwise this only returns the proposal and the user approves it where they usually do. It never approves anything itself, so afterwards say what you proposed and wait: do not assume it was approved until the result or a later look at the proposal says so.
-
-| Argument | Type | Required |
-| --- | --- | --- |
-| `change_id` | string | yes |
-| `ledger` | string |  |
-
 ### `search_transactions`
 
 Find transactions by text (payee, narration), account, date range or tag, a page at a time. When `next_offset` is given, pass it as `offset` for more.

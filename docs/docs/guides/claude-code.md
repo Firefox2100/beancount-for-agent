@@ -2,7 +2,7 @@
 title: Claude Code
 ---
 
-The plugin in `integrations/claude-code` gives Claude Code the MCP connection, a skill that explains how the books are modelled, a guard hook, a session briefing, and **user-only** commands to review proposals. It is Node scripts and JSON: it needs Node 18 or newer and nothing else — no `curl`, no `jq` — on macOS, Linux and Windows alike.
+The plugin in `integrations/claude-code` gives Claude Code the MCP connection, a skill that explains how the books are modelled, a guard hook, a session briefing, and **user-only** commands to review proposals. It is made of Node scripts and JSON. On macOS, Linux and Windows, it needs Node 18 or newer but does not need `curl` or `jq`.
 
 ## Install
 
@@ -42,11 +42,13 @@ Restart Claude Code, or run `/reload-plugins`, and check `/mcp` for `beancount` 
 - `hooks/guard.mjs` runs before tools. It refuses `Bash`, `Read`, `Write`, `Edit`, `Glob` and `Grep` calls that touch ledger files, the sidecar, the token or service settings. For shell commands it checks the whole command. For file tools it checks only the target path, never the text being written, so source code may still mention a ledger file. Set `BEANCOUNT_MCP_GUARD_PATHS` in Claude Code's environment to protect more paths, such as the data folder: separate them with `:` on macOS and Linux, `;` on Windows. Without readable input the guard lets the call through.
 - `hooks/briefing.mjs` runs at session start. It tells the model how many proposals are waiting, what is due within a week, recurring items that are overdue, what the books check finds worth a look, how much of this year's ISA allowance is left and, only when the 30-day forecast can go below zero, a warning. Each part is optional: a part that cannot be read is left out, and if the service is down the session starts without the briefing.
 - The `analyst` subagent can only read. Long questions (a forecast with a breakdown, a tax year, a debt plan) go to it, so the long output stays out of your main conversation and you get the answer. It cannot record, change or approve anything.
-- **Tool groups.** The plugin sends your `tool_groups` choice with the connection (the `X-Tool-Groups` header), and the service offers only those groups, and refuses calls to the rest. Nothing is held on the service between sessions. `/beancount:tools` shows which groups are on; to change them run `/plugin configure beancount@beancount-mcp`, then `/reload-plugins`. The groups match the DSH plugin's switches: its *record* group is the proposing tools in `core`, `statements` and `setup`, and its *analysis* group is `planning`.
+- Tool groups. The plugin sends your `tool_groups` choice with the connection (the `X-Tool-Groups` header), and the service offers only those groups, and refuses calls to the rest. Nothing is held on the service between sessions. `/beancount:tools` shows which groups are on; to change them run `/plugin configure beancount@beancount-mcp`, then `/reload-plugins`. The groups match the DSH plugin's switches: its *record* group is the proposing tools in `core`, `statements` and `setup`, and its *analysis* group is `planning`.
 
 ## Approving in the conversation
 
 After proposing, the model can call `request_approval` with the proposal's id. A hook (not the model) then fetches the proposal from the service and asks you in Claude Code's own permission prompt, showing the exact entries. **Yes** approves it as you and the model is told; **No** leaves it waiting. The model decides only *which* of its pending proposals to put in front of you: the question, the entries and the answer come from the service and from you.
+
+The service's `request_approval` also tries an MCP elicitation, which is how Codex asks. Claude Code cannot answer one on current MCP versions, so that part fails harmlessly (nothing is approved, and the proposal is returned as pending) and the hook above is what asks you. If a future Claude Code answers elicitation too, the hook notices the proposal is already approved and says so instead of approving twice.
 
 Safeguards:
 

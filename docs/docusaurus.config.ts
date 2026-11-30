@@ -17,7 +17,14 @@ const config: Config = {
   markdown: { mermaid: true, hooks: { onBrokenMarkdownLinks: 'throw' } },
   themes: ['@docusaurus/theme-mermaid'],
   stylesheets: [{ href: '/beancount-for-agent/katex/katex.min.css' }],
-  i18n: { defaultLocale: 'en', locales: ['en'] },
+  i18n: {
+    defaultLocale: 'en',
+    locales: ['en', 'zh-Hans'],
+    localeConfigs: {
+      en: { label: 'English', htmlLang: 'en-GB' },
+      'zh-Hans': { label: '简体中文', htmlLang: 'zh-CN' },
+    },
+  },
   presets: [
     [
       'classic',
@@ -40,6 +47,7 @@ const config: Config = {
       logo: { alt: 'Beancount for agents', src: 'img/brand-mark.svg' },
       items: [
         { type: 'docSidebar', sidebarId: 'main', position: 'left', label: 'Documentation' },
+        { type: 'localeDropdown', position: 'right' },
         { href: 'https://github.com/Firefox2100/beancount-for-agent', label: 'GitHub', position: 'right' },
       ],
     },

@@ -6,10 +6,10 @@ Rent, a subscription, a salary: things that happen on a schedule. A recurring it
 
 ## An item
 
-- **Accounts.** Money moves from one account to another, as in a transfer. Rent is `Assets:Bank` to `Expenses:Rent`. A salary is `Income:Salary` to `Assets:Bank`.
-- **Amount.** Each occurrence's amount. Mark an item **variable** when it changes every time (a utility bill): the amount is then an estimate and is not used to recognise a payment.
-- **Schedule.** Every N weeks, months or years, from a first due date. Monthly items keep the day of the first date, and a 31st falls on the last day of shorter months. An optional last date ends it.
-- **Payee and narration**, used for the entries it produces.
+- Accounts. Money moves from one account to another, as in a transfer. Rent is `Assets:Bank` to `Expenses:Rent`. A salary is `Income:Salary` to `Assets:Bank`.
+- Amount. Each occurrence's amount. Mark an item **variable** when it changes every time (a utility bill): the amount is then an estimate and is not used to recognise a payment.
+- Schedule. Every N weeks, months or years, from a first due date. Monthly items keep the day of the first date, and a 31st falls on the last day of shorter months. An optional last date ends it.
+- Payee and narration, used for the entries it produces.
 
 Items live in the sidecar profile, next to pools and account settings. Only you can add, change or remove them, in the web interface (**Recurring**) or through the REST API. An agent cannot, because it would change what the service treats as due.
 

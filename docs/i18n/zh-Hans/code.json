@@ -1,0 +1,161 @@
+{
+  "homepage.ownership.layout": {
+    "message": "一个 ASGI 服务\n|-- REST API\n|-- 可选 MCP 端点\n|-- 人工审核界面\n\\-- Beancount 引擎 -> 账簿文件"
+  },
+  "homepage.title": {
+    "message": "面向智能体的 Beancount"
+  },
+  "homepage.description": {
+    "message": "让智能体通过经过验证的操作和人工批准的变更协助记账。"
+  },
+  "homepage.identity": {
+    "message": "面向智能体的 Beancount"
+  },
+  "homepage.hero.line1": {
+    "message": "智能体帮得上忙，"
+  },
+  "homepage.hero.line2": {
+    "message": "账簿原文不交给它。"
+  },
+  "homepage.hero.body": {
+    "message": "把日常财务意图变成经过验证的 Beancount 操作，无需让智能体读取原始文件，也不能让它批准自己的工作。"
+  },
+  "homepage.hero.quickstart": {
+    "message": "开始快速上手"
+  },
+  "homepage.hero.proposals": {
+    "message": "了解提案机制"
+  },
+  "homepage.principles.label": {
+    "message": "项目原则"
+  },
+  "homepage.principles.ledger": {
+    "message": "账簿始终是纯文本。"
+  },
+  "homepage.principles.validation": {
+    "message": "无效变更会在写入前停止。"
+  },
+  "homepage.principles.decision": {
+    "message": "智能体提议，由你决定。"
+  },
+  "homepage.receipt.title": {
+    "message": "一次变更，从提出到写入"
+  },
+  "homepage.receipt.caption": {
+    "message": "示例提案 · 已验证"
+  },
+  "homepage.receipt.intent.label": {
+    "message": "意图"
+  },
+  "homepage.receipt.intent.example": {
+    "message": "示例请求：“我用信用卡在药店花了 18.65 英镑。”"
+  },
+  "homepage.receipt.intent.body": {
+    "message": "智能体请求专门的支出操作，而不是编辑账簿文本的权限。"
+  },
+  "homepage.receipt.postings.label": {
+    "message": "准确分录"
+  },
+  "homepage.receipt.postings.title": {
+    "message": "将要发生的变更"
+  },
+  "homepage.receipt.sample": {
+    "message": "示例"
+  },
+  "homepage.receipt.validated": {
+    "message": "已解析、入账并平衡"
+  },
+  "homepage.receipt.decision.label": {
+    "message": "人工决定"
+  },
+  "homepage.receipt.decision.title": {
+    "message": "任何内容都不会自行写入。"
+  },
+  "homepage.receipt.decision.body": {
+    "message": "先核对准确结果。审批是另一扇门，智能体无法触及。"
+  },
+  "homepage.receipt.decision.controls": {
+    "message": "示例审批控件"
+  },
+  "homepage.receipt.reject": {
+    "message": "拒绝"
+  },
+  "homepage.receipt.approve": {
+    "message": "批准"
+  },
+  "homepage.receipt.flow": {
+    "message": "意图 / 暂存账簿 / 验证 / 人工批准 / 原子写入"
+  },
+  "homepage.boundary.title": {
+    "message": "安全边界就是产品本身。"
+  },
+  "homepage.boundary.body": {
+    "message": "智能体得到实用的财务工具，但拿不到文本编辑器、凭据或批准按钮。"
+  },
+  "homepage.boundary.agent.title": {
+    "message": "智能体接口"
+  },
+  "homepage.boundary.agent.body": {
+    "message": "MCP 和原生工具只表达业务意图。"
+  },
+  "homepage.boundary.service.title": {
+    "message": "服务层"
+  },
+  "homepage.boundary.service.body": {
+    "message": "配方会编译、暂存并验证操作。"
+  },
+  "homepage.boundary.user.title": {
+    "message": "用户一侧"
+  },
+  "homepage.boundary.user.body": {
+    "message": "准确分录经批准后才会原子写入。"
+  },
+  "homepage.boundary.link": {
+    "message": "阅读安全模型"
+  },
+  "homepage.ownership.title": {
+    "message": "账本始终属于你。"
+  },
+  "homepage.ownership.body": {
+    "message": "持久的事实来源仍是一份普通 Beancount 账簿。你可以用 Fava 打开、手工编辑、备份，或随时迁走。"
+  },
+  "homepage.ownership.layoutLabel": {
+    "message": "服务结构示例"
+  },
+  "homepage.paths.title": {
+    "message": "选择你的接入方式。"
+  },
+  "homepage.paths.body": {
+    "message": "可以先运行服务、连接智能体，也可以在决定之前查看接口契约。"
+  },
+  "homepage.paths.label": {
+    "message": "上手路径"
+  },
+  "homepage.paths.service.title": {
+    "message": "运行服务"
+  },
+  "homepage.paths.service.body": {
+    "message": "Docker 与源码快速上手"
+  },
+  "homepage.paths.claude.body": {
+    "message": "MCP、防护钩子与审核命令"
+  },
+  "homepage.paths.dsh.body": {
+    "message": "原生工具与审批停靠页"
+  },
+  "homepage.paths.api.title": {
+    "message": "阅读 API"
+  },
+  "homepage.paths.api.body": {
+    "message": "REST 与智能体接口契约"
+  },
+  "homepage.status.title": {
+    "message": "项目还年轻，预期要说清楚。"
+  },
+  "homepage.status.body": {
+    "message": "服务和集成已经可以使用并有测试覆盖，但 API 和工具名称仍可能变化。请像对待任何手工维护的文件一样备份账簿。"
+  },
+  "homepage.status.link": {
+    "message": "从临时账簿开始"
+  }
+}

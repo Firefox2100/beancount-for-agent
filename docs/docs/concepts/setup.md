@@ -15,7 +15,7 @@ An agent can also **propose** them. That is useful in a conversation: "rent is 1
 
 ## Rules
 
-- **It always waits for you.** Even when agent changes to the ledger are applied without approval, a setup proposal never is, because it changes how the ledger is treated and not just what is in it.
-- **Agents never write settings directly.** `PUT` and `DELETE` on these items are for users.
-- **The same checks apply** to a proposal and to a person saving the same item.
-- **Data only.** A recipe definition cannot run code. A Python plugin is installed by whoever runs the service, never through a tool.
+- It always waits for you. Even when ledger changes from an agent can be applied without approval, a setup proposal cannot. It changes how the ledger is treated, rather than an entry in the ledger.
+- Agents never write settings directly. `PUT` and `DELETE` on these items are for users.
+- The same checks apply to a proposal and to a person saving the same item.
+- Data only. A recipe definition cannot run code. A Python plugin is installed by whoever runs the service, never through a tool.

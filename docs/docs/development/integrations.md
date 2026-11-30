@@ -12,6 +12,7 @@ MCP is the universal, stateless surface: the service holds no per-session state 
 | --- | --- |
 | `contract/` | The generated `openapi.json` and `mcp-tools.json`. Not a package. |
 | `client` | `@beancount-mcp/client`, a dependency-free ESM client for the REST API, with a formatter for reviewing a change. Plain JavaScript with JSDoc. |
+| `codex` | The portable desktop-local Codex plugin: MCP manifest, onboarding and finance skills. |
 | `claude-code` | The Claude Code plugin. Node scripts and JSON. |
 | `dsh` | The DeepSeek Harness plugin (`dsh-beancount`). TypeScript. |
 
@@ -21,7 +22,7 @@ MCP is the universal, stateless surface: the service holds no per-session state 
 
 ## Rules for a plugin
 
-- Reach approval through the API, never MCP, and keep the bearer token out of the agent's shell and files.
+- Reach approval through a host-owned UI or API route, or through MCP elicitation whose prompt is generated from the stored proposal. Never expose a general approve tool, and keep the bearer token out of the agent's shell and files.
 - Plugin text addressed to the agent must never mention the REST API or approval commands. A test checks the Claude Code skill for this.
 - A plugin installed by a harness cannot reach `../client`, so each integration is self-contained when installed. Shell plugins need no Node.
 - Where a harness can mask or inject parameters, hold the active ledger in the plugin and leave it out of the model's tool schemas.
@@ -31,6 +32,10 @@ MCP is the universal, stateless surface: the service holds no per-session state 
 `integrations/claude-code` has `.claude-plugin/plugin.json` (with the `url` and sensitive `api_token` options), `.mcp.json`, hooks (`SessionStart` briefing, `PreToolUse` guard), a skill, and user-only skills for the review commands. The review script is in `scripts/`, not `bin/`, because a plugin's `bin/` joins the agent's `PATH`.
 
 A marketplace file at the repository root (`.claude-plugin/marketplace.json`) makes it installable from a checkout. User-only commands set `disable-model-invocation: true`.
+
+## Codex
+
+`integrations/codex` uses the portable Agent Plugins layout: root `plugin.json`, root `mcp.json`, and skills. The MCP manifest points to the Docker default loopback endpoint and declares bearer API-key authentication, so no credential is stored in the package. It is desktop-local because each user runs their own service. The setup skill requires MCP elicitation to surface to `approvals_reviewer = "user"`; `request_approval` is the only MCP path that can resolve a proposal, and it is bound to the originating client session.
 
 ## DeepSeek Harness
 

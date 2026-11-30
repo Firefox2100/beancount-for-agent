@@ -40,6 +40,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'guides/web-interface',
         'guides/claude-code',
+        'guides/codex',
         'guides/deepseek-harness',
         'guides/other-agents',
         'guides/fava',

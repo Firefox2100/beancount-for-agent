@@ -28,10 +28,11 @@ A resolved proposal is kept as history. The agent can **withdraw** its own pendi
 
 ## Who can approve
 
-Not the agent. The agent-facing surfaces, the MCP tools and the `/agent` REST API, have no approve or reject operation at all. Approval is available through:
+Not the agent. The `/agent` REST surface has no approve or reject operation. MCP exposes no general approval operation; `request_approval` can resolve only its caller's stored proposal after an elicitation-capable client returns the user's explicit approval. The prompt and exact operation come from the service, not from the model. Approval is available through:
 
 - the [web interface](../guides/web-interface.md) (`/ui/`),
 - a harness plugin: the [DeepSeek Harness dock page](../guides/deepseek-harness.md) or the [Claude Code review commands](../guides/claude-code.md),
+- MCP elicitation in clients that present it as a user-only decision,
 - the REST API, `POST /ledgers/{id}/changes/{change_id}/approve` and `/reject`, with a JSON body.
 
 An agent that works only through its tools has no reason to know these exist, and the plugins keep the token out of its reach. See [Security](security.md).

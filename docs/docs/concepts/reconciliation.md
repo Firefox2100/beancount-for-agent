@@ -8,17 +8,17 @@ You can record things as they happen and check them against the bank's statement
 
 A statement comes from either of two places:
 
-- **A file you upload** (OFX, camt.053 or MT940): see [Importing statements](imports.md).
-- **A PDF or photo you give an agent.** The agent reads the lines and submits them (`submit_statement`), with the document stored beside them. Money in is positive, money out negative, and when the document shows both balances the **lines must add up from the opening balance to the closing one**. If they do not, the statement is refused and the agent reads the document again. That check is what catches a misread line or sign. The web page shows the document next to the lines, marked as read by an agent, so you can check them.
+- A file you upload (OFX, camt.053 or MT940): see [Importing statements](imports.md).
+- A PDF or photo you give an agent. The agent reads the lines and submits them (`submit_statement`), with the document stored beside them. Money in is positive, money out negative, and when the document shows both balances the **lines must add up from the opening balance to the closing one**. If they do not, the statement is refused and the agent reads the document again. That check is what catches a misread line or sign. The web page shows the document next to the lines, marked as read by an agent, so you can check them.
 
 ## What it shows
 
 For the statement's period, the reconciliation lists:
 
-- **Confirmed.** Ledger entries a statement line matches, by the bank's own id or, failing that, by the same amount within two days. Matches by amount and date alone are flagged: look at them before clearing.
-- **On the statement, not in the ledger.** Lines you did not record. Record them (`propose_import`).
-- **In the ledger, not on the statement.** Entries in the period that the statement does not show and an earlier statement did not clear: still pending at the bank, dated differently, or wrong. This is what you check by hand.
-- **The balances.** The statement's opening and closing, the ledger's before the period and at its end, and **what is not explained**: the closing balance less the ledger's, corrected for the two lists above. Zero means every difference is accounted for.
+- Confirmed. Ledger entries a statement line matches, by the bank's own id or, failing that, by the same amount within two days. Matches by amount and date alone are flagged: look at them before clearing.
+- On the statement, not in the ledger. Lines you did not record. Record them (`propose_import`).
+- In the ledger, not on the statement. Entries in the period that the statement does not show and an earlier statement did not clear: still pending at the bank, dated differently, or wrong. This is what you check by hand.
+- The balances. The statement's opening and closing, the ledger's before the period and at its end, and **what is not explained**: the closing balance less the ledger's, corrected for the two lists above. Zero means every difference is accounted for.
 
 ## Completing it
 

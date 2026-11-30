@@ -114,9 +114,9 @@ The random numbers come from a fixed seed, so the answer does not change between
 
 At every checkpoint (weekly, and the last day) the forecast reports three quantiles of $B_{i,t}$ across the futures, by linear interpolation between ranks:
 
-- **low**: 1 future in 10 ends below it,
-- **middle**: half end below it,
-- **high**: 9 in 10 end below it.
+- low: 1 future in 10 ends below it,
+- middle: half end below it,
+- high: 9 in 10 end below it.
 
 It also reports the balance with planned items only (`committed_only`), so you can see what the range adds. The **lowest balance** of each future is $L_i = \min(B_0, \min_t B_{i,t})$, and the forecast gives its quantiles, the day the middle path is at its lowest, and the chance of dipping below the buffer $b$:
 

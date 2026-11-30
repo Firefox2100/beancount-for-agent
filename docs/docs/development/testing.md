@@ -43,7 +43,7 @@ This runs every package in `integrations/`:
 
 ## Checking the DSH plugin against DSH
 
-The unit tests cannot prove the plugin loads in the harness. `integrations/dsh/scripts/dev.sh` runs a development profile (`beancount-dev`) on its own port. Point the profile's `beancount` entry at a throwaway service, never at real ledgers. A rebuilt `lib/` hot-reloads; a manifest change needs a restart.
+The unit tests cannot prove the plugin loads in the harness. `integrations/dsh/scripts/dev.sh` runs a development profile (`beancount-dev`) on its own port, in its own DSH home (`~/workspace/dsh-dev-home`, or `DSH_HOME`) so `~/.dsh` stays clean. Point the profile's `beancount` entry at a throwaway service, never at real ledgers. A rebuilt `lib/` hot-reloads; a manifest change needs a restart.
 
 ## Documentation
 

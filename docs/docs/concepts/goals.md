@@ -6,10 +6,10 @@ A goal is something to save up for: a target amount held in some accounts, optio
 
 ## A goal
 
-- **Accounts.** Asset accounts or groups whose balances count, such as `Assets:Savings`.
-- **Target.** An amount in one currency.
-- **By** (optional). The date it should be reached.
-- **Monthly** (optional). What you plan to put aside each month. It is used only to say when the target is reached.
+- Accounts. Asset accounts or groups whose balances count, such as `Assets:Savings`.
+- Target. An amount in one currency.
+- By (optional). The date it should be reached.
+- Monthly (optional). What you plan to put aside each month. It is used only to say when the target is reached.
 
 Goals live in the sidecar profile, and only you can add, change or remove them, in the web interface (**Goals**) or through the REST API.
 

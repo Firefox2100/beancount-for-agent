@@ -9,14 +9,16 @@ The service holds your financial data and lets software act on it, so the bounda
 | An agent can | An agent cannot |
 | --- | --- |
 | Read accounts, balances and transactions. | Read or write the ledger files, directly or through the service. No tool or endpoint exposes raw file access. |
-| Propose changes. | Approve, reject or amend a change, even its own. |
+| Propose changes and ask a capable MCP client to elicit its user's decision. | Choose the approval answer, reject a proposal, or amend one. |
 | Withdraw its own pending proposals. | See other clients' drafts. |
 | See masked bank details. | Set bank details, change the profile or credit pools, or read a full account number. |
 | Create a ledger. | Change the layout of a ledger. |
 
 ## The approval boundary is structural
 
-There is no second credential for approval. The MCP server and the `/agent` API simply have no approve or reject operation, and the agent-facing text never mentions that the HTTP API exists. An agent that works only through its tools has no way to approve, and no reason to try. Approval happens in surfaces only you use: the web interface, a harness plugin, or the REST API with the token.
+There is no second credential for approval. The `/agent` API has no approve or reject operation, and MCP has no general resolution operation. Its `request_approval` tool can resolve only the exact stored proposal it displays through MCP elicitation, and only after the client returns an explicit true answer. The server generates the question and operation; decline, cancel, unsupported elicitation and stale proposals fail closed.
+
+This boundary trusts the MCP client to put elicitation in front of a person. Deployments that do not trust that client should hide `request_approval` or use the web interface, a harness plugin, or the REST API instead. The pending list, full proposal view and decision history keep the elicited decision visible before and after resolution.
 
 ## The token
 
@@ -50,6 +52,8 @@ Every write is validated on a staged copy and refused if it introduces an error.
 ## Approving inside a harness
 
 A harness plugin may let you approve without leaving the conversation. The DeepSeek Harness card does it with the question and both buttons **fixed by the plugin**: the model that proposed a change can pick the language and add a remark that is shown as its own, but cannot word the prompt or the choices. A card whose wording the proposer controls could be made to mislead, which would put approval back in the agent's hands.
+
+Codex can use the equivalent MCP elicitation path. Configure its elicitation prompts to surface and keep the approval reviewer set to the user. An automated reviewer is not a human approval boundary.
 
 ## Outbound requests
 

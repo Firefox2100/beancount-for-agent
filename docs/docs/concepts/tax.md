@@ -97,13 +97,13 @@ A slice of income that sits across a boundary is split, and each part is taxed a
 
 Two allowances make part of the savings income tax-free. They are taken from the **lowest** part of the savings, and that part still fills up its band.
 
-- **Starting rate for savings:** a 0% band of £5,000, reduced pound for pound by non-savings taxable income, so it is only available when $N_t$ is small:
+- Starting rate for savings: a 0% band of £5,000, reduced pound for pound by non-savings taxable income, so it is only available when $N_t$ is small:
 
 $$
 B_{\text{start}} = \max\left(0,\ 5000 - N_t\right), \qquad F_{\text{start}} = \min\left(S_t,\ B_{\text{start}}\right)
 $$
 
-- **Personal savings allowance:** £1,000, £500 or £0, depending on whether total taxable income, $N_t + S_t + D_t$, ends in the basic, higher or additional band:
+- Personal savings allowance: £1,000, £500 or £0, depending on whether total taxable income, $N_t + S_t + D_t$, ends in the basic, higher or additional band:
 
 $$
 F_{\text{psa}} = \min\left(S_t - F_{\text{start}},\ \mathrm{PSA}\right)

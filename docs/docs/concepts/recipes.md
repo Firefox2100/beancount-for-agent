@@ -23,7 +23,7 @@ Agents fail on avoidable details, so recipes ask for the least and do the arithm
 
 - The `date` defaults to today.
 - An amount may be an object, text such as `"12.50 USD"`, or a bare number when the account holds exactly one currency. The recipe knows the direction, so it ignores the sign. Zero is refused.
-- **Formulas.** Wherever an amount or a rate is expected, text may be a formula with `+ - * /` and brackets, such as `18.65 + 6.60 + 7.40 GBP`, `48 / 3 GBP` or `1 / 8.73`. The service works it out exactly with decimal arithmetic, so an agent copies the numbers it sees instead of adding them up. The currency is written once (or repeated identically), and two different currencies in one formula are refused. The result is rounded half-even to the most decimal places written in the formula, and to at least two (a rate keeps up to eight). Exponents, percent signs, powers, names and functions are not accepted.
+- Formulas. Wherever an amount or a rate is expected, text may be a formula with `+ - * /` and brackets, such as `18.65 + 6.60 + 7.40 GBP`, `48 / 3 GBP` or `1 / 8.73`. The service works it out exactly with decimal arithmetic, so an agent copies the numbers it sees instead of adding them up. The currency is written once (or repeated identically), and two different currencies in one formula are refused. The result is rounded half-even to the most decimal places written in the formula, and to at least two (a rate keeps up to eight). Exponents, percent signs, powers, names and functions are not accepted.
 - For two linked amounts, you may send either value. Examples include a converted amount or a `rate`, gross or net pay, principal or total repayment, and price per unit or total.
 - Defaults come from the profile when available, including the autopay source, interest account, cash account and gains account. The error names any missing setting.
 - Agent tools match account names loosely. They try an exact name, a case-insensitive match, a unique trailing segment (`Checking`, `Bank:Checking`), then a unique word in the name or description. Ambiguous and unknown names fail with a list of candidates. The user-facing REST API stays strict.
@@ -51,9 +51,9 @@ Autopay is configuration, not a scheduler: the profile records the source accoun
 
 A payment that covers several kinds of things, such as a supermarket receipt with groceries, household items and a gift, can be recorded as one transaction spread over several expense accounts. `record_expense` takes `splits`: each part has an account and an amount. For example, food £10.45 and household £5.35 for a £15.80 payment.
 
-- **The parts must add up.** If you also give the total it must equal them, and the proposal is refused otherwise, saying what to check against the receipt. Leave the total out and it is the sum of the parts. Each part may be a formula, so an agent writes each as its items added up and the service does the arithmetic.
-- **Everything else is the recipe's.** The card, the currency and the billing logic of the account the money came from are exactly what a single expense would do; only the one expense line becomes several. It works for any account that pays, including cards in other currencies.
-- **One currency.** All the parts are in the currency of the payment.
+- The parts must add up. If you also give the total it must equal them, and the proposal is refused otherwise, saying what to check against the receipt. Leave the total out and it is the sum of the parts. Each part may be a formula, so an agent writes each as its items added up and the service does the arithmetic.
+- Everything else is the recipe's. The card, the currency and the billing logic of the account the money came from are exactly what a single expense would do; only the one expense line becomes several. It works for any account that pays, including cards in other currencies.
+- One currency. All the parts are in the currency of the payment.
 
 ## Open items
 
@@ -88,11 +88,11 @@ A recipe can be written as data instead of code. It names its parameters and the
 }
 ```
 
-- **Parameters** have a type: `account` (optionally `under` some account types), `amount`, `text`, `date`, `number` or `tags`. They are required unless they have a default. `date` is always there and defaults to today. The JSON schema agents see is built from this, like any recipe's.
-- **Postings.** The account is `@self` (the account the action is performed on), `$name` (an account parameter) or a fixed account name. The amount is `$name`, `-$name`, or absent for the rest of the entry, so it balances. At most one posting may leave its amount out.
-- **Amounts** go through the same leniency as built-in recipes: the sign is ignored, formulas are worked out, and a bare number needs an account with one currency.
-- **Text** (`payee`, `narration`) may use `{name}` for a text, account or number parameter, and `{name}` for an amount in the narration.
-- **There is nothing else.** No arithmetic, conditions or loops, so a definition cannot become a program. If a recipe needs more, it is a Python plugin.
+- Parameters have a type: `account` (optionally `under` some account types), `amount`, `text`, `date`, `number` or `tags`. They are required unless they have a default. `date` is always there and defaults to today. The JSON schema agents see is built from this, like any recipe's.
+- Postings. The account is `@self` (the account the action is performed on), `$name` (an account parameter) or a fixed account name. The amount is `$name`, `-$name`, or absent for the rest of the entry, so it balances. At most one posting may leave its amount out.
+- Amounts go through the same leniency as built-in recipes: the sign is ignored, formulas are worked out, and a bare number needs an account with one currency.
+- Text (`payee`, `narration`) may use `{name}` for a text, account or number parameter, and `{name}` for an amount in the narration.
+- There is nothing else. No arithmetic, conditions or loops, so a definition cannot become a program. If a recipe needs more, it is a Python plugin.
 
 A definition is checked when it is saved: parameters used must exist, amounts must be amount parameters, it cannot reuse a built-in recipe's id, and a parameter a posting needs cannot be optional. The profile also warns when a definition names an account that is not open.
 
