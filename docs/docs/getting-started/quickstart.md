@@ -4,17 +4,15 @@ title: Quickstart
 
 This runs the service in Docker, with the MCP endpoint on, a bearer token, and your ledgers in a folder you own.
 
-## 1. Build the image
+## 1. Pull the image
 
-The image is built from the repository. There is no published image yet.
+The service is published on Docker Hub. Pin a release version for a reproducible deployment; `latest` follows the newest stable release.
 
 ```bash
-git clone <repository> beancount-for-agent
-cd beancount-for-agent
-docker build -t beancount-mcp:local --build-arg VERSION=0.1.0 .
+docker pull firefox2100/beancount-mcp:latest
 ```
 
-`VERSION` is only a label. The build has no git history to read a version from, so it is passed in.
+Tags ending in `-ocr` include receipt and scanned-document reading. The repository's `Dockerfile` remains available when you need to build a modified image.
 
 ## 2. Choose where the data lives
 
@@ -47,7 +45,7 @@ The token guards the whole service. Keep it secret: the agent must never see it.
 ```yaml title="~/finance/service/compose.yaml"
 services:
   beancount-mcp:
-    image: beancount-mcp:local
+    image: firefox2100/beancount-mcp:latest
     restart: unless-stopped
     env_file: .env
     ports:

@@ -4,17 +4,15 @@ title: 快速开始
 
 下面会用 Docker 运行服务，开启 MCP 端点和不记名令牌验证，并将账本放在你自己管理的目录中。
 
-## 1. 构建镜像
+## 1. 拉取镜像
 
-目前还没有发布预构建镜像，需要从仓库构建：
+服务镜像已发布到 Docker Hub。正式部署时请固定到具体版本；`latest` 会跟随最新稳定版本。
 
 ```bash
-git clone <repository> beancount-for-agent
-cd beancount-for-agent
-docker build -t beancount-mcp:local --build-arg VERSION=0.1.0 .
+docker pull firefox2100/beancount-mcp:latest
 ```
 
-`VERSION` 只是一个标签。构建环境无法读取 Git 历史中的版本号，所以需要手动传入。
+以 `-ocr` 结尾的标签包含收据和扫描文档读取功能。如需修改镜像，仍可使用仓库中的 `Dockerfile` 自行构建。
 
 ## 2. 选择数据位置
 
@@ -47,7 +45,7 @@ chmod 600 ~/finance/service/.env
 ```yaml title="~/finance/service/compose.yaml"
 services:
   beancount-mcp:
-    image: beancount-mcp:local
+    image: firefox2100/beancount-mcp:latest
     restart: unless-stopped
     env_file: .env
     ports:
