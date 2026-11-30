@@ -12,8 +12,8 @@ name: Release
 # One-time setup, done by the owner:
 #   - Docker Hub: repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a token with push rights to the image).
 #   - npm: create the package `dsh-beancount`, publish its first version by hand, then add this repository and the
-#     workflow file `release.yml` (environment `npm`) as its trusted publisher. Later versions publish with no token.
-#   - GitHub: an environment named `npm` (protection rules are optional).
+#     workflow file `release.yml` as its trusted publisher. Later versions publish with no token. Until that is done the
+#     npm job only warns that it could not publish; it never fails the release.
 
 on:
   push:
@@ -194,7 +194,6 @@ jobs:
     name: Publish to npm
     needs: [prepare, dsh]
     runs-on: ubuntu-latest
-    environment: npm
     permissions:
       contents: read
       id-token: write
@@ -223,7 +222,13 @@ jobs:
           fi
           tag=latest
           if [ "$PRERELEASE" = "true" ]; then tag=next; fi
-          npm publish "./dsh-beancount-${VERSION}.tgz" --access public --provenance --tag "$tag"
+          # Not being able to publish (no trusted publisher configured yet, npm down) is not a failed release: the other
+          # artifacts do not depend on this one. Say so loudly and carry on; re-run this job once it is set up.
+          if ! npm publish "./dsh-beancount-${VERSION}.tgz" --access public --provenance --tag "$tag"; then
+            echo "::warning::dsh-beancount@${VERSION} was NOT published to npm (see the log above). Publish it by hand, or fix the trusted publisher and re-run this job."
+            echo "### npm: not published" >> "$GITHUB_STEP_SUMMARY"
+            echo "dsh-beancount@${VERSION} was not published. Publish it by hand, or configure the trusted publisher and re-run this job." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   github-release:
     name: GitHub release

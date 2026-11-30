@@ -39,8 +39,16 @@ The publishing jobs (Docker Hub, npm, the GitHub release) do not depend on one a
 ## One-time setup
 
 - **Docker Hub.** Add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, a token that can push to `firefox2100/beancount-mcp`.
-- **npm.** A trusted publisher can only be configured for a package that already exists. Create `dsh-beancount` by publishing its first version by hand, then on npmjs.com add this repository and the workflow file `release.yml`, with the GitHub environment `npm`, as its trusted publisher. After that, tags publish with no token and with provenance. The runner needs npm 11.5.1 or newer, which the workflow checks.
-- **GitHub.** Create an environment named `npm` (protection rules are optional).
+- **npm.** A trusted publisher can only be configured for a package that already exists, so the first version is published by hand, **before** you push its tag:
+
+  ```bash
+  uv run python scripts/release.py 1.0.0          # versions and changelog, then commit
+  pnpm install --frozen-lockfile
+  pnpm --filter dsh-beancount pack --pack-destination /tmp
+  npm publish /tmp/dsh-beancount-1.0.0.tgz --access public     # asks for your npm login and one-time code
+  ```
+
+  Then, on npmjs.com, open the package's settings and add this repository and the workflow file `release.yml`, as its trusted publisher. When you push the tag the npm job finds the version already there and does nothing, so it passes; from the next version on, tags publish with no token and with provenance (a hand publish has none). If you tag first, the npm job cannot publish (no trusted publisher yet): it ends with a warning and a note in the job summary instead of failing, and the other jobs finish as usual. Publish by hand, or configure the publisher and re-run that job. The runner needs npm 11.5.1 or newer, which the workflow checks.
 
 ## After the first release
 

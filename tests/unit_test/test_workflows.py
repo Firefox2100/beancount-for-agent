@@ -60,5 +60,6 @@ def test_ci_does_not_publish_and_does_not_run_on_tags():
 def test_npm_publishing_uses_a_trusted_publisher_and_no_token():
     release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     job = load("release.yml")["jobs"]["npm"]
-    assert job["permissions"]["id-token"] == "write" and job["environment"] == "npm"
+    assert job["permissions"]["id-token"] == "write" and "environment" not in job, "no GitHub environment is needed"
     assert "NPM_TOKEN" not in release and "NODE_AUTH_TOKEN" not in release
+    assert "::warning::" in release, "a failure to publish is reported, not hidden, and does not fail the job"

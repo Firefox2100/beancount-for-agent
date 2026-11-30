@@ -8,6 +8,8 @@ Claude Code and Codex plugins) carries the same version number, even when its ow
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
 The first release. Everything below is new.
 
 ### Added

@@ -39,8 +39,16 @@ CI（`ci.yml`）运行测试，检查契约、生成的参考页、版本和文�
 ## 一次性设置
 
 - **Docker Hub。** 添加仓库密钥 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，该令牌能够推送到 `firefox2100/beancount-mcp`。
-- **npm。** 只有已存在的包才能配置受信任发布者。先手动发布第一个版本来创建 `dsh-beancount`，然后在 npmjs.com 上把本仓库和工作流文件 `release.yml`（以及 GitHub 环境 `npm`）添加为它的受信任发布者。此后打标签即可免令牌发布，并带有来源证明。运行器需要 npm 11.5.1 或更新版本，工作流会检查这一点。
-- **GitHub。** 创建名为 `npm` 的环境（保护规则可选）。
+- **npm。** 只有已存在的包才能配置受信任发布者，所以第一个版本要在推送标签**之前**手动发布：
+
+  ```bash
+  uv run python scripts/release.py 1.0.0          # 写入版本和更新日志，然后提交
+  pnpm install --frozen-lockfile
+  pnpm --filter dsh-beancount pack --pack-destination /tmp
+  npm publish /tmp/dsh-beancount-1.0.0.tgz --access public     # 会要求你登录 npm 并输入一次性验证码
+  ```
+
+  然后在 npmjs.com 打开该包的设置，把本仓库和工作流文件 `release.yml`添加为它的受信任发布者。推送标签时，npm 作业发现该版本已经存在就什么也不做，所以会通过；从下一个版本起，打标签即可免令牌发布，并带有来源证明（手动发布没有）。如果先打了标签，npm 作业无法发布（还没有受信任发布者）：它会以警告和作业摘要中的一条说明结束，而不是失败，其他作业照常完成。手动发布，或配置好发布者后重跑该作业即可。运行器需要 npm 11.5.1 或更新版本，工作流会检查这一点。
 
 ## 第一次发布之后
 
