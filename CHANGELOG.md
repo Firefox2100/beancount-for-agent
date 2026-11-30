@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to this project are written here, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
+[semantic versioning](https://semver.org/). What counts as stable is in the documentation under
+*Stability and versioning*. Every package of the project (the service image, the DeepSeek Harness plugin on npm, the
+Claude Code and Codex plugins) carries the same version number, even when its own code did not change.
+
+## [Unreleased]
+
+The first release. Everything below is new.
+
+### Added
+
+**The service**
+- A ledger service on Beancount 3: a REST API, an agent API and an MCP endpoint over one service layer. Agents never read or write ledger files; every change is a validated operation.
+- **Proposals and approval.** Agent writes are stored as pending proposals showing the exact postings, and only a person approves them: in the web interface, in a harness plugin, or through `request_approval`, which asks the user with an MCP elicitation (a setting turns it off).
+- Three ledger file layouts (one file, split by year, split by month), several ledgers per instance, atomic validated writes, concurrent editing with Fava, and a sidecar profile with its own schema version.
+- **Account profiles and recipes** for everyday events: checking, savings, cash and wallets, credit cards (including cards that bill in several currencies and share a credit pool), loans, receivables and payables with open-item matching, and brokerage trades. Recipes can be defined as data. Amounts may be formulas that the service works out exactly.
+- **Splitting one payment** over several expense accounts, and **one receipt attached to several entries**.
+- **Views and analysis:** balances, due dates, credit pools, financial position with approximate reference values, income statements, budgets, goals, recurring items with suggestions, a categorical and sampled **breakdown** ("November of every year", "first week against the last"), a **forecast** with a range, a verdict and "can I afford this", **patterns** (unusual entries, trends, seasonality), **debt payoff plans**, and **holdings** with an annual return.
+- **Tax (UK personal tax, reference only):** income by kind from marks you set on accounts, an income tax estimate with the personal allowance taper, savings and dividend rules and ISA allowance use, and capital gains on shares and funds by the same-day, 30-day and section 104 rules. Rates are data with their gov.uk sources; figures not confirmed on an official page are listed. More regimes can be added by pull request.
+- **Bank statements:** import OFX, camt.053 and MT940 files, review them against the ledger, and propose what is missing. **Reconciliation** marks confirmed entries cleared and asserts the closing balance.
+- **Receipts:** store, link and remove them, and optionally let an agent read them (PDF text and OCR), with the picture shown beside the proposal that used it.
+- **Checks** for errors, overdrawn accounts, likely duplicates, unchecked balances and more.
+- **A web interface** with an approval inbox, overview, history, accounts, goals, budgets, reports, analytics, forecast, debt, investments, tax, recurring items, receipts, statements and credit pools.
+- Bearer-token authentication, an optional OIDC sign-in for MCP (for the Codex integration only, behind TLS), per-connection tool groups, structured error codes and compact proposals.
+- A Docker image (`beancount-mcp`, and an `-ocr` variant with receipt reading), configured by environment variables.
+
+**Integrations**
+- **DeepSeek Harness** plugin (`dsh-beancount` on npm): native finance tools, a session-held ledger, approval cards, and a dock with overview, planning and approval.
+- **Claude Code** plugin: MCP connection, skill, a briefing at session start, a guard for ledger files, a read-only analyst subagent, tool groups, receipt attachment, and user-only commands to review, approve, reject and manage receipts.
+- **Codex** plugin: MCP connection with OAuth, the finance skill and a setup check for human approval.
+- The three integrations give the model the same guidance, and a test keeps them in step.
+
+**Documentation**
+- A documentation site in English and Chinese with the methods written out (forecasting, tax, debt), reference pages generated from the code, and guides for each integration, backup and upgrading, and stability.
+
+### Known limitations
+- Tax covers UK personal income tax and capital gains on shares and funds only. The 2025-26 ISA limit and the year of the personal savings allowance are not stated on an official page, so they are flagged in the summary.
+- Single user. The service does not provide TLS: run it behind something that does if it leaves your machine.
+- Reconciliation needs statements covering the period.
