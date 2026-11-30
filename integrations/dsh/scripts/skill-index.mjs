@@ -20,8 +20,25 @@ if (openingBrace === -1 || closingBrace === -1) throw new Error('src/tools.ts ha
 const catalogue = source.slice(openingBrace + 1, closingBrace)
 
 const groups = new Map()
-for (const [, name, body] of catalogue.matchAll(/(\w+):\s*\[([^\]]*)\]/g)) {
-  groups.set(name, [...body.matchAll(/'([^']+)'/g)].map(match => match[1]))
+for (const line of catalogue.split('\n')) {
+  const colon = line.indexOf(':')
+  const openingBracket = colon === -1 ? -1 : line.indexOf('[', colon)
+  const closingBracket = openingBracket === -1 ? -1 : line.indexOf(']', openingBracket)
+  if (colon === -1 || openingBracket === -1 || closingBracket === -1) continue
+
+  const name = line.slice(0, colon).trim()
+  const body = line.slice(openingBracket + 1, closingBracket)
+  const names = []
+  let cursor = 0
+  while (cursor < body.length) {
+    const start = body.indexOf("'", cursor)
+    if (start === -1) break
+    const end = body.indexOf("'", start + 1)
+    if (end === -1) throw new Error(`src/tools.ts has an unterminated tool name in ${name}`)
+    names.push(body.slice(start + 1, end))
+    cursor = end + 1
+  }
+  groups.set(name, names)
 }
 
 const title = { core: 'Core, always on', record: 'Record, on by default', analysis: 'Analysis, off until the user switches it on with /finance tools analysis on' }

@@ -4,8 +4,15 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-let url = process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000";
-while (url.endsWith("/")) url = url.slice(0, -1);
+function withoutTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+}
+
+const url = withoutTrailingSlashes(
+  process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000",
+);
 
 /** The token file is either `BEANCOUNT_MCP_AUTH_TOKEN=…`, or the service's env file: its first bare non-comment line. */
 function tokenFromFile(file) {
