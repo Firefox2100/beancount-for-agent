@@ -11,8 +11,10 @@ service's `/agent/*` HTTP surface directly, with no MCP server to configure.
   `finance_use_ledger`; you switch it in the page or with `/finance ledger <id>`. Tools never show a ledger argument.
 - **Tool groups**: `record` (on by default) and `analysis` (off until you turn it on) can be switched per session, in
   the page or with `/finance tools <group> <on|off>`. DSH notes in the conversation when a tool appears.
-- **Guard**: shell and file tools are refused when their arguments name ledger files, the sidecar, the DSH credential
-  file or the service's environment. Add more paths in the `guardPaths` setting, such as the data folder.
+- **Guard**: shell and file tools are refused when they reach a ledger file, the sidecar folder, DSH's credential store
+  or the service's environment. The arguments are read as paths, not as words: a commit message or a note that names the
+  file format goes through, a quoted absolute path does not. Folders added to `guardPaths` are protected as paths — what
+  is inside them, not everything that starts with the same letters.
 - **Skill** (`finance`): how the books are modelled, for models that do not know Beancount.
 - **Page** (right dock): overview of the active ledger, and approving or rejecting everything still pending, including
   what other sessions proposed. These calls are made by the host as you, with the stored token, and never appear in the
@@ -31,7 +33,7 @@ service's `/agent/*` HTTP surface directly, with no MCP server to configure.
 | `tokenRef` | `BEANCOUNT_MCP_AUTH_TOKEN` | Name of the credential holding the service token. The value lives in DSH's credential store, never in the profile. |
 | `timeoutMs` | `15000` | Per request. |
 | `guard` | `true` | Refuse tool calls that reach the ledger or the credentials. |
-| `guardPaths` | none | Extra paths to protect. |
+| `guardPaths` | none | Folders to protect: everything inside them is refused, and nothing that merely shares their name. |
 
 ## Compatibility
 

@@ -138,8 +138,13 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
 
   const read = (session: string, path: string, query: Record<string, string | number | undefined>, signal: AbortSignal) =>
     finance.agent<any>(session, 'GET', path, { query, signal })
-  const write = async (session: string, path: string, body: Record<string, unknown>, signal: AbortSignal) => {
-    const change = await finance.agent<format.Change>(session, 'POST', path, { body: clean(body), signal })
+  /**
+   * A proposal, or the answer of a POST that only reads. `query` is for the service's analytics endpoints: their
+   * request models carry no ledger, so a ledger in the body would be silently dropped and the call would fall back
+   * to the only ledger — or fail with "name the ledger" when there are several.
+   */
+  const write = async (session: string, path: string, body: Record<string, unknown>, signal: AbortSignal, query?: Record<string, string | number | undefined>) => {
+    const change = await finance.agent<format.Change>(session, 'POST', path, { body: clean(body), ...(query === undefined ? {} : { query }), signal })
     created.getStore()?.onProposed?.(change)
     return change
   }
@@ -503,7 +508,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       tag: string('Only entries with this tag.'),
       top: { type: 'number', description: 'Keep this many groups and add up the rest. Default 15.' },
     }, async ({ args, session, ledger, signal }) =>
-      format.breakdown(await write(session, '/agent/analytics/breakdown', clean({ ledger, measure: args.measure, group_by: args.group_by, samples: args.samples, account: args.account, text: args.text, tag: args.tag, top: args.top }), signal))),
+      format.breakdown(await write(session, '/agent/analytics/breakdown', clean({ measure: args.measure, group_by: args.group_by, samples: args.samples, account: args.account, text: args.text, tag: args.tag, top: args.top }), signal, { ledger }))),
 
     textTool('analysis', 'finance_forecast', 'Expected balances of the cash accounts over the coming days, as a range with planned items.', {
       horizon_days: { type: 'number', description: 'How many days ahead. Default 90, at most 365.' },
@@ -513,14 +518,14 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       method: { type: 'string', enum: ['auto', 'median', 'ewma', 'seasonal', 'budget', 'run_rate'], description: 'How ordinary spending is projected. Leave as auto.' },
       include_irregular_income: { type: 'boolean', description: 'Also expect the usual unplanned income. Off by default.' },
     }, async ({ args, session, ledger, signal }) =>
-      format.forecast(await write(session, '/agent/analytics/forecast', clean({ ledger, horizon_days: args.horizon_days, one_offs: args.one_offs, buffer: args.buffer, accounts: args.accounts, method: args.method, include_irregular_income: args.include_irregular_income }), signal))),
+      format.forecast(await write(session, '/agent/analytics/forecast', clean({ horizon_days: args.horizon_days, one_offs: args.one_offs, buffer: args.buffer, accounts: args.accounts, method: args.method, include_irregular_income: args.include_irregular_income }), signal, { ledger }))),
 
     textTool('analysis', 'finance_debt_plan', 'A month-by-month plan to pay off loans and credit cards: when each is cleared, the interest, and what it saves over paying only the minimums.', {
       monthly_budget: string('The most the user can put towards all debts each month, such as "400". Leave out to see the minimums only.'),
       strategy: { type: 'string', enum: ['avalanche', 'snowball', 'minimum'], description: 'avalanche: highest rate first (least interest). snowball: smallest balance first. Default avalanche.' },
       debts: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Rates and minimum payments the ledger does not hold, each {account, rate (annual percent), minimum}. Ask the user rather than guessing.' },
     }, async ({ args, session, ledger, signal }) =>
-      format.debtPlan(await write(session, '/agent/analytics/debt-plan', clean({ ledger, monthly_budget: args.monthly_budget, strategy: args.strategy, debts: args.debts }), signal))),
+      format.debtPlan(await write(session, '/agent/analytics/debt-plan', clean({ monthly_budget: args.monthly_budget, strategy: args.strategy, debts: args.debts }), signal, { ledger }))),
 
     textTool('analysis', 'finance_holdings', 'Investments held: units, cost, value at the latest recorded price, unrealised gain and the annual return.', {},
       async ({ session, ledger, signal }) => format.holdings(await read(session, '/agent/holdings', { ledger }, signal))),

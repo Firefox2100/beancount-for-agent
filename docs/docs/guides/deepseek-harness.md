@@ -5,7 +5,7 @@ title: DeepSeek Harness
 The plugin in `integrations/dsh` (`dsh-beancount`) is the fully native integration. It registers **native tools** that call the service's [agent API](../reference/agent-api.md) directly, so there is no MCP server to configure. DeepSeek Harness (DSH) plugins act as a client of their own, so this integration can hold the active ledger in the session, hide tools until you ask for them, and put approvals inside the harness.
 
 :::caution DSH is a public beta
-It breaks between patch releases. The plugin accepts `>=0.2.2-rc.1 <0.2.3-0` and is developed against `0.2.2-rc.1`. The upper bound is the lowest pre-release of 0.2.3, so the range stops before the next patch line rather than admitting its alphas. A range says what it *installs on*; it is not a promise that it was tested there. The tested releases are listed in `integrations/dsh/scripts/dsh-compat.mjs`.
+It breaks between patch releases. The plugin accepts `>=0.2.2-rc.1 <0.2.3-0` and is developed against `0.2.2-rc.1`. The upper bound is the lowest pre-release of 0.2.3, so the range stops before the next patch line rather than admitting its alphas. A range says what it *installs on*; it is not a promise that it was tested there. Every release of the 0.2.2 line, `0.2.2-rc.1` through `0.2.2-rc.5`, has been run against the plugin; the list lives in `integrations/dsh/scripts/dsh-compat.mjs`.
 :::
 
 ## Install
@@ -28,7 +28,7 @@ The Beancount tab of DSH's settings menu holds:
 | Token credential name | The name of the credential holding the token. The default is `BEANCOUNT_MCP_AUTH_TOKEN`. |
 | Service token | Write-only. Stored in DSH's credential store, never in the profile. The status line says whether one is stored and where from, and never shows it. |
 | Request timeout | Per request, in milliseconds. |
-| Guard | Refuse the assistant's file and shell tools when they touch ledger files or credentials. On by default. |
+| Guard | Refuse the assistant's file and shell tools when they reach ledger files or credentials. On by default. |
 | Extra protected paths | One per line, for example the folder the ledgers live in. |
 
 **Test the connection** reports whether the service answers and accepts the token, and lists its ledgers.
@@ -69,7 +69,7 @@ Switch groups in the Overview tab or with `/finance tools <record|analysis> <on|
 
 ## Guard
 
-A pre-call policy refuses shell and file tools whose arguments name ledger files, the sidecar, DSH's credential file, the service's environment variables, or a path you listed. Their reply tells the model to use the finance tools instead.
+A pre-call policy refuses shell and file tools that reach a ledger file, the sidecar folder, DSH's credential store, the service's environment variables, or a folder you listed in `guardPaths`. It reads the arguments as paths, not as text: naming the format in a commit message or a note is fine, opening the path is not, and a listed folder covers everything inside it rather than everything that starts with the same letters. `~` and `$HOME` in a path, and in the setting, are resolved before the comparison. The reply tells the model to use the finance tools instead.
 
 ## Skill
 

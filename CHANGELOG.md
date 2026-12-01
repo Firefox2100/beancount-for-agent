@@ -8,6 +8,13 @@ Claude Code and Codex plugins) carries the same version number, even when its ow
 
 ## [Unreleased]
 
+### Fixed
+
+**The DeepSeek Harness plugin**
+- The guard reads the arguments of shell and file tools as paths instead of matching text anywhere in them. A commit message, a note or a question that names the ledger format is no longer refused, while a command or a file tool that opens the path still is. `~`, `$HOME` and `%USERPROFILE%` are resolved before the comparison.
+- A folder in `guardPaths` now protects what is inside it and nothing else, so `D:\ledger` no longer refuses `D:\ledger-old`, and the comparison is case-insensitive on a drive-letter path.
+- The sidecar folder is refused wherever it appears in a path, not only when it ends one.
+
 ## [1.0.0] - 2026-11-30
 
 The first release. Everything below is new.

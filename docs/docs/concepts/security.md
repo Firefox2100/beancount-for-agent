@@ -37,9 +37,9 @@ The web interface signs in with the same token and then uses a signed, expiring,
 The plugins add a second line of defence, because an agent harness usually also gives the agent a shell and file tools:
 
 - The **Claude Code** guard hook refuses file and shell tool calls that touch ledger files, the sidecar, the token or the service settings.
-- The **DeepSeek Harness** plugin refuses shell and file tool calls whose arguments name ledger files, the sidecar, DSH's credential file, the service environment, or paths you configure.
+- The **DeepSeek Harness** plugin refuses shell and file tool calls that reach a ledger file, the sidecar folder, DSH's credential store, the service environment, or a folder you configure. Its arguments are read as paths rather than as text, so naming the file format in a message is allowed while opening the path is not, and a configured folder covers what is inside it and nothing that merely starts with the same letters.
 
-These are blunt text checks. A false refusal costs a retry; a miss would cost the boundary, so they err towards refusing.
+These are blunt checks. A false refusal costs a retry; a miss would cost the boundary, so they err towards refusing. The DeepSeek Harness guard narrows that only where a name is clearly prose: inside quotes, in an argument that is a message, or in a path that is not the protected one.
 
 ## Masking and what is never stored
 

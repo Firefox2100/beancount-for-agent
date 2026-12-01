@@ -424,11 +424,14 @@ describe('the finance tools', () => {
     expect(/"expense_account"[^}]*"required":true/.test(schema)).toBe(false)
   })
 
-  it('breakdown posts the samples and reads the columns back', async () => {
+  it('names the ledger in the query for the analytics posts, which have no ledger field', async () => {
     const result = { measure: 'spending', group_by: 'year', samples: [{ label: 'nov', days: 60, transactions: 4, totals: { GBP: '65.00' }, per_day: { GBP: '1.08' } }], rows: [{ group: '2025', values: { nov: { GBP: '35.00' } } }], other: null, notes: ['x'] }
     const { run } = await setup({ 'POST /agent/analytics/breakdown': { status: 200, body: result } })
     const text = await run('finance_breakdown', { group_by: 'year', samples: [{ label: 'nov', months: [11] }] })
-    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toEqual({ ledger: 'personal', group_by: 'year', samples: [{ label: 'nov', months: [11] }] })
+    // The analytics requests hold no ledger field: it has to travel as the query, or the service falls back to the
+    // only ledger and refuses once there are several.
+    expect(service?.requests[0]?.query).toContain('ledger=personal')
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toEqual({ group_by: 'year', samples: [{ label: 'nov', months: [11] }] })
     expect(text).toContain('nov: 65.00 GBP over 60 days')
     expect(text).toContain('2025: 35.00 GBP')
   })
@@ -448,7 +451,8 @@ describe('the finance tools', () => {
     const body = { currency: 'GBP', accounts: ['Assets:Bank'], starting_balance: '1000.00', start: '2026-11-28', end: '2026-12-14', method: 'median', method_reason: 'x', months_of_history: 5, confidence: 'ordinary', monthly_spending: '240.00', commitments: [{ date: '2026-12-01', title: 'Rent', amount: '-800' }], bands: [band], lowest: { low: '50.00', middle: '300.00', high: '800.00', date_of_middle_low: '2026-12-02', chance_below_buffer: '12.00' }, ending: band, scenario: { answer: 'tight', explanation: 'a car: tight' }, goals: [], assumptions: ['a'], notes: [] }
     const { run } = await setup({ 'POST /agent/analytics/forecast': { status: 200, body } })
     const text = await run('finance_forecast', { horizon_days: 30, buffer: '200', one_offs: [{ date: '2026-12-05', amount: { number: '500', currency: 'GBP' }, label: 'a car' }] })
-    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toMatchObject({ ledger: 'personal', horizon_days: 30, buffer: '200' })
+    expect(service?.requests[0]?.query).toContain('ledger=personal')
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toMatchObject({ horizon_days: 30, buffer: '200' })
     expect(text).toContain('Can they afford it? TIGHT')
     expect(text).toContain('2026-12-14: 100.00 / 900.00 / 1500.00')
     expect(text).toContain('not a promise')
@@ -458,7 +462,8 @@ describe('the finance tools', () => {
     const body = { currency: 'GBP', strategy: 'avalanche', monthly_budget: '400.00', total_owed: '4200.00', debts: [{ account: 'Liabilities:Card', balance: '1200.00', rate: '24', rate_source: 'profile', minimum: '36.00', minimum_source: 'assumed', paid_off: '2027-03-01', months: 4, interest: '40.00' }], debt_free: '2027-03-01', total_interest: '40.00', baseline_interest: '90.00', interest_saved: '50.00', assumptions: ['minimum assumed'], notes: [] }
     const { run } = await setup({ 'POST /agent/analytics/debt-plan': { status: 200, body } })
     const text = await run('finance_debt_plan', { monthly_budget: '400' })
-    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toMatchObject({ ledger: 'personal', monthly_budget: '400' })
+    expect(service?.requests[0]?.query).toContain('ledger=personal')
+    expect(JSON.parse(service?.requests[0]?.body ?? '{}')).toMatchObject({ monthly_budget: '400' })
     expect(text).toContain('Debt free by 2027-03-01')
     expect(text).toContain('50.00 less than paying only the minimums')
     expect(text).toContain('Assumption: minimum assumed')

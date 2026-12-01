@@ -1,9 +1,17 @@
 /**
- * Keeps the model's own file and shell tools away from the ledger and the credentials. The ledger is reached only
- * through the finance tools. A blunt text check: a false refusal costs a retry, a miss costs the boundary.
+ * Keeps the model's own file and shell tools away from the ledger and its credential store. The ledger is reached only
+ * through the finance tools.
+ *
+ * What is refused is a *path*, not a word. A commit message that names the file format, a question, or a note quoting
+ * the credential file name is ordinary prose and goes through; a command or a file tool that opens, lists, copies or
+ * writes one of those paths does not. Paths are compared after expanding `~` and the usual variables and after
+ * normalising separators, so a protected folder covers what is inside it and nothing that merely starts with the same
+ * letters (`/srv/finance` covers `/srv/finance/2026.ledger` but not `/srv/finance-archive/`).
  */
+import { homedir } from 'node:os'
+
 export interface GuardOptions {
-  /** Extra paths to protect, such as the folder the ledgers live in. */
+  /** Folders to protect: everything inside them is refused, nothing outside them is. */
   paths: readonly string[]
 }
 
@@ -37,23 +45,206 @@ const PROSE = new Set([
   'objective', 'intent', 'justification',
 ])
 
-// The names are assembled from fragments so that this file does not contain the strings it refuses: an agent
-// editing the guard would otherwise refuse its own edit.
-const INSENSITIVE: readonly RegExp[] = [
-  String.raw`\.bean` + String.raw`count(?!\w)`,
-  String.raw`\.side` + `car`,
-  String.raw`\.cred` + String.raw`entials\.yaml`,
-].map(source => new RegExp(source, 'i'))
+// The names are assembled from fragments so that this file does not contain the strings it refuses: an agent editing
+// the guard through a shell or a heredoc would otherwise refuse its own edit.
+const named = (...parts: string[]): string => parts.join('')
 
-const SENSITIVE: readonly RegExp[] = [new RegExp(`BEAN` + `COUNT_MCP_[A-Z]`)]
+/** A ledger file, by extension, at the end of a path. */
+const LEDGER = new RegExp(named(String.raw`\.bean`, `count$`), 'i')
+/** The service's sidecar directory; its files are judged by the folder they sit in. */
+const SIDECAR = named('.side', 'car')
+/** DSH's shared credential store: a file, not a kind of file. */
+const CREDENTIALS = new RegExp(named(String.raw`\.cred`, `entials\.yaml$`), 'i')
+/** The service's own environment, whose variables hold the token and the settings. */
+const SERVICE_ENV = new RegExp(named(`BEAN`, `COUNT_MCP_[A-Z]`))
 
-const collected = (value: unknown, key: string | undefined, found: string[]): void => {
+/** Characters that end a word in a shell command. */
+const BREAK = new Set([' ', '\t', '\r', '\n', ';', '|', '&', '(', ')', '<', '>', ','])
+
+/** One path the caller may mean, with what is known about how it was spelled. */
+interface Candidate {
+  /** The path after `~` and the common variables are expanded. */
+  text: string
+  /** Spelled as a path: absolute, `~`, a variable, a drive, or `.`/`..` — as opposed to a bare name. */
+  spelled: boolean
+  /** Stood inside quotes, where a name is more often prose than a file the caller opens. */
+  quoted: boolean
+}
+
+const home = (): string => homedir()
+
+const dshHome = (): string => {
+  const configured = process.env.DSH_HOME?.trim()
+  return configured === undefined || configured === '' ? `${home()}/.dsh` : configured
+}
+
+const appData = (): string => process.env.APPDATA?.trim() ?? ''
+
+const unquote = (value: string): string => {
+  let text = value.trim()
+  while (
+    text.length >= 2
+    && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))
+  ) {
+    text = text.slice(1, -1)
+  }
+  return text
+}
+
+/** The variables a caller may use for a home directory, in the forms a shell writes them. */
+const VARIABLES: Record<string, () => string> = {
+  HOME: home,
+  USERPROFILE: home,
+  DSH_HOME: dshHome,
+  APPDATA: appData,
+}
+
+/**
+ * Substitutes the variables this guard knows, wherever they stand: `$HOME`, `${HOME}`, `%USERPROFILE%`, and the
+ * PowerShell spelling `$env:USERPROFILE` that a path is usually written with on Windows.
+ */
+const substituted = (text: string): string =>
+  text.replace(
+    /\$(?:env:)?\{?([A-Za-z_][A-Za-z0-9_]*)\}?|%([A-Za-z_][A-Za-z0-9_]*)%/g,
+    (whole: string, dollar: string | undefined, percent: string | undefined) => {
+      const value = VARIABLES[(dollar ?? percent ?? '').toUpperCase()]
+      return value === undefined ? whole : value()
+    },
+  )
+
+/** `~`, the variables above, and nothing else: a path the caller spelled as a path. */
+const expand = (value: string): string | undefined => {
+  const text = unquote(value)
+  if (text === '') return undefined
+  return substituted(text).replace(/^~(?=[\\/]|$)/, home())
+}
+
+const spelled = (text: string): boolean =>
+  text.startsWith('/')
+  || text.startsWith('\\')
+  || /^[A-Za-z]:/.test(text)
+  || /^\.{1,2}[\\/]/.test(text)
+
+const basename = (text: string): string => text.split(/[\\/]+/).filter(part => part !== '').at(-1) ?? ''
+
+/** Separators become `/`, `.` and `..` are resolved, and a drive letter is folded to one case. */
+const key = (text: string): string => {
+  const parts: string[] = []
+  for (const part of text.split(/[\\/]+/)) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      parts.pop()
+      continue
+    }
+    parts.push(part)
+  }
+  const absolute = text.startsWith('/') || text.startsWith('\\')
+  const resolved = `${absolute ? '/' : ''}${parts.join('/')}`
+  return /^[A-Za-z]:/.test(resolved) ? resolved.toLowerCase() : resolved
+}
+
+/** True when `path` is inside `root`, comparing whole segments rather than letters. */
+const within = (path: string, root: string): boolean => {
+  const candidate = key(path)
+  const base = key(root)
+  if (base === '') return false
+  return candidate === base || candidate.startsWith(`${base}/`)
+}
+
+/**
+ * The paths one argument could name. A whole argument is kept as one path, so a path with spaces —
+ * `C:\Program Files\ledger\2026.ledger` — is not cut in half before it is compared; a command line is also split into
+ * the words a shell would see, and a word inside quotes is remembered as quoted, where a bare name is more often prose
+ * than a file the caller opens.
+ */
+const candidates = (field: string, split: boolean): Candidate[] => {
+  const found: Candidate[] = []
+  const whole = expand(field)
+  if (whole !== undefined) found.push({ text: whole, spelled: spelled(whole), quoted: false })
+  if (!split) return found
+  let word = ''
+  let quoted = false
+  let quote: string | undefined
+  const flush = (): void => {
+    if (word === '') return
+    const text = expand(word)
+    if (text !== undefined) found.push({ text, spelled: spelled(text), quoted })
+    word = ''
+    quoted = false
+  }
+  for (const char of field) {
+    if (quote !== undefined) {
+      if (char === quote) {
+        quote = undefined
+        quoted = true
+        continue
+      }
+      if (BREAK.has(char)) {
+        flush()
+        quoted = true
+        continue
+      }
+      word += char
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      quoted = true
+      continue
+    }
+    if (BREAK.has(char)) {
+      flush()
+      continue
+    }
+    word += char
+  }
+  flush()
+  return found
+}
+
+/** Whether a path sits in the sidecar folder or names it. */
+const inSidecar = (text: string): boolean =>
+  text.split(/[\\/]+/).some(part => part.toLowerCase() === SIDECAR.toLowerCase())
+
+/** Whether a text names the protected credential store in a form that did not need to be expanded to be believed. */
+const nearStore = (text: string): boolean =>
+  within(text, dshHome())
+  || text.split(/[\\/]+/).some(part => part.toLowerCase() === '.dsh')
+
+/**
+ * Whether one argument reaches a protected path. A name stands for a file to a shell word or a file tool, but for a word
+ * in a message: `git commit -m "… .beancount …"` goes through, `cat 2026.beancount` does not.
+ */
+const reaches = (field: string, split: boolean, roots: readonly string[]): boolean => {
+  if (SERVICE_ENV.test(field)) return true
+  return candidates(field, split).some(candidate => {
+    const name = basename(candidate.text)
+    const names = candidate.spelled || !candidate.quoted
+    if (LEDGER.test(candidate.text) || inSidecar(candidate.text)) return names
+    // A credential file is refused wherever it is spelled as a path, and wherever the text still says where it lives.
+    if (CREDENTIALS.test(name)) return names || nearStore(candidate.text)
+    return candidate.spelled && roots.some(root => within(candidate.text, root))
+  })
+}
+
+/** One argument worth judging: its text, and whether it is a command line rather than one word of one. */
+interface Argument {
+  text: string
+  split: boolean
+}
+
+const collected = (value: unknown, under: string | undefined, found: Argument[]): void => {
   if (typeof value === 'string') {
-    if (key === undefined || !PROSE.has(key)) found.push(value)
+    if (under === undefined || !PROSE.has(under)) found.push({ text: value, split: true })
     return
   }
   if (Array.isArray(value)) {
-    for (const item of value) collected(item, key, found)
+    // Each element is already one argument: an element is a message with spaces in it, not a command line to split.
+    for (const item of value) {
+      if (typeof item === 'string') {
+        if (under === undefined || !PROSE.has(under)) found.push({ text: item, split: false })
+      } else collected(item, under, found)
+    }
     return
   }
   if (value !== null && typeof value === 'object') {
@@ -64,11 +255,9 @@ const collected = (value: unknown, key: string | undefined, found: string[]): vo
 /** The reason a call is refused, or undefined when it may go ahead. */
 export function judge(tool: string, args: unknown, options: GuardOptions): string | undefined {
   if (tool.startsWith(OWN_PREFIX) || NOT_FILES.has(tool) || tool.startsWith('ontyra_') || tool.startsWith('schedule_')) return undefined
-  const fields: string[] = []
+  const fields: Argument[] = []
   collected(args ?? null, undefined, fields)
-  const hit = fields.some(field =>
-    INSENSITIVE.some(pattern => pattern.test(field))
-    || SENSITIVE.some(pattern => pattern.test(field))
-    || options.paths.some(path => path !== '' && field.includes(path)))
+  const roots = options.paths.map(path => expand(path.trim()) ?? path.trim()).filter(path => path !== '')
+  const hit = fields.some(field => reaches(field.text, field.split, roots))
   return hit ? 'Ledger files and finance settings are not available to this tool. Use the finance tools instead.' : undefined
 }
