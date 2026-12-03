@@ -9,11 +9,11 @@ title: Claude Code
 不需要克隆任何东西。Claude Code 直接从仓库的插件市场安装插件，并保存自己的副本：
 
 ```bash
-claude plugin marketplace add Firefox2100/beancount-for-agent#v1.0.0
+claude plugin marketplace add Firefox2100/beancount-for-agent#v1.1.0
 claude plugin install beancount@beancount-mcp --scope local
 ```
 
-`#v1.0.0` 把插件市场固定到某个发布版本（换成你想要的版本；省略则跟随默认分支）。插件与服务使用相同的版本号，所以请安装与你的服务匹配的那一个。之后要升级到更新的版本：
+`#v1.1.0` 把插件市场固定到某个发布版本（换成你想要的版本；省略则跟随默认分支）。插件与服务使用相同的版本号，所以请安装与你的服务匹配的那一个。之后要升级到更新的版本：
 
 ```bash
 claude plugin marketplace add Firefox2100/beancount-for-agent#v1.1.0     # 或者：claude plugin marketplace update beancount-mcp

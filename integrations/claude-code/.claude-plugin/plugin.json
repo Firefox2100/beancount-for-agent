@@ -1,6 +1,6 @@
 {
   "name": "beancount",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Record and review finances in Beancount through the beancount-mcp service: MCP tools, a skill, a ledger-file guard and user-only review commands.",
   "license": "MIT",
   "userConfig": {

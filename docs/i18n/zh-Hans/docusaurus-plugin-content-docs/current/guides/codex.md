@@ -13,7 +13,7 @@ title: Codex
 不需要克隆任何东西。把该仓库添加为 Codex marketplace，固定到与你的服务匹配的发布版本，然后安装插件：
 
 ```bash
-codex plugin marketplace add Firefox2100/beancount-for-agent --ref v1.0.0
+codex plugin marketplace add Firefox2100/beancount-for-agent --ref v1.1.0
 codex plugin add beancount-mcp@beancount-for-agent
 ```
 

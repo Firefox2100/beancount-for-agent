@@ -9,11 +9,11 @@ The plugin in `integrations/claude-code` gives Claude Code the MCP connection, a
 You do not need to clone anything. Claude Code installs plugins straight from the repository's marketplace and keeps its own copy:
 
 ```bash
-claude plugin marketplace add Firefox2100/beancount-for-agent#v1.0.0
+claude plugin marketplace add Firefox2100/beancount-for-agent#v1.1.0
 claude plugin install beancount@beancount-mcp --scope local
 ```
 
-`#v1.0.0` pins the marketplace to a release (use the version you want, and leave it out to follow the default branch). The plugin carries the same version as the service, so install the one that matches your service. To move to a newer release later:
+`#v1.1.0` pins the marketplace to a release (use the version you want, and leave it out to follow the default branch). The plugin carries the same version as the service, so install the one that matches your service. To move to a newer release later:
 
 ```bash
 claude plugin marketplace add Firefox2100/beancount-for-agent#v1.1.0     # or: claude plugin marketplace update beancount-mcp

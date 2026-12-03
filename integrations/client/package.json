@@ -1,6 +1,6 @@
 {
   "name": "@beancount-mcp/client",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Client for the beancount-mcp REST API, used by harness plugins to review and resolve agent proposals.",
   "type": "module",
   "license": "MIT",

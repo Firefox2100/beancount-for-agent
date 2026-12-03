@@ -13,7 +13,7 @@ Run the service with MCP and OIDC enabled. The plugin declares OAuth discovery, 
 You do not need to clone anything. Add the repository as a Codex marketplace, pinned to the release that matches your service, and install the plugin:
 
 ```bash
-codex plugin marketplace add Firefox2100/beancount-for-agent --ref v1.0.0
+codex plugin marketplace add Firefox2100/beancount-for-agent --ref v1.1.0
 codex plugin add beancount-mcp@beancount-for-agent
 ```
 
