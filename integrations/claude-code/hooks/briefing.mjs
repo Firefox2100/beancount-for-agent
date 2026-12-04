@@ -38,11 +38,17 @@ async function extras(ledgers) {
   for (const { id } of Array.isArray(ledgers) ? ledgers : []) {
     if (typeof id !== "string" || id === "") continue;
     const base = `/ledgers/${encodeURIComponent(id)}`;
-    const [recurring, checks, tax] = await Promise.all([
+    const [recurring, checks, tax, guidance] = await Promise.all([
       get(`${base}/recurring`).catch(() => []),
       get(`${base}/checks`).catch(() => []),
       get(`${base}/tax/summary`).catch(() => null),
+      get(`/agent/preferences?ledger=${encodeURIComponent(id)}`).catch(() => null),
     ]);
+    // The user's own standing rules lead, because they decide how anything else in the session is recorded.
+    for (const text of Object.values(guidance?.preferences ?? {})) lines.push(`Ledger ${id}: the user's standing rule: ${text}`);
+    for (const [account, names] of Object.entries(guidance?.aliases ?? {})) {
+      if (Array.isArray(names) && names.length > 0) lines.push(`Ledger ${id}: ${names.join(", ")} means ${account}.`);
+    }
     for (const item of Array.isArray(recurring) ? recurring : []) {
       const late = (item.occurrences ?? []).filter((o) => o.status === "overdue");
       if (late.length > 0) lines.push(`Ledger ${id}: ${item.title} is overdue (${late.map((o) => o.date).join(", ")}) and not recorded yet.`);

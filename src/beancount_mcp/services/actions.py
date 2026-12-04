@@ -1,14 +1,18 @@
 import asyncio
+import datetime as dt
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
 from pydantic import ValidationError
 
+from beancount_mcp.ledger import opening as opening_logic
 from beancount_mcp.ledger.engine import Ledger
 from beancount_mcp.ledger.errors import RecipeError
 from beancount_mcp.ledger.profile import ProfileStore
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.models import AccountProfile, Caller, KindInfo, Operation, RecipeInfo
+from beancount_mcp.models.changes import NewAccount
 from beancount_mcp.models.declarative import RecipeDefinition
 from beancount_mcp.recipes import declarative
 from beancount_mcp.recipes.base import Recipe, RecipeContext
@@ -45,9 +49,9 @@ class ActionService:
         operation = await asyncio.to_thread(self.compile, ledger_id, account, recipe_id, params)
         return await self._ledgers.apply(ledger_id, operation, caller, expected_version)
 
-    def compile(self, ledger_id: str, account: str, recipe_id: str, params: dict[str, Any]) -> Operation:
+    def compile(self, ledger_id: str, account: str, recipe_id: str, params: dict[str, Any], opening: Sequence[NewAccount] = ()) -> Operation:
         ledger = self._store.open(ledger_id)
-        recipe, context = self._resolve(ledger, account, recipe_id)
+        recipe, context = self._resolve(ledger, account, recipe_id, opening)
         try:
             parsed = recipe.params.model_validate(params)
         except ValidationError as error:
@@ -77,14 +81,20 @@ class ActionService:
         allowed = profile.recipes if profile else None
         return self._registry_of(ledger).for_kind(info.type, allowed)
 
-    def _resolve(self, ledger: Ledger, account: str, recipe_id: str) -> tuple[Recipe, RecipeContext]:
+    def _resolve(self, ledger: Ledger, account: str, recipe_id: str, opening: Sequence[NewAccount] = ()) -> tuple[Recipe, RecipeContext]:
         recipe = self._registry_of(ledger).get(recipe_id)
-        if recipe.id not in {r.id for r in self._applicable(ledger, account)}:
+        new = {n.account: n for n in opening}
+        if account in new:
+            kinds = {r.id for r in self._registry_of(ledger).for_kind(new[account].type, None)}
+            if recipe.id not in kinds:
+                raise RecipeError(f"recipe {recipe_id} is not available for a new {new[account].type or 'untyped'} account")
+        elif recipe.id not in {r.id for r in self._applicable(ledger, account)}:
             raise RecipeError(f"recipe {recipe_id} is not available for {account}")
-        return recipe, self._context(ledger, account)
+        return recipe, self._context(ledger, account, opening)
 
-    def _context(self, ledger: Ledger, account: str) -> RecipeContext:
+    def _context(self, ledger: Ledger, account: str, opening: Sequence[NewAccount] = ()) -> RecipeContext:
         accounts = {info.name: info for info in ledger.accounts()}
+        accounts.update({info.name: info for info in opening_logic.as_infos(opening, dt.date.today())})
         if account not in accounts:
             raise RecipeError(f"account {account} does not exist")
         profile = ProfileStore(ledger.root).load()[0]

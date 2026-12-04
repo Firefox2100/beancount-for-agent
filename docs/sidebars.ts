@@ -17,6 +17,7 @@ const sidebars: SidebarsConfig = {
         'concepts/accounts',
         'concepts/recipes',
         'concepts/setup',
+        'concepts/preferences',
         'concepts/responses',
         'concepts/views',
         'concepts/goals',

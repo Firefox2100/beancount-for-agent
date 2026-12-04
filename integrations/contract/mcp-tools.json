@@ -1190,6 +1190,31 @@
     ]
   },
   {
+    "description": "The user's standing rules for recording (which account to use unless told otherwise, where salary goes, how foreign purchases are paid) and the other names they call accounts by. Read it before recording and follow it; a name listed here can be passed wherever an account is asked for.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ledger": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_preferences",
+    "readOnly": true,
+    "tags": [
+      "read"
+    ]
+  },
+  {
     "description": "One proposal by id. A large one (such as an import) is a summary unless `full` is true.",
     "inputSchema": {
       "additionalProperties": false,
@@ -1290,7 +1315,7 @@
     ]
   },
   {
-    "description": "What can be set up of one kind (recipe, recurring, budget, goal, tax_mark): the schema of an item and the items there now. Use it before propose_setup.",
+    "description": "What can be set up of one kind (recipe, recurring, budget, goal, tax_mark, preference, aliases): the schema of an item and the items there now. Use it before propose_setup.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1300,7 +1325,9 @@
             "recurring",
             "budget",
             "goal",
-            "tax_mark"
+            "tax_mark",
+            "preference",
+            "aliases"
           ],
           "type": "string"
         },
@@ -1670,6 +1697,64 @@
           ],
           "default": null
         },
+        "open_accounts": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "An account the proposed entry needs, opened in the same proposal so the user approves both at once.",
+                "properties": {
+                  "account": {
+                    "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+                    "type": "string"
+                  },
+                  "currencies": {
+                    "description": "Leave empty to allow any currency.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "date": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "When it opens. Leave out for the day of the entry."
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Such as checking, credit_card or savings. Leave out for expense and income accounts."
+                  }
+                },
+                "required": [
+                  "account"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry."
+        },
         "params": {
           "additionalProperties": true,
           "type": "object"
@@ -2027,7 +2112,7 @@
     ]
   },
   {
-    "description": "Propose a new or changed recipe, recurring item, budget, goal or tax mark (how an account counts for tax, id is the account name) for the user to approve. It changes nothing until they do.",
+    "description": "Propose a new or changed recipe, recurring item, budget, goal, tax mark (how an account counts for tax, id is the account name), preference (a standing rule in the user's words, id a short slug such as default_card, value {text}) or aliases (other names for an account, id is the account name, value {names: [...]}) for the user to approve. It changes nothing until they do.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -2041,7 +2126,9 @@
             "recurring",
             "budget",
             "goal",
-            "tax_mark"
+            "tax_mark",
+            "preference",
+            "aliases"
           ],
           "type": "string"
         },
@@ -2288,6 +2375,64 @@
           ],
           "default": null
         },
+        "open_accounts": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "An account the proposed entry needs, opened in the same proposal so the user approves both at once.",
+                "properties": {
+                  "account": {
+                    "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+                    "type": "string"
+                  },
+                  "currencies": {
+                    "description": "Leave empty to allow any currency.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "date": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "When it opens. Leave out for the day of the entry."
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Such as checking, credit_card or savings. Leave out for expense and income accounts."
+                  }
+                },
+                "required": [
+                  "account"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry."
+        },
         "payee": {
           "anyOf": [
             {
@@ -2463,6 +2608,64 @@
             }
           ],
           "default": null
+        },
+        "open_accounts": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "An account the proposed entry needs, opened in the same proposal so the user approves both at once.",
+                "properties": {
+                  "account": {
+                    "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+                    "type": "string"
+                  },
+                  "currencies": {
+                    "description": "Leave empty to allow any currency.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "date": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "When it opens. Leave out for the day of the entry."
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Such as checking, credit_card or savings. Leave out for expense and income accounts."
+                  }
+                },
+                "required": [
+                  "account"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry."
         },
         "payee": {
           "anyOf": [
@@ -2690,6 +2893,64 @@
             }
           ],
           "default": null
+        },
+        "open_accounts": {
+          "anyOf": [
+            {
+              "items": {
+                "description": "An account the proposed entry needs, opened in the same proposal so the user approves both at once.",
+                "properties": {
+                  "account": {
+                    "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+                    "type": "string"
+                  },
+                  "currencies": {
+                    "description": "Leave empty to allow any currency.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "date": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "When it opens. Leave out for the day of the entry."
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Such as checking, credit_card or savings. Leave out for expense and income accounts."
+                  }
+                },
+                "required": [
+                  "account"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry."
         },
         "rate": {
           "anyOf": [

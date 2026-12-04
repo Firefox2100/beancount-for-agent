@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 
 from beancount_mcp.api.auth import BearerTokenMiddleware
 from beancount_mcp.api.body_limit import BodyLimitMiddleware, body_cap
+from beancount_mcp.api.routers import guidance as guidance_routes
 from beancount_mcp.api.routers import accounts, actions, agent as agent_routes, changes, directives, budgets as budget_routes, goals as goal_routes, receipts as receipt_routes, imports as import_routes, ledgers, recurring as recurring_routes, tax as tax_routes, transactions, views
 from beancount_mcp.config import Settings, load_settings
 from beancount_mcp.imports import default_importers
@@ -125,6 +126,7 @@ def create_app(settings: Settings | None = None, registry: RecipeRegistry | None
     app.state.agent_service = agent
     app.include_router(ledgers.router)
     app.include_router(accounts.router)
+    app.include_router(guidance_routes.router)
     app.include_router(transactions.router)
     app.include_router(directives.router)
     app.include_router(changes.router)

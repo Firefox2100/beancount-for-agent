@@ -48,7 +48,7 @@ The publishing jobs (Docker Hub, npm, the GitHub release) do not depend on one a
   npm publish /tmp/dsh-beancount-1.0.0.tgz --access public     # asks for your npm login and one-time code
   ```
 
-  Then, on npmjs.com, open the package's settings and add this repository and the workflow file `release.yml`, as its trusted publisher. When you push the tag the npm job finds the version already there and does nothing, so it passes; from the next version on, tags publish with no token and with provenance (a hand publish has none). If you tag first, the npm job cannot publish (no trusted publisher yet): it ends with a warning and a note in the job summary instead of failing, and the other jobs finish as usual. Publish by hand, or configure the publisher and re-run that job. The runner needs npm 11.5.1 or newer, which the workflow checks.
+  Then, on npmjs.com, open the package's settings and add this repository and the workflow file `release.yml`, as its trusted publisher. When you push the tag the npm job finds the version already there and does nothing, so it passes; from the next version on, tags publish with no token and with provenance (a hand publish has none). If you tag first, the npm job fails while the independent release jobs continue. Publish by hand, or configure the publisher and re-run that job. The runner needs npm 11.5.1 or newer, which the workflow checks.
 
 ## After the first release
 

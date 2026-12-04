@@ -8,6 +8,9 @@ import { describeChange } from '@beancount-mcp/client'
 import { FinanceError, type Finance } from './finance.ts'
 import { postingRows, type AccountInfo, type Balance, type Change, type DueItem, type FinancialPosition, type LedgerInfo } from './format.ts'
 import { isGroup } from './state.ts'
+
+/** The user's standing rules and other account names, as the service gives them. */
+interface Guidance { preferences: Record<string, string>; aliases: Record<string, string[]> }
 import { CATALOGUE } from './tools.ts'
 import type { BeancountView, StateRecord } from './types.ts'
 
@@ -105,12 +108,13 @@ export function createRoutes(deps: RouteDeps): Route[] {
       if (active === null) return json({ state, service: 'ok', ledgers, active, accounts: [], balances: [], due: [], tools })
       // The valuation lives on its own route: it walks every point and may ask the rate provider, so the page asks
       // for it separately and the accounts never wait for it.
-      const [accounts, balances, due] = await Promise.all([
+      const [accounts, balances, due, guidance] = await Promise.all([
         finance.user<AccountInfo[]>('GET', `/ledgers/${id(active)}/accounts`),
         finance.user<Balance[]>('GET', `/ledgers/${id(active)}/balances`),
         finance.user<DueItem[]>('GET', `/ledgers/${id(active)}/due`, { query: { within_days: 30 } }).catch(() => [] as DueItem[]),
+        finance.user<Guidance>('GET', '/agent/preferences', { query: { ledger: active } }).catch(() => null),
       ])
-      return json({ state, service: 'ok', ledgers, active, accounts: accounts.filter(account => !account.close_date), balances, due, tools })
+      return json({ state, service: 'ok', ledgers, active, accounts: accounts.filter(account => !account.close_date), balances, due, tools, guidance })
     }),
 
     route('/position', ['GET'], async (request) => {

@@ -66,7 +66,7 @@ export interface GroupedTool {
  * with what `financeTools` actually registers.
  */
 export const CATALOGUE: Record<'core' | Group, readonly string[]> = {
-  core: ['finance_overview', 'finance_ledgers', 'finance_use_ledger', 'finance_create_ledger', 'finance_account_types', 'finance_accounts', 'finance_balances', 'finance_transactions', 'finance_proposals', 'finance_receipt'],
+  core: ['finance_overview', 'finance_preferences', 'finance_ledgers', 'finance_use_ledger', 'finance_create_ledger', 'finance_account_types', 'finance_accounts', 'finance_balances', 'finance_transactions', 'finance_proposals', 'finance_receipt'],
   record: ['finance_expense', 'finance_income', 'finance_transfer', 'finance_batch', 'finance_reconcile', 'finance_recipes', 'finance_recipe', 'finance_open_account', 'finance_close_account', 'finance_amend', 'finance_delete', 'finance_withdraw', 'finance_statements', 'finance_import', 'finance_record_recurring', 'finance_preview_recipe', 'finance_propose_setup', 'finance_submit_statement', 'finance_propose_reconciliation'],
   analysis: ['finance_setup', 'finance_goals', 'finance_checks', 'finance_budgets', 'finance_report', 'finance_breakdown', 'finance_forecast', 'finance_debt_plan', 'finance_holdings', 'finance_patterns', 'finance_tax', 'finance_calculate', 'finance_position', 'finance_open_items', 'finance_due', 'finance_credit_pools', 'finance_recurring'],
 }
@@ -184,15 +184,19 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       const ledgers: { id: string }[] = await read(session, '/agent/ledgers', {}, signal)
       const chosen = ledger ?? (ledgers.length === 1 ? ledgers[0]?.id : undefined)
       if (chosen === undefined) return format.overviewLedgers(ledgers, null)
-      const [accounts, due, budgets, checks, pending] = await Promise.all([
+      const [accounts, due, budgets, checks, pending, guidance] = await Promise.all([
         read(session, '/agent/accounts', { ledger: chosen }, signal),
         read(session, '/agent/due', { ledger: chosen, within_days: 30 }, signal),
         read(session, '/agent/budgets', { ledger: chosen }, signal),
         read(session, '/agent/checks', { ledger: chosen }, signal),
         read(session, '/agent/proposals', { ledger: chosen, status: 'pending' }, signal),
+        read(session, '/agent/preferences', { ledger: chosen }, signal).catch(() => null),
       ])
-      return format.overview({ ledger: chosen, accounts, due, budgets, checks, pending: (pending as unknown[]).length, groups: state.groups })
+      return format.overview({ ledger: chosen, accounts, due, budgets, checks, pending: (pending as unknown[]).length, groups: state.groups }) + (guidance == null ? '' : `\n${format.preferences(guidance)}`)
     }),
+
+    textTool('core', 'finance_preferences', 'The user\'s standing rules for recording (which account to use unless told otherwise, where salary goes, how foreign purchases are paid) and the other names they call accounts by. Read before recording, and follow it.', {}, async ({ session, ledger, signal }) =>
+      format.preferences(await read(session, '/agent/preferences', { ledger }, signal))),
 
     textTool('core', 'finance_ledgers', 'List the ledgers and say which one this conversation works on.', {}, async ({ session, state, signal }) =>
       format.ledgers(await read(session, '/agent/ledgers', {}, signal), state.ledger)),
@@ -266,6 +270,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       payee: string('Who was paid.'),
       narration: string('A few words about it.'),
       note: string('Why, for the approver.'),
+      open_accounts: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once.' },
       receipt: string('A receipt to attach: "attached" for the chat image, or a stored path or file name.'),
     }, async ({ args, agent, session, ledger, signal }) =>
       proposed(await write(session, '/agent/expenses', { ledger, ...args, receipt: await receiptOf(agent, session, ledger, args.receipt, signal) }, signal))),
@@ -278,6 +283,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       payee: string('Who paid.'),
       narration: string('A few words about it.'),
       note: string('Why, for the approver.'),
+      open_accounts: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once.' },
       receipt: string('A receipt to attach: "attached" for the chat image, or a stored path or file name.'),
     }, async ({ args, agent, session, ledger, signal }) =>
       proposed(await write(session, '/agent/income', { ledger, ...args, receipt: await receiptOf(agent, session, ledger, args.receipt, signal) }, signal))),
@@ -291,6 +297,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       date: string('YYYY-MM-DD. Defaults to today.'),
       narration: string('A few words about it.'),
       note: string('Why, for the approver.'),
+      open_accounts: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once.' },
       receipt: string('A receipt to attach: "attached" for the chat image, or a stored path or file name.'),
     }, async ({ args, agent, session, ledger, signal }) =>
       proposed(await write(session, '/agent/transfers', { ledger, ...args, receipt: await receiptOf(agent, session, ledger, args.receipt, signal) }, signal))),
@@ -343,9 +350,10 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       recipe: string('The action id from finance_recipes.', true),
       params: { type: 'object', additionalProperties: true, description: 'The action\'s parameters. Amount-like ones take a formula, such as "18.65 + 6.60 + 7.40 GBP", so a sum is worked out exactly here.', required: true },
       note: string('Why, for the approver.'),
+      open_accounts: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once.' },
       receipt: string('A receipt to attach: "attached" for the chat image, or a stored path or file name.'),
     }, async ({ args, agent, session, ledger, signal }) =>
-      proposed(await write(session, '/agent/actions', { ledger, account: args.account, recipe: args.recipe, params: args.params ?? {}, note: args.note, receipt: await receiptOf(agent, session, ledger, args.receipt, signal) }, signal))),
+      proposed(await write(session, '/agent/actions', { ledger, account: args.account, recipe: args.recipe, params: args.params ?? {}, note: args.note, open_accounts: args.open_accounts, receipt: await receiptOf(agent, session, ledger, args.receipt, signal) }, signal))),
 
     textTool('record', 'finance_open_account', 'Propose opening an account; the type decides which actions it gets.', {
       account: string('The full name, such as Assets:Bank:Current or Expenses:Food.', true),
@@ -388,7 +396,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       format.preview(await write(session, '/agent/recipes/preview', { ledger, id: args.id, definition: args.definition, account: args.account, params: args.params ?? {} }, signal))),
 
     textTool('record', 'finance_propose_setup', 'Propose a recipe, recurring item, budget, goal or tax mark for the user to approve.', {
-      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal', 'tax_mark'], description: 'What kind of thing.', required: true },
+      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal', 'tax_mark', 'preference', 'aliases'], description: 'What kind of thing.', required: true },
       id: string('The item id.', true),
       value: { type: 'object', additionalProperties: true, description: 'The item as finance_setup describes it. Leave out to propose removing it.' },
       note: string('Why, for the approver.'),
@@ -470,7 +478,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
       : format.recurring(await read(session, '/agent/recurring', { ledger, within_days: args.within_days, lookback_days: args.lookback_days }, signal))),
 
     textTool('analysis', 'finance_setup', 'What is set up in this ledger: recipes, recurring items, budgets, goals and tax marks.', {
-      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal', 'tax_mark'], description: 'What kind of thing.', required: true },
+      item: { type: 'string', enum: ['recipe', 'recurring', 'budget', 'goal', 'tax_mark', 'preference', 'aliases'], description: 'What kind of thing.', required: true },
     }, async ({ args, session, ledger, signal }) =>
       format.setup(await read(session, `/agent/setup/${String(args.item)}`, { ledger }, signal))),
 

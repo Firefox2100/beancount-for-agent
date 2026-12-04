@@ -64,6 +64,15 @@ class PendingChange(BaseModel):
     provenance: Provenance | None = None
 
 
+class NewAccount(BaseModel):
+    """An account the proposed entry needs, opened in the same proposal so the user approves both at once."""
+
+    account: AccountName
+    type: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$", description="Such as checking, credit_card or savings. Leave out for expense and income accounts.")
+    currencies: list[str] = Field(default_factory=list, description="Leave empty to allow any currency.")
+    date: dt.date | None = Field(default=None, description="When it opens. Leave out for the day of the entry.")
+
+
 class SubmitChangeRequest(BaseModel):
     """Either a concrete operation or a recipe action to compile into one."""
 
@@ -73,6 +82,7 @@ class SubmitChangeRequest(BaseModel):
     provenance: Provenance | None = Field(default=None, description="Where this came from, when the caller knows it.")
     receipts: list[str] = Field(default_factory=list, description="Stored receipts to attach to the transaction this records, by path.")
     splits: list[SplitLine] = Field(default_factory=list, description="Spread the expense over these accounts instead of the one the action names.")
+    open_accounts: list[NewAccount] = Field(default_factory=list, max_length=10, description="Accounts the entry needs that are not open yet: opened first, in the same change.")
 
     @model_validator(mode="after")
     def _exactly_one(self):

@@ -644,7 +644,25 @@ async def accounts(request: Request, ledger: str):
     ledgers, _, _ = _services(request)
     status = await ledgers.get_ledger(ledger)
     listed = [a for a in await ledgers.list_accounts(ledger) if a.close_date is None]
-    return render(request, "accounts.html", ledger=ledger, accounts=listed, errors=status.errors)
+    view = await request.app.state.profile_service.get(ledger)
+    rules = sorted(view.profile.preferences.items())
+    return render(request, "accounts.html", ledger=ledger, accounts=listed, errors=status.errors, rules=rules)
+
+
+@protected.post("/ledgers/{ledger}/preferences")
+async def save_preference(request: Request, ledger: str, form: dict = Depends(checked_form)):
+    """Add, change or (with remove) delete one standing rule for agents."""
+    path = f"/ui/ledgers/{ledger}/accounts"
+    rule_id = (form.get("id") or "").strip()
+    if not rule_id:
+        rule_id = re.sub(r"[^a-z0-9_]+", "_", (form.get("text") or "").lower()).strip("_")[:40] or "rule"
+        rule_id = rule_id if rule_id[0].isalpha() else f"rule_{rule_id}"
+    value = None if form.get("remove") else {"text": form.get("text", "")}
+    try:
+        await request.app.state.profile_service.set_item(ledger, "preference", rule_id, value, USER)
+    except LedgerStoreError as exc:
+        return back(path, str(exc), "error")
+    return back(path, "Rule removed." if value is None else "Rule saved. Agents will follow it.")
 
 
 @protected.get("/ledgers/{ledger}/accounts/{account}")
@@ -661,7 +679,20 @@ async def account_page(request: Request, ledger: str, account: str):
         profile=view.profile.accounts.get(account, AccountProfile()), profile_version=view.version,
         warnings=[w for w in view.warnings if w.startswith(account)], pools=sorted(view.profile.pools),
         account_fields=PROFILE_ACCOUNT_FIELDS, open_names=open_names,
+        aliases=list(view.profile.aliases[account].names) if account in view.profile.aliases else [],
     )
+
+
+@protected.post("/ledgers/{ledger}/accounts/{account}/aliases")
+async def save_aliases(request: Request, ledger: str, account: str, form: dict = Depends(checked_form)):
+    """The other names the user calls this account by, separated by commas. Empty removes them."""
+    path = f"/ui/ledgers/{ledger}/accounts/{quote(account)}"
+    names = [name.strip() for name in re.split(r"[,，、]", form.get("names", "")) if name.strip()]
+    try:
+        await request.app.state.profile_service.set_item(ledger, "aliases", account, {"names": names} if names else None, USER)
+    except LedgerStoreError as exc:
+        return back(path, str(exc), "error")
+    return back(path, "Names saved." if names else "Names removed.")
 
 
 @protected.post("/ledgers/{ledger}/accounts/{account}/details")

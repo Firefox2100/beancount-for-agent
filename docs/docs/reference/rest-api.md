@@ -75,6 +75,15 @@ The complete CRUD surface, used by people, scripts and harness plugins that act 
 | `DELETE` | `/ledgers/{ledger_id}/goals/{goal_id}` | Delete Goal |
 | `PUT` | `/ledgers/{ledger_id}/goals/{goal_id}` | Set Goal |
 
+## Guidance
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| `DELETE` | `/ledgers/{ledger_id}/aliases/{account}` | Remove Aliases |
+| `PUT` | `/ledgers/{ledger_id}/aliases/{account}` | Other names for an account (BoC, 中国银行, 白金卡). A name may stand for one account only. |
+| `DELETE` | `/ledgers/{ledger_id}/preferences/{preference_id}` | Remove Preference |
+| `PUT` | `/ledgers/{ledger_id}/preferences/{preference_id}` | Add or change a standing rule for agents, such as "Pay with the Barclays card unless I say otherwise". |
+
 ## Imports
 
 | Method | Path | What it does |

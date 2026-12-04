@@ -12,8 +12,7 @@ name: Release
 # One-time setup, done by the owner:
 #   - Docker Hub: repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a token with push rights to the image).
 #   - npm: create the package `dsh-beancount`, publish its first version by hand, then add this repository and the
-#     workflow file `release.yml` as its trusted publisher. Later versions publish with no token. Until that is done the
-#     npm job only warns that it could not publish; it never fails the release.
+#     workflow file `release.yml` as its trusted publisher. Later versions publish with no token.
 
 on:
   push:
@@ -121,6 +120,11 @@ jobs:
             echo "::error::the packed package.json still has a workspace: dependency"
             exit 1
           fi
+          repository="$(tar -xzOf "$tarball" package/package.json | node -e 'let text=""; process.stdin.on("data", chunk => text += chunk); process.stdin.on("end", () => console.log(JSON.parse(text).repository?.url ?? ""))')"
+          test "$repository" = "https://github.com/Firefox2100/beancount-for-agent" || {
+            echo "::error::the package repository URL is ${repository:-missing}; npm provenance requires the GitHub repository URL"
+            exit 1
+          }
       - name: Keep the package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -222,13 +226,7 @@ jobs:
           fi
           tag=latest
           if [ "$PRERELEASE" = "true" ]; then tag=next; fi
-          # Not being able to publish (no trusted publisher configured yet, npm down) is not a failed release: the other
-          # artifacts do not depend on this one. Say so loudly and carry on; re-run this job once it is set up.
-          if ! npm publish "./dsh-beancount-${VERSION}.tgz" --access public --provenance --tag "$tag"; then
-            echo "::warning::dsh-beancount@${VERSION} was NOT published to npm (see the log above). Publish it by hand, or fix the trusted publisher and re-run this job."
-            echo "### npm: not published" >> "$GITHUB_STEP_SUMMARY"
-            echo "dsh-beancount@${VERSION} was not published. Publish it by hand, or configure the trusted publisher and re-run this job." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          npm publish "./dsh-beancount-${VERSION}.tgz" --access public --provenance --tag "$tag"
 
   github-release:
     name: GitHub release

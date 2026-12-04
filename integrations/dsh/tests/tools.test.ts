@@ -83,7 +83,38 @@ describe('the finance tools', () => {
     expect(text).toMatch(/Budgets: 1 \(1 over\), e\.g\. Food 320\.00 of 300 GBP per month\./)
     expect(text).toMatch(/Checks: 1, 1 of them errors — Assets:Barclays is not reconciled\./)
     expect(text).toMatch(/1 proposal\(s\) are waiting for the user\. Tool groups: record on, analysis off\./)
-    expect(service?.requests.at(-1)?.query).toBe('?ledger=personal&status=pending')
+    expect(service?.requests.find(request => request.path === '/agent/proposals')?.query).toBe('?ledger=personal&status=pending')
+  })
+
+  it('carries the user\'s standing rules and other account names into the overview and its own tool', async () => {
+    const guidance = { preferences: { default_card: 'Pay with the Rewards card unless I say otherwise' }, aliases: { 'Liabilities:BoC:Platinum': ['BoC', '白金卡'] } }
+    const { run } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'GET /agent/accounts': { body: [{ name: 'Liabilities:BoC:Platinum', currencies: ['CNY'], aliases: ['BoC', '白金卡'], recipes: [], details: {}, open_date: '2020-01-01' }] },
+      'GET /agent/due': { body: [] },
+      'GET /agent/budgets': { body: [] },
+      'GET /agent/checks': { body: [] },
+      'GET /agent/proposals': { body: [] },
+      'GET /agent/preferences': { body: guidance },
+    })
+    const overview = await run('finance_overview')
+    expect(overview).toContain('- Pay with the Rewards card unless I say otherwise (default_card)')
+    expect(overview).toContain('Liabilities:BoC:Platinum: BoC, 白金卡')
+    expect(await run('finance_preferences')).toContain('standing rules')
+    expect(await run('finance_accounts')).toContain('also called: BoC, 白金卡')
+  })
+
+  it('says how to keep a rule when there are none yet, and still orients when the service is older', async () => {
+    const { run } = await setup({ 'GET /agent/preferences': { body: { preferences: {}, aliases: {} } } })
+    expect(await run('finance_preferences')).toContain('finance_propose_setup (item preference or aliases)')
+  })
+
+  it('opens the accounts an entry needs in the same proposal', async () => {
+    const { run } = await setup({ 'POST /agent/actions': { status: 201, body: change }, 'POST /agent/expenses': { status: 201, body: change } })
+    const opening = [{ account: 'Expenses:Gifts' }]
+    await run('finance_expense', { from_account: 'Barclays', expense_account: 'Gifts', amount: '78 GBP', open_accounts: opening })
+    await run('finance_recipe', { account: 'Barclays', recipe: 'spend', params: { expense_account: 'Gifts', amount: '78 GBP' }, open_accounts: opening })
+    for (const request of service?.requests ?? []) expect(JSON.parse(request.body).open_accounts).toEqual(opening)
   })
 
   it('asks for a ledger instead of guessing when several exist', async () => {

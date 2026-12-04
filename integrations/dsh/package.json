@@ -1,6 +1,6 @@
 {
   "name": "dsh-beancount",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Manage Beancount ledgers from DeepSeek Harness: native finance tools, a session-held ledger, and a right-dock page for the overview and for approving what the agent proposes.",
   "type": "module",
   "icon": "./icon.svg",
@@ -18,6 +18,11 @@
     "dsh": ">=0.2.2-rc.1 <0.2.3-0"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Firefox2100/beancount-for-agent",
+    "directory": "integrations/dsh"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh",

@@ -19,6 +19,9 @@ from fastmcp.server.middleware import Middleware
 from mcp_types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
 from pydantic import Field
 
+from beancount_mcp.models.changes import NewAccount
+from beancount_mcp.models.guidance import Guidance
+from beancount_mcp.models.operations import ProfileItemKind
 from beancount_mcp.ledger.errors import ChangeRejected, LedgerStoreError
 from beancount_mcp.models import (
     AccountBalance,
@@ -66,7 +69,7 @@ for everyday events, and use list_recipes then perform_recipe for anything accou
 such as card statements, loan repayments, reimbursements or trades. Amounts can be written
 like "12.50 USD", or as a formula such as "18.65 + 6.60 + 7.40 GBP" (use + - * / and brackets):
 the service works it out exactly, so never add up or convert numbers yourself. A `rate` can be
-a formula too, such as 1 / 8.73. get_setup, preview_recipe and propose_setup let you draft a recipe, recurring item, budget, goal or tax mark for the user to approve. get_tax_summary gives a reference summary of a tax year (income by kind, tax paid, an estimate, allowance use) and lists income accounts that still need a tax mark. get_goals shows savings goals and get_checks things in the books worth a look. get_budgets shows how spending is going against the user's budgets, so use it before saying something is affordable. get_income_statement answers questions about spending and income over a period, and get_breakdown groups them by account, payee, tag or time and compares chosen days (November of every year, the first week of the month against the last). calculate does any arithmetic exactly. get_forecast projects balances over the coming days as a range and answers "can I afford this"; get_patterns finds unusual entries, trends and seasonality. get_recurring shows rent, subscriptions and other regular payments that are overdue or coming up, and record_recurring records one. When the user has uploaded a bank statement, list_imports and
+a formula too, such as 1 / 8.73. If an entry needs an account that is not open yet, give it in open_accounts on the same call: the account and the entry become one proposal. Before recording anything, call get_preferences: it holds the user's standing rules (which account to pay with unless they say otherwise, where salary goes, how foreign purchases are paid) and the other names they call accounts by, and you follow them. get_setup, preview_recipe and propose_setup let you draft a recipe, recurring item, budget, goal, tax mark, standing rule (preference) or account aliases for the user to approve; when the user tells you something that should hold from now on ("I always pay with the Rewards card", "白金卡 is the BoC Platinum card"), propose it as a preference or aliases so it is not lost with the conversation. get_tax_summary gives a reference summary of a tax year (income by kind, tax paid, an estimate, allowance use) and lists income accounts that still need a tax mark. get_goals shows savings goals and get_checks things in the books worth a look. get_budgets shows how spending is going against the user's budgets, so use it before saying something is affordable. get_income_statement answers questions about spending and income over a period, and get_breakdown groups them by account, payee, tag or time and compares chosen days (November of every year, the first week of the month against the last). calculate does any arithmetic exactly. get_forecast projects balances over the coming days as a range and answers "can I afford this"; get_patterns finds unusual entries, trends and seasonality. get_recurring shows rent, subscriptions and other regular payments that are overdue or coming up, and record_recurring records one. When the user has uploaded a bank statement, list_imports and
 get_import show its numbered lines, each marked new, imported or possible duplicate, and how the statement stands against the ledger; propose_import proposes the missing ones, with an account for each, and propose_reconciliation marks confirmed entries cleared. If the user gives you a statement as a document, read its lines into submit_statement. The `ledger` argument can be left out when only one ledger exists.
 """
 
@@ -83,7 +86,7 @@ TOOL_GROUPS: dict[str, frozenset[str]] = {
         "list_ledgers", "create_ledger", "list_account_types", "list_accounts", "get_balances", "search_transactions", "get_transaction",
         "record_expense", "record_income", "record_transfer", "reconcile_account", "open_account", "close_account", "amend_transaction",
         "delete_transaction", "list_recipes", "perform_recipe", "get_open_items", "get_due", "get_credit_pools", "get_financial_position",
-        "list_my_proposals", "get_proposal", "request_approval", "withdraw_proposal", "propose_transaction",
+        "list_my_proposals", "get_proposal", "request_approval", "get_preferences", "withdraw_proposal", "propose_transaction",
     }),
     "planning": frozenset({"get_budgets", "suggest_budgets", "get_goals", "get_recurring", "suggest_recurring", "record_recurring", "get_income_statement", "get_checks", "get_breakdown", "calculate", "get_tax_summary", "get_forecast", "get_patterns", "get_debt_plan", "get_holdings"}),
     "statements": frozenset({"list_imports", "get_import", "propose_import", "submit_statement", "propose_reconciliation"}),
@@ -355,11 +358,12 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         payee: str | None = None,
         narration: str = "",
         note: Note = None,
+        open_accounts: Annotated[list[NewAccount] | None, Field(description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")] = None,
         receipt: Receipt = None,
         context: Context = None,
     ) -> AgentProposal:
         """Propose an expense paid from a bank, cash, wallet or card account. The amount may be in another currency than the account's for accounts that support it. A receipt that mixes kinds of things can be spread over several expense accounts with `splits`."""
-        return await agent.expense(ledger, from_account, expense_account, amount, date, payee, narration, note, _caller(context), None, receipt, splits)
+        return await agent.expense(ledger, from_account, expense_account, amount, date, payee, narration, note, _caller(context), None, receipt, splits, open_accounts)
 
     @tool("propose")
     async def record_income(
@@ -371,11 +375,12 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         payee: str | None = None,
         narration: str = "",
         note: Note = None,
+        open_accounts: Annotated[list[NewAccount] | None, Field(description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")] = None,
         receipt: Receipt = None,
         context: Context = None,
     ) -> AgentProposal:
         """Propose money received into an account from an income account. For pay with deductions use the `salary` recipe."""
-        return await agent.income(ledger, to_account, income_account, amount, date, payee, narration, note, _caller(context), None, receipt)
+        return await agent.income(ledger, to_account, income_account, amount, date, payee, narration, note, _caller(context), None, receipt, open_accounts)
 
     @tool("propose")
     async def record_transfer(
@@ -388,11 +393,12 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         date: dt.date | None = None,
         narration: str = "",
         note: Note = None,
+        open_accounts: Annotated[list[NewAccount] | None, Field(description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")] = None,
         receipt: Receipt = None,
         context: Context = None,
     ) -> AgentProposal:
         """Propose moving money between accounts. Across currencies give `received` (what arrived) or `rate` (received currency per unit sent)."""
-        return await agent.transfer(ledger, from_account, to_account, amount, received, rate, date, narration, note, _caller(context), None, receipt)
+        return await agent.transfer(ledger, from_account, to_account, amount, received, rate, date, narration, note, _caller(context), None, receipt, open_accounts)
 
     @tool("propose")
     async def reconcile_account(
@@ -460,11 +466,12 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         params: dict[str, Any],
         ledger: Ledger = None,
         note: Note = None,
+        open_accounts: Annotated[list[NewAccount] | None, Field(description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")] = None,
         receipt: Receipt = None,
         context: Context = None,
     ) -> AgentProposal:
         """Propose a recipe action on an account. `params` follows the schema from list_recipes. The result shows the exact postings."""
-        return await agent.propose_action(ledger, account, recipe, params, note, _caller(context), None, receipt)
+        return await agent.propose_action(ledger, account, recipe, params, note, _caller(context), None, receipt, None, open_accounts)
 
     @tool("read", read_only=True)
     async def get_open_items(ledger: Ledger = None, account: str | None = None) -> list[OpenItems]:
@@ -565,8 +572,13 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
         return _evaluate(expression)
 
     @tool("read", read_only=True)
-    async def get_setup(item: Literal["recipe", "recurring", "budget", "goal", "tax_mark"], ledger: Ledger = None) -> dict:
-        """What can be set up of one kind (recipe, recurring, budget, goal, tax_mark): the schema of an item and the items there now. Use it before propose_setup."""
+    async def get_preferences(ledger: Ledger = None) -> Guidance:
+        """The user's standing rules for recording (which account to use unless told otherwise, where salary goes, how foreign purchases are paid) and the other names they call accounts by. Read it before recording and follow it; a name listed here can be passed wherever an account is asked for."""
+        return await agent.preferences(ledger)
+
+    @tool("read", read_only=True)
+    async def get_setup(item: ProfileItemKind, ledger: Ledger = None) -> dict:
+        """What can be set up of one kind (recipe, recurring, budget, goal, tax_mark, preference, aliases): the schema of an item and the items there now. Use it before propose_setup."""
         return await agent.setup(ledger, item)
 
     @tool("read", read_only=True)
@@ -578,14 +590,14 @@ def create_mcp(agent: AgentService, raw_transactions: bool = False, receipts: Re
 
     @tool("propose")
     async def propose_setup(
-        item: Annotated[Literal["recipe", "recurring", "budget", "goal", "tax_mark"], Field(description="What kind of thing.")],
+        item: Annotated[ProfileItemKind, Field(description="What kind of thing.")],
         id: str,
         value: Annotated[dict[str, Any] | None, Field(description="The item as get_setup's schema describes it. Leave out to propose removing it.")] = None,
         ledger: Ledger = None,
         note: Note = None,
         context: Context = None,
     ) -> AgentProposal:
-        """Propose a new or changed recipe, recurring item, budget, goal or tax mark (how an account counts for tax, id is the account name) for the user to approve. It changes nothing until they do."""
+        """Propose a new or changed recipe, recurring item, budget, goal, tax mark (how an account counts for tax, id is the account name), preference (a standing rule in the user's words, id a short slug such as default_card, value {text}) or aliases (other names for an account, id is the account name, value {names: [...]}) for the user to approve. It changes nothing until they do."""
         return await agent.propose_setup(ledger, item, id, value, note, _caller(context), None)
 
     @tool("read", read_only=True)

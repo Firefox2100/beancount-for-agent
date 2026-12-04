@@ -8,6 +8,28 @@ Claude Code and Codex plugins) carries the same version number, even when its ow
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-04
+
+### Added
+
+**What agents should know**
+- Standing rules for agents, in your own words ("Pay with the Rewards card unless I say otherwise", "Foreign purchases go on the BoC Platinum card"), and other names for accounts (`BoC`, `中国银行`, `白金卡`). Any of those names can be used wherever an account is asked for, and a name belongs to one account only.
+- You set them in the web interface (rules on the Accounts page, names on each account's page) or through the API. Agents read them with `get_preferences` (DeepSeek Harness: `finance_preferences` and the overview), see each account's names in `list_accounts`, and propose new ones with `propose_setup` (items `preference` and `aliases`), which you approve in the inbox. The Claude Code briefing and the DeepSeek Harness dock show them too.
+- The service's profile format is now version 2. An older service refuses a version-2 profile rather than dropping the new settings when it saves.
+
+**Proposals**
+- An entry and the accounts it needs are now one proposal: `record_expense`, `record_income`, `record_transfer` and `perform_recipe` take `open_accounts`, which are opened first, on the day of the entry, in the same atomic change. Agents in Claude Code and Codex no longer have to wait for an account to be approved before proposing the entry that uses it.
+
+### Fixed
+
+**Documentation**
+- The generated MCP tool reference now lists `request_approval`, and descriptions containing braces no longer break the documentation build.
+
+
+**Release process**
+- The DeepSeek Harness package now declares its GitHub repository, allowing npm to validate trusted-publishing provenance.
+- An npm rejection now fails the npm release job instead of leaving the whole workflow green, and the package build checks the provenance URL before publishing.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

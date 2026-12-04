@@ -26,6 +26,7 @@ const COVERS: Record<string, readonly string[]> = {
   finance_due: ['get_due'],
   finance_position: ['get_financial_position'],
   finance_forecast: ['get_forecast'],
+  finance_preferences: ['get_preferences'],
   finance_holdings: ['get_holdings'],
   finance_debt_plan: ['get_debt_plan'],
   finance_goals: ['get_goals'],

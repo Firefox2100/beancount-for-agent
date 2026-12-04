@@ -148,6 +148,19 @@ test("briefing adds overdue items, findings, the ISA allowance and a tight forec
   assert.equal(bare.stdout, "");
 });
 
+test("briefing carries the user's standing rules and the other names of accounts", async () => {
+  const service = await stubService({
+    "GET /ledgers": { body: [{ id: "main" }] },
+    "GET /agent/preferences": { body: { preferences: { default_card: "Pay with the Rewards card unless I say otherwise" }, aliases: { "Liabilities:BoC:Platinum": ["BoC", "白金卡"] } } },
+  });
+  const result = await run(`${root}/hooks/briefing.mjs`, [], { env: { CLAUDE_PLUGIN_OPTION_URL: service.url }, input: "{}" });
+  await service.close();
+  const text = JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  assert.match(text, /the user's standing rule: Pay with the Rewards card unless I say otherwise/);
+  assert.match(text, /BoC, 白金卡 means Liabilities:BoC:Platinum\./);
+  assert.equal(service.requests.find((r) => r.path === "/agent/preferences").query, "?ledger=main");
+});
+
 test("briefing fails open when the service is down", async () => {
   const result = await run(`${root}/hooks/briefing.mjs`, [], { env: { BEANCOUNT_MCP_URL: "http://127.0.0.1:1" }, input: "{}" });
   assert.equal(result.code, 0);

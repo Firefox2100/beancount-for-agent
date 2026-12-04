@@ -64,6 +64,23 @@ class ProfileService:
 
         return await asyncio.to_thread(run)
 
+    async def set_item(self, ledger_id: str, item: str, item_id: str, value: dict | None, caller: Caller) -> ProfileView:
+        """Add, replace or (with `None`) remove one profile item, validated exactly as an approved proposal would be. Users only."""
+        if caller.actor == "agent":
+            raise ApprovalRequired(f"{item} items are set by the user; an agent proposes them")
+        try:
+            parsed = profile_items.parse(item, item_id, value)
+        except ValueError as error:
+            raise RecipeError(str(error)) from None
+
+        def run() -> ProfileView:
+            store = ProfileStore(self._store.open(ledger_id).root)
+            profile, version = store.load()
+            store.save(profile_items.apply(profile, item, item_id, parsed), version)
+            return self._view(ledger_id)
+
+        return await asyncio.to_thread(run)
+
     async def set_tax_mark(self, ledger_id: str, account: str, mark: TaxMark | None, caller: Caller) -> ProfileView:
         """Mark an account for the tax summary, or (with `None`) clear it. An agent proposes this through the setup flow instead."""
         if caller.actor == "agent":

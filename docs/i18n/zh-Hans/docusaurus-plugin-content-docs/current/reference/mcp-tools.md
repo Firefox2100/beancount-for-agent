@@ -5,7 +5,7 @@ sidebar_label: MCP 工具
 
 {/* 由 scripts/generate_docs.py 根据 integrations/contract/mcp-tools.json 生成的英文参考页翻译而来。 */}
 
-所有会产生变更的工具都只会创建提案，由用户在别处批准。这里没有批准或拒绝工具。只有一个账簿时，可以省略 `ledger` 参数。
+所有会产生变更的工具都只会创建提案，由用户在别处批准。这里没有通用的批准或拒绝工具；`request_approval` 只会请用户对一个提案作出决定。只有一个账簿时，可以省略 `ledger` 参数。
 
 ## 读取
 
@@ -171,6 +171,14 @@ sidebar_label: MCP 工具
 | `depth` | 整数 |  |
 | `kind` | 字符串 |  |
 | `ledger` | 值 |  |
+
+### `get_preferences`
+
+用户为记账定下的长期规则（除非另有说明使用哪个账户、工资进哪里、境外消费怎么付）以及他们对账户的其他称呼。记账前先读取并遵守；这里列出的名称可以用在任何需要账户的地方。
+
+| 参数 | 类型 | 必填 |
+| --- | --- | --- |
+| `ledger` | string |  |
 
 ### `get_proposal`
 
@@ -423,6 +431,7 @@ sidebar_label: MCP 工具
 | `ledger` | 值 |  |
 | `narration` | 字符串 |  |
 | `note` | 值 |  |
+| `open_accounts` | array |  |
 | `payee` | 值 |  |
 | `receipt` | 值 |  |
 | `splits` | 值 |  |
@@ -439,6 +448,7 @@ sidebar_label: MCP 工具
 | `ledger` | 值 |  |
 | `narration` | 字符串 |  |
 | `note` | 值 |  |
+| `open_accounts` | array |  |
 | `payee` | 值 |  |
 | `receipt` | 值 |  |
 | `to_account` | 字符串 | 是 |
@@ -468,6 +478,7 @@ sidebar_label: MCP 工具
 | `ledger` | 值 |  |
 | `narration` | 字符串 |  |
 | `note` | 值 |  |
+| `open_accounts` | array |  |
 | `rate` | 值 |  |
 | `receipt` | 值 |  |
 | `received` | 值 |  |
@@ -520,6 +531,7 @@ sidebar_label: MCP 工具
 | `account` | 字符串 | 是 |
 | `ledger` | 值 |  |
 | `note` | 值 |  |
+| `open_accounts` | array |  |
 | `params` | 对象 | 是 |
 | `receipt` | 值 |  |
 | `recipe` | 字符串 | 是 |
@@ -535,3 +547,14 @@ sidebar_label: MCP 工具
 | `id` | 字符串 | 是 |
 | `operating_currencies` | 值 |  |
 | `title` | 值 |  |
+
+## 批准
+
+### `request_approval`
+
+请用户批准你的一个待处理提案。支持 MCP 征求的客户端会显示由服务器生成的表单，其中包含已保存的确切操作；只有明确的批准才会提交。拒绝或取消会让它保持待处理。不支持征求的客户端会收到该提案，供原有的仅限用户的审核流程使用，这里不会批准任何内容。
+
+| 参数 | 类型 | 必填 |
+| --- | --- | --- |
+| `change_id` | string | yes |
+| `ledger` | string |  |

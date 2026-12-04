@@ -137,3 +137,16 @@ test("describeChange tells a large proposal from its summary when the operation 
   assert.match(text, /\.\.\. and 39 more/);
   assert.match(text, /touches: Assets:Bank and 2 more/);
 });
+
+test("a standing rule, account names and a grouped opening read plainly in review", () => {
+  const change = (operation) => ({ id: "c1", ledger_id: "home", status: "pending", caller: { actor: "agent", client_id: "mcp" }, note: null, operation });
+  const rule = describeChange(change({ kind: "set_profile_item", item: "preference", id: "default_card", value: { text: "Pay with the Rewards card" } }));
+  assert.match(rule, /set standing rule default_card: "Pay with the Rewards card"/);
+  const names = describeChange(change({ kind: "set_profile_item", item: "aliases", id: "Liabilities:BoC:Platinum", value: { names: ["BoC", "白金卡"] } }));
+  assert.match(names, /other names for Liabilities:BoC:Platinum: BoC, 白金卡/);
+  const grouped = describeChange(change({ kind: "batch", operations: [
+    { kind: "open_account", account: "Expenses:Gifts", date: "2026-12-01" },
+    { kind: "add_transaction", transaction: { date: "2026-12-01", payee: "Wise", narration: "", postings: [{ account: "Expenses:Gifts", units: { number: "78", currency: "GBP" } }, { account: "Assets:Bank", units: { number: "-78", currency: "GBP" } }] } },
+  ] }));
+  assert.ok(grouped.indexOf("open Expenses:Gifts") < grouped.indexOf("add: 2026-12-01 Wise"));
+});

@@ -44,6 +44,7 @@ The agent API serves the [MCP tools](mcp-tools.md)' operations over HTTP, for ha
 | `GET` | `/agent/ledgers` | List Ledgers |
 | `POST` | `/agent/ledgers` | Create Ledger |
 | `GET` | `/agent/open-items` | Open Items |
+| `GET` | `/agent/preferences` | The user's standing rules for recording and the other names they call accounts by. Read before recording. |
 | `GET` | `/agent/proposals` | Proposals made by this client. Other clients' drafts are not shown. |
 | `GET` | `/agent/proposals/{change_id}` | One proposal by id. A large one comes back as a summary unless `full` is true. |
 | `POST` | `/agent/proposals/{change_id}/withdraw` | Withdraw |

@@ -105,6 +105,16 @@ export function Overview({ t, data, error, busy, position, problem, onLedger, on
         </>
       })()}
 
+      {data?.guidance != null && <section className={css.sectionBlock} aria-labelledby={`${page}-guidance`}>
+        <h2 id={`${page}-guidance`} className={css.sectionTitle}>{t('guidanceTitle')}</h2>
+        {Object.keys(data.guidance.preferences).length === 0 && Object.keys(data.guidance.aliases).length === 0
+          ? <p className={css.muted}>{t('guidanceNone')}</p>
+          : <>
+            {Object.entries(data.guidance.preferences).map(([key, text]) => <p key={key}>{text}</p>)}
+            {Object.entries(data.guidance.aliases).map(([account, names]) => <p key={account} className={css.muted}>{t('alsoCalled', { account, names: names.join(', ') })}</p>)}
+          </>}
+      </section>}
+
       {data !== null && data.due.length > 0 && <section className={css.sectionBlock}><h2 className={css.sectionTitle}>{t('needsAttention')}</h2>{data.due.map(item => <div className={css.attentionRow} key={item.account}><span><strong>{item.account.replace(/^Liabilities:/, '')}</strong><small>{item.due_date == null ? t('amountDue') : t('dueOn', { date: item.due_date })}</small></span><span className={css.amount}>{amounts(item.owed)}</span></div>)}</section>}
 
       {data !== null && data.active !== null && (

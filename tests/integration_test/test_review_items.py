@@ -18,18 +18,20 @@ def test_two_goals_counting_the_same_money_are_told_so(client, wide_ledger):
     assert by_id["holiday"]["overlaps"] == ["car"] and by_id["car"]["overlaps"] == ["holiday"] and by_id["alone"]["overlaps"] == []
 
 
-def test_a_new_profile_records_its_format_and_an_old_one_without_it_is_version_one(client, wide_ledger, tmp_path):
+def test_a_new_profile_records_its_format_and_an_old_one_is_read_and_brought_forward(client, wide_ledger, tmp_path):
     client.put("/ledgers/wide/goals/g", json=goal("Assets:Wallet"))
     profile_file = tmp_path / "data" / "wide" / ".sidecar" / "profile.toml"
-    assert "schema_version = 1" in profile_file.read_text()
-    profile_file.write_text(profile_file.read_text().replace("schema_version = 1\n", ""))
-    assert client.get("/ledgers/wide/profile").json()["profile"]["schema_version"] == 1
+    assert "schema_version = 2" in profile_file.read_text()
+    for old in ("schema_version = 1\n", ""):  # version 1 written out, or no version at all, which means 1
+        profile_file.write_text(profile_file.read_text().replace("schema_version = 2\n", old).replace("schema_version = 1\n", old))
+        read = client.get("/ledgers/wide/profile").json()["profile"]
+        assert read["schema_version"] == 2 and read["goals"]["g"] and read["preferences"] == {} and read["aliases"] == {}
 
 
 def test_a_profile_from_a_newer_service_is_refused_not_guessed_at(client, wide_ledger, tmp_path):
     client.put("/ledgers/wide/goals/g", json=goal("Assets:Wallet"))
     profile_file = tmp_path / "data" / "wide" / ".sidecar" / "profile.toml"
-    profile_file.write_text(profile_file.read_text().replace("schema_version = 1", "schema_version = 99"))
+    profile_file.write_text(profile_file.read_text().replace("schema_version = 2", "schema_version = 99"))
     refused = client.get("/ledgers/wide/profile")
     assert refused.status_code == 409 and "format version 99" in refused.json()["detail"] and "update the service" in refused.json()["detail"]
     profile_file.write_text(profile_file.read_text().replace("schema_version = 99", "schema_version = 0"))

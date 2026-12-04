@@ -18,6 +18,7 @@ class AccountInfo(BaseModel):
     booking: str | None = None
     type: str | None = None
     description: str | None = None
+    aliases: list[str] = Field(default_factory=list, description="Other names the user calls this account by. Any of them may be used where an account is asked for.")
     recipes: list[str] = Field(default_factory=list)
     details: dict[str, str] = Field(default_factory=dict, description="Bank details, keyed by field name. Sensitive ones are masked for agents.")
 

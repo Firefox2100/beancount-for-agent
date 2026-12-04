@@ -95,7 +95,7 @@ class SetOption(BaseModel):
         return self
 
 
-ProfileItemKind = Literal["recipe", "recurring", "budget", "goal", "tax_mark"]
+ProfileItemKind = Literal["recipe", "recurring", "budget", "goal", "tax_mark", "preference", "aliases"]
 
 
 class SetProfileItem(BaseModel):

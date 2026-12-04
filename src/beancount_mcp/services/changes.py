@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from beancount_mcp.ledger import profile_items, receipts
+from beancount_mcp.ledger import opening as opening_logic
 from beancount_mcp.ledger import splits as splits_logic
 from beancount_mcp.ledger.profile import ProfileStore
 from datetime import UTC, datetime
@@ -108,10 +109,13 @@ class ChangeService:
             operation = splits_logic.apply(operation, request.splits, request.splits[0].account)
         if request.receipts:
             operation = receipts.attach(operation, request.receipts, ledger.root)
+        if request.open_accounts:
+            opening_logic.check(request.open_accounts, ledger.accounts())
+            operation = opening_logic.open_first(operation, request.open_accounts)
         store = PendingStore(ledger.root)
         profile_change = isinstance(operation, SetProfileItem)
         if profile_change:
-            self._check_profile_item(operation)
+            self._check_profile_item(operation, ledger)
         with ledger.lock:
             # A profile item changes how the ledger is treated, so it always waits for a person.
             auto_approve = caller.actor == "agent" and not self._agent_approval_required and not profile_change
@@ -138,12 +142,14 @@ class ChangeService:
             store.save(change)
             return change
 
-    def _check_profile_item(self, operation: SetProfileItem) -> None:
+    def _check_profile_item(self, operation: SetProfileItem, ledger) -> None:
         """Refuse a change to the profile that could not be saved, so a person is never asked to approve it."""
         try:
             parsed = profile_items.parse(operation.item, operation.id, operation.value)
         except ValueError as error:
             raise RecipeError(str(error)) from None
+        # Rules that span items (a name for one account only) are checked against the profile as it is now, and again on approval.
+        profile_items.apply(ProfileStore(ledger.root).load()[0], operation.item, operation.id, parsed)
         if operation.item == "recipe" and parsed is not None:
             self._actions.validate_definition(operation.id, parsed)
 
@@ -151,7 +157,7 @@ class ChangeService:
         if request.action is None:
             return request.operation, None
         action = request.action
-        return self._actions.compile(ledger_id, action.account, action.recipe, action.params), action
+        return self._actions.compile(ledger_id, action.account, action.recipe, action.params, request.open_accounts), action
 
     def _amend(self, ledger_id: str, change_id: str, operation: Operation) -> PendingChange:
         ledger = self._store.open(ledger_id)
@@ -160,7 +166,7 @@ class ChangeService:
             change = _require_pending(store.get(change_id))
             version = ledger.version()
             if isinstance(operation, SetProfileItem):
-                self._check_profile_item(operation)
+                self._check_profile_item(operation, ledger)
             else:
                 ledger.apply(operation, version, dry_run=True)
             change.operation = operation
@@ -177,7 +183,7 @@ class ChangeService:
             if _fingerprint(ledger, change.operation) != change.target_fingerprint:
                 raise ChangeConflict("the entry this change targets was modified or removed after it was proposed")
             if isinstance(change.operation, SetProfileItem):
-                self._check_profile_item(change.operation)
+                self._check_profile_item(change.operation, ledger)
                 store_ = ProfileStore(ledger.root)
                 profile, version = store_.load()
                 parsed = profile_items.parse(change.operation.item, change.operation.id, change.operation.value)

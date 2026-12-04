@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from beancount_mcp.models.budgets import Budget, BudgetId
 from beancount_mcp.models.goals import Goal, GoalId
+from beancount_mcp.models.guidance import AccountAliases, Preference, PreferenceId
 from beancount_mcp.models.declarative import RecipeDefinition
 from beancount_mcp.models.common import AccountName, Amount, FiniteDecimal, Text
 from beancount_mcp.models.recurring import Recurring, RecurringId
@@ -38,7 +39,7 @@ class Pool(BaseModel):
     limit: Amount
 
 
-PROFILE_SCHEMA = 1
+PROFILE_SCHEMA = 2
 
 
 class Profile(BaseModel):
@@ -51,6 +52,8 @@ class Profile(BaseModel):
     recipes: dict[RecipeId, RecipeDefinition] = Field(default_factory=dict, description="Recipes defined as data, for this ledger.")
     tax_regime: str = Field(default="uk", pattern=r"^[a-z][a-z0-9_]{0,31}$", description="Which tax rules the tax summary follows. Reference only.")
     tax_marks: dict[AccountName, TaxMark] = Field(default_factory=dict, description="How the tax rules treat accounts.")
+    preferences: dict[PreferenceId, Preference] = Field(default_factory=dict, description="Standing rules for agents, in the user's words.")
+    aliases: dict[AccountName, AccountAliases] = Field(default_factory=dict, description="Other names for accounts. A name belongs to one account only.")
 
 
 class ProfileView(BaseModel):

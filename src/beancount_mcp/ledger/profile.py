@@ -16,7 +16,9 @@ PROFILE_FILE = "profile.toml"
 def migrate(raw: dict) -> dict:
     """Bring a profile read from disk up to the current format. A file with no version is version 1.
 
-    Each step takes the file of one version and returns the next. There are none yet: this is where they go.
+    Each step takes the file of one version and returns the next. Version 2 added `preferences` and `aliases`, which
+    default to empty, so 1 to 2 needs no change to the content; the number still moves so an older service refuses the file
+    instead of reading it and dropping them on its next save.
     """
     version = raw.get("schema_version", 1)
     if not isinstance(version, int) or version < 1:

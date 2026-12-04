@@ -13,6 +13,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 
+from beancount_mcp.models.changes import NewAccount
+from beancount_mcp.models.guidance import Guidance
+from beancount_mcp.models.operations import ProfileItemKind
 from beancount_mcp.api.deps import AgentServiceDep
 from beancount_mcp.models import (
     Operation,
@@ -76,6 +79,7 @@ class ExpenseRequest(Proposal):
     payee: str | None = None
     narration: str = ""
     receipt: str | None = Field(default=None, description="A receipt the user stored, by path or file name, to attach to the entry.")
+    open_accounts: list[NewAccount] = Field(default_factory=list, max_length=10, description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")
 
 
 class IncomeRequest(Proposal):
@@ -86,6 +90,7 @@ class IncomeRequest(Proposal):
     payee: str | None = None
     narration: str = ""
     receipt: str | None = Field(default=None, description="A receipt the user stored, by path or file name, to attach to the entry.")
+    open_accounts: list[NewAccount] = Field(default_factory=list, max_length=10, description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")
 
 
 class TransferRequest(Proposal):
@@ -97,6 +102,7 @@ class TransferRequest(Proposal):
     date: dt.date | None = None
     narration: str = ""
     receipt: str | None = Field(default=None, description="A receipt the user stored, by path or file name, to attach to the entry.")
+    open_accounts: list[NewAccount] = Field(default_factory=list, max_length=10, description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")
 
 
 class ReconcileRequest(Proposal):
@@ -123,6 +129,7 @@ class ActionRequest(Proposal):
     recipe: str
     params: dict[str, Any]
     receipt: str | None = Field(default=None, description="A receipt the user stored, by path or file name, to attach to the entry.")
+    open_accounts: list[NewAccount] = Field(default_factory=list, max_length=10, description="Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.")
 
 
 class AmendRequest(Proposal):
@@ -317,15 +324,21 @@ async def recurring_suggestions(agent: AgentServiceDep, ledger: LedgerQuery = No
 
 
 @router.get("/setup/{item}")
-async def setup(item: Literal["recipe", "recurring", "budget", "goal", "tax_mark"], agent: AgentServiceDep, ledger: LedgerQuery = None) -> dict:
+async def setup(item: ProfileItemKind, agent: AgentServiceDep, ledger: LedgerQuery = None) -> dict:
     """What can be set up of this kind: the schema of one item and the items there now."""
     return await agent.setup(ledger, item)
 
 
 class SetupProposal(Proposal):
-    item: Literal["recipe", "recurring", "budget", "goal", "tax_mark"]
+    item: ProfileItemKind
     id: str = Field(description="The item's id. A recipe id is lowercase letters, digits and underscores.")
     value: dict[str, Any] | None = Field(default=None, description="The item as its schema describes it. Leave out to propose removing it.")
+
+
+@router.get("/preferences")
+async def preferences(agent: AgentServiceDep, ledger: LedgerQuery = None) -> Guidance:
+    """The user's standing rules for recording and the other names they call accounts by. Read before recording."""
+    return await agent.preferences(ledger)
 
 
 @router.post("/setup", status_code=201)
@@ -403,7 +416,7 @@ async def withdraw(change_id: str, request: WithdrawRequest, agent: AgentService
 async def record_expense(request: ExpenseRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.expense(
         request.ledger, request.from_account, request.expense_account, request.amount, request.date,
-        request.payee, request.narration, request.note, caller, None, request.receipt, request.splits,
+        request.payee, request.narration, request.note, caller, None, request.receipt, request.splits, request.open_accounts,
     )
 
 
@@ -411,7 +424,7 @@ async def record_expense(request: ExpenseRequest, agent: AgentServiceDep, caller
 async def record_income(request: IncomeRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.income(
         request.ledger, request.to_account, request.income_account, request.amount, request.date,
-        request.payee, request.narration, request.note, caller, None, request.receipt,
+        request.payee, request.narration, request.note, caller, None, request.receipt, request.open_accounts,
     )
 
 
@@ -419,7 +432,7 @@ async def record_income(request: IncomeRequest, agent: AgentServiceDep, caller: 
 async def record_transfer(request: TransferRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     return await agent.transfer(
         request.ledger, request.from_account, request.to_account, request.amount, request.received, request.rate,
-        request.date, request.narration, request.note, caller, None, request.receipt,
+        request.date, request.narration, request.note, caller, None, request.receipt, request.open_accounts,
     )
 
 
@@ -514,7 +527,7 @@ async def propose_recurring(item_id: str, request: RecurringProposal, agent: Age
 async def perform_action(request: ActionRequest, agent: AgentServiceDep, caller: AgentCaller) -> AgentProposal:
     """Propose a recipe action on an account. `params` follows the schema from `/agent/recipes`."""
     return await agent.propose_action(
-        request.ledger, request.account, request.recipe, request.params, request.note, caller, None, request.receipt
+        request.ledger, request.account, request.recipe, request.params, request.note, caller, None, request.receipt, None, request.open_accounts,
     )
 
 

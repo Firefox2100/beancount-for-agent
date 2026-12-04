@@ -7,6 +7,7 @@ from typing import Any
 
 from beancount_mcp.ledger.errors import AmbiguousAccount, RecipeError, UnknownAccount
 from beancount_mcp.models import AccountInfo
+from beancount_mcp.models.guidance import alias_key
 
 MAX_CANDIDATES = 8
 
@@ -48,9 +49,12 @@ def _search(accounts: list[AccountInfo], wanted: str) -> list[AccountInfo]:
     """Matches from the most to the least exact rule, stopping at the first rule that matches anything."""
     lowered = wanted.lower()
     tokens = [t for t in re.split(r"[\s:]+", lowered) if t]
+    key = alias_key(wanted)
     rules = (
         lambda a: a.name == wanted,
         lambda a: a.name.lower() == lowered,
+        # A name the user gave the account (BoC, 中国银行, 白金卡) is theirs, so it outranks any guess from its full name.
+        lambda a: any(alias_key(name) == key for name in a.aliases),
         lambda a: a.name.lower().endswith(":" + lowered),
         lambda a: bool(tokens) and all(t in _haystack(a) for t in tokens),
     )
@@ -62,7 +66,7 @@ def _search(accounts: list[AccountInfo], wanted: str) -> list[AccountInfo]:
 
 
 def _haystack(account: AccountInfo) -> str:
-    return f"{account.name} {account.description or ''}".lower()
+    return f"{account.name} {account.description or ''} {' '.join(account.aliases)}".lower()
 
 
 # Parameter names that imply a root, to settle names that exist under several (Expenses:Food, Income:Food).

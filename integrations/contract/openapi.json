@@ -1,6 +1,27 @@
 {
   "components": {
     "schemas": {
+      "AccountAliases": {
+        "description": "Other names the user calls an account by, such as BoC, \u4e2d\u56fd\u94f6\u884c or \u767d\u91d1\u5361. Each name belongs to one account only.",
+        "properties": {
+          "names": {
+            "items": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "title": "AccountAliases",
+        "type": "object"
+      },
       "AccountBalance": {
         "properties": {
           "account": {
@@ -181,6 +202,14 @@
       },
       "AccountInfo": {
         "properties": {
+          "aliases": {
+            "description": "Other names the user calls this account by. Any of them may be used where an account is asked for.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
           "booking": {
             "anyOf": [
               {
@@ -3185,6 +3214,15 @@
             "description": "Why, for the person who approves it.",
             "title": "Note"
           },
+          "open_accounts": {
+            "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.",
+            "items": {
+              "$ref": "#/components/schemas/NewAccount"
+            },
+            "maxItems": 10,
+            "title": "Open Accounts",
+            "type": "array"
+          },
           "payee": {
             "anyOf": [
               {
@@ -3983,6 +4021,37 @@
         "title": "GoalStatus",
         "type": "object"
       },
+      "Guidance": {
+        "description": "The user's standing instructions for agents. Follow them unless the user says otherwise in the conversation.",
+        "properties": {
+          "aliases": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Other names for accounts, by account. Any of them can be passed where an account is asked for.",
+            "title": "Aliases",
+            "type": "object"
+          },
+          "notice": {
+            "default": "These are the user's own standing instructions. Apply them when recording, and ask when one does not settle the case.",
+            "title": "Notice",
+            "type": "string"
+          },
+          "preferences": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Rules by id, in the user's words.",
+            "title": "Preferences",
+            "type": "object"
+          }
+        },
+        "title": "Guidance",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4520,6 +4589,15 @@
             "description": "Why, for the person who approves it.",
             "title": "Note"
           },
+          "open_accounts": {
+            "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.",
+            "items": {
+              "$ref": "#/components/schemas/NewAccount"
+            },
+            "maxItems": 10,
+            "title": "Open Accounts",
+            "type": "array"
+          },
           "payee": {
             "anyOf": [
               {
@@ -5032,6 +5110,55 @@
           "amount"
         ],
         "title": "MissingLine",
+        "type": "object"
+      },
+      "NewAccount": {
+        "description": "An account the proposed entry needs, opened in the same proposal so the user approves both at once.",
+        "properties": {
+          "account": {
+            "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+            "title": "Account",
+            "type": "string"
+          },
+          "currencies": {
+            "description": "Leave empty to allow any currency.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it opens. Leave out for the day of the entry.",
+            "title": "Date"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Such as checking, credit_card or savings. Leave out for expense and income accounts.",
+            "title": "Type"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "title": "NewAccount",
         "type": "object"
       },
       "NoteDirective": {
@@ -6080,6 +6207,23 @@
         "title": "PostingSpec",
         "type": "object"
       },
+      "Preference": {
+        "description": "A standing rule in the user's words, such as \"Pay with the Barclays card unless I say otherwise\".",
+        "properties": {
+          "text": {
+            "description": "The rule, as the user would say it.",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Preference",
+        "type": "object"
+      },
       "PriceDirective-Input": {
         "properties": {
           "amount": {
@@ -6151,6 +6295,16 @@
             "title": "Accounts",
             "type": "object"
           },
+          "aliases": {
+            "description": "Other names for accounts. A name belongs to one account only.",
+            "patternProperties": {
+              "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$": {
+                "$ref": "#/components/schemas/AccountAliases"
+              }
+            },
+            "title": "Aliases",
+            "type": "object"
+          },
           "budgets": {
             "patternProperties": {
               "^[a-z][a-z0-9_-]{0,63}$": {
@@ -6178,6 +6332,16 @@
             "title": "Pools",
             "type": "object"
           },
+          "preferences": {
+            "description": "Standing rules for agents, in the user's words.",
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,63}$": {
+                "$ref": "#/components/schemas/Preference"
+              }
+            },
+            "title": "Preferences",
+            "type": "object"
+          },
           "recipes": {
             "description": "Recipes defined as data, for this ledger.",
             "patternProperties": {
@@ -6198,7 +6362,7 @@
             "type": "object"
           },
           "schema_version": {
-            "default": 1,
+            "default": 2,
             "description": "The format of this file. A newer one than this service knows is refused, not guessed at.",
             "title": "Schema Version",
             "type": "integer"
@@ -6235,6 +6399,16 @@
             "title": "Accounts",
             "type": "object"
           },
+          "aliases": {
+            "description": "Other names for accounts. A name belongs to one account only.",
+            "patternProperties": {
+              "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$": {
+                "$ref": "#/components/schemas/AccountAliases"
+              }
+            },
+            "title": "Aliases",
+            "type": "object"
+          },
           "budgets": {
             "patternProperties": {
               "^[a-z][a-z0-9_-]{0,63}$": {
@@ -6262,6 +6436,16 @@
             "title": "Pools",
             "type": "object"
           },
+          "preferences": {
+            "description": "Standing rules for agents, in the user's words.",
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,63}$": {
+                "$ref": "#/components/schemas/Preference"
+              }
+            },
+            "title": "Preferences",
+            "type": "object"
+          },
           "recipes": {
             "description": "Recipes defined as data, for this ledger.",
             "patternProperties": {
@@ -6282,7 +6466,7 @@
             "type": "object"
           },
           "schema_version": {
-            "default": 1,
+            "default": 2,
             "description": "The format of this file. A newer one than this service knows is refused, not guessed at.",
             "title": "Schema Version",
             "type": "integer"
@@ -8260,7 +8444,9 @@
               "recurring",
               "budget",
               "goal",
-              "tax_mark"
+              "tax_mark",
+              "preference",
+              "aliases"
             ],
             "title": "Item",
             "type": "string"
@@ -8305,7 +8491,9 @@
               "recurring",
               "budget",
               "goal",
-              "tax_mark"
+              "tax_mark",
+              "preference",
+              "aliases"
             ],
             "title": "Item",
             "type": "string"
@@ -8574,6 +8762,15 @@
               }
             ],
             "title": "Note"
+          },
+          "open_accounts": {
+            "description": "Accounts the entry needs that are not open yet: opened first, in the same change.",
+            "items": {
+              "$ref": "#/components/schemas/NewAccount"
+            },
+            "maxItems": 10,
+            "title": "Open Accounts",
+            "type": "array"
           },
           "operation": {
             "anyOf": [
@@ -9392,6 +9589,15 @@
             "description": "Why, for the person who approves it.",
             "title": "Note"
           },
+          "open_accounts": {
+            "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.",
+            "items": {
+              "$ref": "#/components/schemas/NewAccount"
+            },
+            "maxItems": 10,
+            "title": "Open Accounts",
+            "type": "array"
+          },
           "rate": {
             "anyOf": [
               {
@@ -9845,6 +10051,15 @@
             ],
             "description": "Why, for the person who approves it.",
             "title": "Note"
+          },
+          "open_accounts": {
+            "description": "Accounts this entry needs that are not open yet, each {account, type, currencies}: they are opened in the same proposal, so the user approves both at once. Leave the date out to open them on the day of the entry.",
+            "items": {
+              "$ref": "#/components/schemas/NewAccount"
+            },
+            "maxItems": 10,
+            "title": "Open Accounts",
+            "type": "array"
           },
           "params": {
             "additionalProperties": true,
@@ -12043,6 +12258,58 @@
         ]
       }
     },
+    "/agent/preferences": {
+      "get": {
+        "description": "The user's standing rules for recording and the other names they call accounts by. Read before recording.",
+        "operationId": "preferences_agent_preferences_get",
+        "parameters": [
+          {
+            "description": "Ledger id. May be left out when there is exactly one.",
+            "in": "query",
+            "name": "ledger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ledger id. May be left out when there is exactly one.",
+              "title": "Ledger"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guidance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preferences",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/agent/proposals": {
       "get": {
         "description": "Proposals made by this client. Other clients' drafts are not shown.",
@@ -13063,7 +13330,9 @@
                 "recurring",
                 "budget",
                 "goal",
-                "tax_mark"
+                "tax_mark",
+                "preference",
+                "aliases"
               ],
               "title": "Item",
               "type": "string"
@@ -14470,6 +14739,204 @@
         "summary": "Reconcile Account",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/ledgers/{ledger_id}/aliases/{account}": {
+      "delete": {
+        "operationId": "remove_aliases_ledgers__ledger_id__aliases__account__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+              "title": "Account",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "default": "user",
+              "enum": [
+                "user",
+                "agent"
+              ],
+              "title": "X-Actor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Aliases",
+        "tags": [
+          "guidance"
+        ]
+      },
+      "put": {
+        "description": "Other names for an account (BoC, \u4e2d\u56fd\u94f6\u884c, \u767d\u91d1\u5361). A name may stand for one account only.",
+        "operationId": "set_aliases_ledgers__ledger_id__aliases__account__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "pattern": "^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Z0-9][A-Za-z0-9-]*)+$",
+              "title": "Account",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "default": "user",
+              "enum": [
+                "user",
+                "agent"
+              ],
+              "title": "X-Actor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountAliases"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Aliases",
+        "tags": [
+          "guidance"
         ]
       }
     },
@@ -17597,6 +18064,202 @@
         "summary": "Pools",
         "tags": [
           "views"
+        ]
+      }
+    },
+    "/ledgers/{ledger_id}/preferences/{preference_id}": {
+      "delete": {
+        "operationId": "remove_preference_ledgers__ledger_id__preferences__preference_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "preference_id",
+            "required": true,
+            "schema": {
+              "title": "Preference Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "default": "user",
+              "enum": [
+                "user",
+                "agent"
+              ],
+              "title": "X-Actor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Preference",
+        "tags": [
+          "guidance"
+        ]
+      },
+      "put": {
+        "description": "Add or change a standing rule for agents, such as \"Pay with the Barclays card unless I say otherwise\".",
+        "operationId": "set_preference_ledgers__ledger_id__preferences__preference_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ledger_id",
+            "required": true,
+            "schema": {
+              "title": "Ledger Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "preference_id",
+            "required": true,
+            "schema": {
+              "title": "Preference Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "default": "user",
+              "enum": [
+                "user",
+                "agent"
+              ],
+              "title": "X-Actor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Preference",
+        "tags": [
+          "guidance"
         ]
       }
     },

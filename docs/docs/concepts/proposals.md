@@ -22,6 +22,8 @@ agent ── proposes ──▶ validated by a dry run ──▶ stored as pendi
 4. You review it, with the exact postings and who proposed it, and approve or reject.
 5. Approving **re-validates against the current ledger**, then commits. Independent proposals do not invalidate each other, so one approval does not stale the rest.
 
+**An entry and the accounts it needs** are one proposal. When an expense goes to a category that does not exist yet, or a payment comes from a card not yet in the books, the agent names the new account in `open_accounts` on the same call. The service opens it first, on the day of the entry, and validates and applies the whole change atomically, so you approve both at once and never one without the other. An account that is already open, listed twice, or dated after the entry is refused with the reason.
+
 A proposal that targets an existing transaction or record (an amendment or a deletion) fails approval with `409` if that entry was modified after the proposal was made, and stays pending.
 
 A resolved proposal is kept as history. The agent can **withdraw** its own pending proposals, and can list the ones it made. Proposals are private to the client that made them, so two sessions do not see each other's drafts.

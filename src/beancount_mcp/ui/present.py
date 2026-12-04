@@ -89,6 +89,10 @@ def _profile_block(operation) -> Block:
 
         kind = operation.value.get("kind", "")
         return Block(f"{verb} the tax mark of {operation.id}", lines=[f"counts as: {kind} ({KIND_HELP.get(kind, '')})", *([f"note: {operation.value['note']}"] if operation.value.get("note") else [])])
+    if operation.item == "preference":
+        return Block(f"{verb} the standing rule {operation.id}", lines=[f"\u201c{operation.value.get('text', '')}\u201d", "Agents will follow this from now on, unless you say otherwise."])
+    if operation.item == "aliases":
+        return Block(f"{verb} other names for {operation.id}", lines=[", ".join(operation.value.get("names", [])), "Agents will take any of these names to mean this account."])
     if operation.item == "recipe":
         try:
             lines = declarative.summary(RecipeDefinition.model_validate(operation.value))

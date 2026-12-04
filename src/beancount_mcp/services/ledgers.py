@@ -132,6 +132,7 @@ class LedgerService:
         for info in accounts:
             configured = profile.accounts.get(info.name)
             info.description = configured.description if configured else None
+            info.aliases = list(profile.aliases[info.name].names) if info.name in profile.aliases else []
             allowed = configured.recipes if configured else None
             info.recipes = [r.id for r in self._registry.for_kind(info.type, allowed)]
         return accounts

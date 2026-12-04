@@ -8,6 +8,7 @@ export interface AccountInfo {
   type?: string | null
   currencies: string[]
   description?: string | null
+  aliases?: string[]
   recipes: string[]
   details: Record<string, string>
   close_date?: string | null
@@ -87,6 +88,16 @@ export function overview(input: OverviewInput): string {
   return lines.join('\n')
 }
 
+export function preferences(guidance: { preferences: Record<string, string>; aliases: Record<string, string[]> }): string {
+  const rules = Object.entries(guidance.preferences)
+  const names = Object.entries(guidance.aliases)
+  if (rules.length === 0 && names.length === 0) return 'The user has set no standing rules or other account names. When they tell you one that should hold from now on, propose it with finance_propose_setup (item preference or aliases).'
+  const lines = ['The user\'s standing rules (follow them unless the user says otherwise now):']
+  lines.push(...(rules.length === 0 ? ['  none'] : rules.map(([id, text]) => `  - ${text} (${id})`)))
+  if (names.length > 0) lines.push('Other names for accounts (any of them can be passed as the account):', ...names.map(([account, aliases]) => `  ${account}: ${aliases.join(', ')}`))
+  return lines.join('\n')
+}
+
 export function accountTypes(items: { name: string; description: string; recipes: string[] }[]): string {
   if (items.length === 0) return 'The service lists no account types.'
   return items.map((kind) => {
@@ -102,6 +113,7 @@ export function accounts(items: AccountInfo[]): string {
     const bank = Object.entries(account.details).map(([key, value]) => `${key.replace(/_/g, ' ')} ${value}`).join(', ')
     const lines = [`${account.name}${head === '' ? '' : ` (${head})`}`]
     if (account.description) lines.push(`  ${account.description}`)
+    if ((account.aliases ?? []).length > 0) lines.push(`  also called: ${(account.aliases ?? []).join(', ')}`)
     if (bank !== '') lines.push(`  ${bank}`)
     if (account.recipes.length > 0) lines.push(`  recipes: ${account.recipes.join(', ')}`)
     return lines.join('\n')

@@ -43,6 +43,13 @@ function describeOperation(operation, indent) {
     const o = /** @type {any} */ (operation);
     return [`${indent}open ${o.account}${o.type ? ` (${o.type})` : ""}`];
   }
+  if (kind === "set_profile_item") {
+    const o = /** @type {any} */ (operation);
+    if (o.value == null) return [`${indent}remove ${o.item} ${o.id}`];
+    if (o.item === "preference") return [`${indent}set standing rule ${o.id}: "${o.value.text}"`];
+    if (o.item === "aliases") return [`${indent}set other names for ${o.id}: ${(o.value.names ?? []).join(", ")}`];
+    return [`${indent}set ${o.item} ${o.id}`];
+  }
   if (kind === "close_account") return [`${indent}close ${/** @type {any} */ (operation).account}`];
   if (kind === "reconcile") {
     const o = /** @type {any} */ (operation);

@@ -54,7 +54,12 @@ A statement's page also shows its **reconciliation** against the ledger, and the
 
 ## Accounts
 
-The accounts of a ledger, with their type, currencies and bank. Click one for its page, which has two forms:
+The accounts of a ledger, with their type, currencies, bank and the other names you call them by. Above them, **What agents should know** lists your standing rules for agents ("Pay with the Rewards card unless I say otherwise"): add, change or remove them there. See [What agents should know](../concepts/preferences.md).
+
+Click an account for its page, which has three forms:
+
+**Also called.** Other names for the account, separated by commas (`BoC, 中国银行, 白金卡`). An agent takes any of them to mean this account; a name can belong to one account only.
+
 
 **Bank details.** Sort code, account number, IBAN, SWIFT/BIC, card number and expiry, and so on, shown here in full. Leave a field empty to remove it. Values are validated and normalised. Agents see the sensitive ones masked and cannot set any. See [Accounts](../concepts/accounts.md#bank-details).
 
