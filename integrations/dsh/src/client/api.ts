@@ -1,4 +1,5 @@
 import type { BeancountView } from '../types.ts'
+import type { Guidance } from '../format.ts'
 
 export interface AccountRow {
   name: string
@@ -18,7 +19,7 @@ export interface OverviewData {
   balances: { account: string; balances: Record<string, string> }[]
   due: DueItem[]
   /** The user's standing rules for agents and the other names they give accounts; absent from an older service. */
-  guidance?: { preferences: Record<string, string>; aliases: Record<string, string[]> } | null
+  guidance?: Guidance | null
   /** The tool names each group switches on, so the page can say what a group holds before it is turned on. */
   tools?: Record<'core' | 'record' | 'analysis', string[]>
 }

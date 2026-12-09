@@ -71,6 +71,7 @@ const PAIRS: { file: string; name: string }[] = [
   { file: '../src/format.ts', name: 'AccountInfo' },
   { file: '../src/format.ts', name: 'Balance' },
   { file: '../src/format.ts', name: 'DueItem' },
+  { file: '../src/format.ts', name: 'Guidance' },
 ]
 
 describe('the plugin’s copies of the service models', () => {

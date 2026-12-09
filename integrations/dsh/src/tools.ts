@@ -192,7 +192,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
         read(session, '/agent/proposals', { ledger: chosen, status: 'pending' }, signal),
         read(session, '/agent/preferences', { ledger: chosen }, signal).catch(() => null),
       ])
-      return format.overview({ ledger: chosen, accounts, due, budgets, checks, pending: (pending as unknown[]).length, groups: state.groups }) + (guidance == null ? '' : `\n${format.preferences(guidance)}`)
+      return format.overview({ ledger: chosen, accounts, due, budgets, checks, pending: (pending as unknown[]).length, groups: state.groups }) + (guidance !== null && format.hasGuidance(guidance) ? `\n${format.preferences(guidance)}` : '')
     }),
 
     textTool('core', 'finance_preferences', 'The user\'s standing rules for recording (which account to use unless told otherwise, where salary goes, how foreign purchases are paid) and the other names they call accounts by. Read before recording, and follow it.', {}, async ({ session, ledger, signal }) =>

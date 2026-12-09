@@ -21,6 +21,12 @@ export interface OpenItems { account: string; items: { link: string; opened: str
 export interface DueItem { account: string; due_date?: string | null; owed: Record<string, string>; unbilled?: Record<string, string>; autopay_from?: string | null; next_statement?: string | null }
 export interface PoolStatus { name: string; limit: Amount; used: string; available: string; unconverted?: Record<string, string> }
 export interface LedgerInfo { id: string; version: string }
+/** The user's standing instructions for agents: rules, the other names they give accounts, and the service's notice. */
+export interface Guidance {
+  preferences: Record<string, string>
+  aliases: Record<string, string[]>
+  notice?: string
+}
 export interface FinancialPosition {
   base_currency: string
   interval: 'week' | 'month'
@@ -88,7 +94,11 @@ export function overview(input: OverviewInput): string {
   return lines.join('\n')
 }
 
-export function preferences(guidance: { preferences: Record<string, string>; aliases: Record<string, string[]> }): string {
+export function hasGuidance(guidance: Guidance | null): boolean {
+  return guidance !== null && (Object.keys(guidance.preferences).length > 0 || Object.keys(guidance.aliases).length > 0)
+}
+
+export function preferences(guidance: Guidance): string {
   const rules = Object.entries(guidance.preferences)
   const names = Object.entries(guidance.aliases)
   if (rules.length === 0 && names.length === 0) return 'The user has set no standing rules or other account names. When they tell you one that should hold from now on, propose it with finance_propose_setup (item preference or aliases).'

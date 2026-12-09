@@ -6,11 +6,8 @@
  */
 import { describeChange } from '@beancount-mcp/client'
 import { FinanceError, type Finance } from './finance.ts'
-import { postingRows, type AccountInfo, type Balance, type Change, type DueItem, type FinancialPosition, type LedgerInfo } from './format.ts'
+import { postingRows, type AccountInfo, type Balance, type Change, type DueItem, type FinancialPosition, type Guidance, type LedgerInfo } from './format.ts'
 import { isGroup } from './state.ts'
-
-/** The user's standing rules and other account names, as the service gives them. */
-interface Guidance { preferences: Record<string, string>; aliases: Record<string, string[]> }
 import { CATALOGUE } from './tools.ts'
 import type { BeancountView, StateRecord } from './types.ts'
 

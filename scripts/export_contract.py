@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     contract = build_contract()
     stale = [
         name for name, content in contract.items()
-        if not (CONTRACT_DIR / name).exists() or (CONTRACT_DIR / name).read_text() != content
+        if not (CONTRACT_DIR / name).exists() or (CONTRACT_DIR / name).read_text(encoding="utf-8") != content
     ]
     if args.check:
         if stale:
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     CONTRACT_DIR.mkdir(parents=True, exist_ok=True)
     for name in stale:
-        (CONTRACT_DIR / name).write_text(contract[name])
+        (CONTRACT_DIR / name).write_text(contract[name], encoding="utf-8", newline="\n")
         print(f"wrote {CONTRACT_DIR / name}")
     return 0
 

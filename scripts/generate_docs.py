@@ -96,7 +96,7 @@ def recipes_page() -> str:
 
 
 def tools_page() -> str:
-    tools = json.loads(CONTRACT.read_text())
+    tools = json.loads(CONTRACT.read_text(encoding="utf-8"))
     lines = [
         "---",
         "title: MCP tools",
@@ -133,7 +133,7 @@ def tools_page() -> str:
 
 
 def _endpoints(agent: bool) -> str:
-    spec = json.loads(OPENAPI.read_text())
+    spec = json.loads(OPENAPI.read_text(encoding="utf-8"))
     rows: dict[str, list[tuple[str, str, str]]] = {}
     for path, methods in spec["paths"].items():
         if path.startswith("/agent") != agent:
@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="fail instead of writing when the pages are stale")
     args = parser.parse_args(argv)
     pages = build()
-    stale = [path for path, content in pages.items() if not path.exists() or path.read_text() != content]
+    stale = [path for path, content in pages.items() if not path.exists() or path.read_text(encoding="utf-8") != content]
     if args.check:
         if stale:
             print(f"stale documentation: {', '.join(path.name for path in stale)}. Run scripts/generate_docs.py", file=sys.stderr)
@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     REFERENCE.mkdir(parents=True, exist_ok=True)
     for path in stale:
-        path.write_text(pages[path])
+        path.write_text(pages[path], encoding="utf-8", newline="\n")
         print(f"wrote {path}")
     return 0
 

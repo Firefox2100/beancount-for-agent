@@ -33,7 +33,7 @@ def data_texts() -> list[str]:
     """Prose that lives in data files (the tax rates' caveats), which the extractor cannot read; the service registers it with `messages.static`."""
     found: list[str] = []
     for path in sorted(SOURCE.rglob("*.toml")):
-        for year in tomllib.loads(path.read_text()).get("years", {}).values():
+        for year in tomllib.loads(path.read_text(encoding="utf-8")).get("years", {}).values():
             found += year.get("unverified", [])
     return found
 
@@ -42,7 +42,7 @@ def extract() -> None:
     """Messages from the templates and every module that writes text for a person (`say`), plus the data files' prose."""
     with tempfile.TemporaryDirectory() as folder:
         shutil_target = Path(folder) / "data_messages.py"
-        shutil_target.write_text("".join(f"say({text!r})\n" for text in sorted(set(data_texts()))))
+        shutil_target.write_text("".join(f"say({text!r})\n" for text in sorted(set(data_texts()))), encoding="utf-8", newline="\n")
         babel("extract", "-F", "babel.cfg", *KEYWORDS, "--no-location", "--sort-output", "-o", str(POT), str(SOURCE), folder)
     for language in LANGUAGES:
         target = LOCALE / language / "LC_MESSAGES" / "messages.po"

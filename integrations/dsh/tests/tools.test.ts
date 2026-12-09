@@ -105,8 +105,20 @@ describe('the finance tools', () => {
   })
 
   it('says how to keep a rule when there are none yet, and still orients when the service is older', async () => {
-    const { run } = await setup({ 'GET /agent/preferences': { body: { preferences: {}, aliases: {} } } })
+    const { run } = await setup({
+      'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] },
+      'GET /agent/accounts': { body: [] },
+      'GET /agent/due': { body: [] },
+      'GET /agent/budgets': { body: [] },
+      'GET /agent/checks': { body: [] },
+      'GET /agent/proposals': { body: [] },
+      'GET /agent/preferences': { body: { preferences: {}, aliases: {} } },
+    })
     expect(await run('finance_preferences')).toContain('finance_propose_setup (item preference or aliases)')
+    const overview = await run('finance_overview')
+    expect(overview).toContain('Ledger personal')
+    // Nothing to follow yet, so the overview says nothing about rules: it is the paid-for-every-turn call.
+    expect(overview).not.toContain('standing rules')
   })
 
   it('opens the accounts an entry needs in the same proposal', async () => {

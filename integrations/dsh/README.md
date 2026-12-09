@@ -40,6 +40,10 @@ service's `/agent/*` HTTP surface directly, with no MCP server to configure.
 DSH is a public beta that breaks between patch releases. `scripts/dsh-compat.mjs` lists the tested releases and the
 accepted range; run `pnpm sync:dsh` after editing it. A range says what the package installs on, not what it was tested on.
 
+The `@deepseek-ai/*` packages this plugin builds against pin `zod` to an exact version, so the plugin's own `zod` must
+stay on that version too: a second zod instance in one type graph is not structurally compatible, and a bump then makes
+`tsc` fail while nothing changes at run time. `pnpm --filter dsh-beancount typecheck` catches it.
+
 ## Development
 
 `pnpm test` runs the unit tests against a stub service. `scripts/dev.sh start` runs a `beancount-dev` profile (in its own DSH home, `~/workspace/dsh-dev-home` unless `DSH_HOME` says otherwise) on port
