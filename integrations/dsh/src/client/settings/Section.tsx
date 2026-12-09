@@ -27,6 +27,12 @@ export function Section(props: SectionProps) {
     : credential.configured
       ? `${t('tokenSet')}${credential.source === undefined ? '' : ` (${t('tokenSource', { source: credential.source })})`}`
       : t('tokenUnset')
+  const approval = state.approvalCredential
+  const approvalState = approval === undefined
+    ? t('tokenChecking')
+    : approval.configured
+      ? `${t('tokenSet')}${approval.source === undefined ? '' : ` (${t('tokenSource', { source: approval.source })})`}`
+      : t('tokenUnset')
   return (
     <div className={css.section} data-testid="beancount-settings">
       <h2 className={css.title}>{t('settingsTitle')}</h2>
@@ -39,6 +45,14 @@ export function Section(props: SectionProps) {
           <SecretField id="beancount-token-value" label={t('token')} hint={t('tokenHelp')} stateLabel={tokenState} text={state.token.text} configured={credential?.configured === true} disabled={locked} onEdit={(text) => { props.edit('token', text) }} />
           <div className={css.inline}><Button disabled={locked || credential?.configured !== true} onClick={() => { setBusy(true); void props.removeToken().finally(() => { setBusy(false) }) }}>{t('tokenRemove')}</Button>{readOnly && <span className={css.muted} role="status">{t('tokenReadOnly')}</span>}</div>
           {state.tokenError !== undefined && <p className={css.error} role="alert">{state.tokenError}</p>}
+        </section>
+        <section className={css.settingsCard}>
+          <h3>{t('approvalKey')}</h3>
+          <p className={css.muted}>{t('approvalHelp')}</p>
+          <label className={css.field}>{t('approvalName')}<input className={css.input} value={state.approvalTokenRef.text} disabled={!state.writable} onChange={(event) => { props.edit('approvalTokenRef', event.target.value) }} /></label>
+          <SecretField id="beancount-approval-value" label={t('approvalKey')} hint={t('approvalHelp')} stateLabel={approvalState} text={state.approval.text} configured={approval?.configured === true} disabled={locked} onEdit={(text) => { props.edit('approval', text) }} />
+          <div className={css.inline}><Button disabled={locked || approval?.configured !== true} onClick={() => { setBusy(true); void props.removeApproval().finally(() => { setBusy(false) }) }}>{t('approvalRemove')}</Button></div>
+          {state.approvalError !== undefined && <p className={css.error} role="alert">{state.approvalError}</p>}
         </section>
         <section className={css.settingsCard}>
           <h3>{t('requestBehaviour')}</h3>

@@ -110,6 +110,8 @@ export interface ConnectionStatus {
   status?: number | null
   ledgers?: string[]
   credential: { configured: boolean; writable: boolean; source?: string }
+  /** Whether the approval token is stored; only needed when the service asks for one. */
+  approval?: { configured: boolean; writable: boolean; source?: string }
   reference?: ReferenceRateStatus
 }
 

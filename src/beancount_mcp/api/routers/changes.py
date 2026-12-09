@@ -41,27 +41,27 @@ async def get_change(ledger_id: str, change_id: str, service: ChangeServiceDep) 
 
 @router.put("/{change_id}")
 async def amend_change(
-    ledger_id: str, change_id: str, request: AmendChangeRequest, service: ChangeServiceDep
+    ledger_id: str, change_id: str, request: AmendChangeRequest, service: ChangeServiceDep, caller: CallerDep
 ) -> PendingChange:
-    return await service.amend(ledger_id, change_id, request.operation)
+    return await service.amend(ledger_id, change_id, request.operation, caller)
 
 
 @router.post("/{change_id}/approve")
 async def approve_change(
-    ledger_id: str, change_id: str, request: ResolveChangeRequest, service: ChangeServiceDep
+    ledger_id: str, change_id: str, request: ResolveChangeRequest, service: ChangeServiceDep, caller: CallerDep
 ) -> PendingChange:
-    return await service.approve(ledger_id, change_id, request.note)
+    return await service.approve(ledger_id, change_id, request.note, caller)
 
 
 @router.post("/{change_id}/reject")
 async def reject_change(
-    ledger_id: str, change_id: str, request: ResolveChangeRequest, service: ChangeServiceDep
+    ledger_id: str, change_id: str, request: ResolveChangeRequest, service: ChangeServiceDep, caller: CallerDep
 ) -> PendingChange:
-    return await service.reject(ledger_id, change_id, request.note)
+    return await service.reject(ledger_id, change_id, request.note, caller)
 
 
 @router.post("/{change_id}/withdraw")
 async def withdraw_change(
-    ledger_id: str, change_id: str, request: ResolveChangeRequest, service: ChangeServiceDep
+    ledger_id: str, change_id: str, request: ResolveChangeRequest, service: ChangeServiceDep, caller: CallerDep
 ) -> PendingChange:
-    return await service.withdraw(ledger_id, change_id, request.note)
+    return await service.withdraw(ledger_id, change_id, request.note, caller)

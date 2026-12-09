@@ -18,9 +18,15 @@ class ChangeStatus(StrEnum):
 
 
 class Caller(BaseModel):
-    """Who is making a request. Declared by the client, not authenticated."""
+    """Who is making a request.
 
-    actor: Literal["user", "agent"] = "user"
+    The actor is declared by the client, so the server decides what that declaration may do: an "agent" may propose,
+    amend and withdraw its own proposals but never approve one, and a request may call itself "user" only when it
+    carries the approval token (see `BEANCOUNT_MCP_APPROVAL_TOKEN`) if one is configured. Nothing defaults to "user":
+    a caller that says nothing is treated as a program.
+    """
+
+    actor: Literal["user", "agent"]
     client_id: str | None = None
     session_id: str | None = None
 
@@ -62,6 +68,14 @@ class PendingChange(BaseModel):
     target_fingerprint: str | None = None
     source: ActionRequest | None = None
     provenance: Provenance | None = None
+    phase: Literal["proposed", "applying"] = Field(
+        default="proposed",
+        description="`applying` while a person's approval is being written to the ledger: a change left in that phase by a crash is settled on the next read instead of being applied twice.",
+    )
+    before_version: str | None = Field(
+        default=None,
+        description="The ledger version the approval started from, so an interrupted approval can tell whether the ledger was written.",
+    )
 
 
 class NewAccount(BaseModel):

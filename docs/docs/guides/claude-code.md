@@ -32,6 +32,7 @@ The plugin has three options, set once:
 | --- | --- |
 | `url` | Where the service listens, for example `http://127.0.0.1:8421`. |
 | `api_token` | The service token. It is a *sensitive* option, stored outside the settings files. |
+| `approval_token` | Only when the service was started with `BEANCOUNT_MCP_APPROVAL_TOKEN`: its value, so that approving from Claude still counts as you. *Sensitive* too. |
 | `tool_groups` | Which groups of tools Claude is offered: `all` (the default), or names separated by commas from `planning`, `statements`, `receipts` and `setup`. The `core` group is always on. |
 
 Set them with `/plugin configure beancount@beancount-mcp` in Claude Code, or from a terminal:

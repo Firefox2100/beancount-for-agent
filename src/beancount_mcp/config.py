@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     mcp_request_approval: bool = True
     agent_approval_required: bool = True
     auth_token: SecretStr | None = None
+    approval_token: SecretStr | None = Field(
+        default=None,
+        description=(
+            "A second secret that a request must present in X-Approval-Token to speak as the user. Set it when agents "
+            "hold the bearer token: without it the bearer token alone is enough to approve what an agent proposed."
+        ),
+    )
     oidc_enabled: bool = False
     public_url: str | None = None
     oidc_config_url: str | None = None
@@ -46,7 +53,7 @@ class Settings(BaseSettings):
     reference_rates_fresh_hours: int = 24
     reference_rates_stale_hours: int = 12
 
-    @field_validator("auth_token", mode="after")
+    @field_validator("auth_token", "approval_token", mode="after")
     @classmethod
     def _blank_means_unset(cls, value: SecretStr | None) -> SecretStr | None:
         return value if value is not None and value.get_secret_value().strip() else None

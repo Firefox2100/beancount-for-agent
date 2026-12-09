@@ -6,10 +6,32 @@ from beancount_mcp.config import Settings
 from beancount_mcp.models import Layout
 
 
+@pytest.fixture(autouse=True)
+def _the_suite_is_the_person(monkeypatch):
+    """Every client the suite builds speaks as the person unless it says otherwise.
+
+    The service treats a request that names no actor as a program, and most fixtures open accounts and approve
+    proposals directly. A test that needs to be a program passes `headers={"X-Actor": "agent"}` and wins, because
+    the caller's own headers are merged last.
+    """
+    original = TestClient.__init__
+
+    def build(self, *args, **kwargs):
+        headers = {"X-Actor": "user", **(kwargs.get("headers") or {})}
+        kwargs["headers"] = headers
+        original(self, *args, **kwargs)
+
+    monkeypatch.setattr(TestClient, "__init__", build)
+
+
 @pytest.fixture
 def make_client(tmp_path):
     def build(layout: Layout = Layout.YEARLY) -> TestClient:
-        return TestClient(create_app(Settings(data_dir=tmp_path / "data", layout=layout)))
+        # The suite acts as the person at the page unless a test says otherwise; a request that names no actor is
+        # treated as a program by the service, and many fixtures open accounts and approve proposals directly.
+        return TestClient(
+            create_app(Settings(data_dir=tmp_path / "data", layout=layout)), headers={"X-Actor": "user"}
+        )
 
     return build
 

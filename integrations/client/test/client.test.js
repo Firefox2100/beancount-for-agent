@@ -150,3 +150,16 @@ test("a standing rule, account names and a grouped opening read plainly in revie
   ] }));
   assert.ok(grouped.indexOf("open Expenses:Gifts") < grouped.indexOf("add: 2026-12-01 Wise"));
 });
+
+test("an approval token travels only on a request that says it is the person", async () => {
+  const { calls, fakeFetch } = stub({ "GET /ledgers": { body: [{ id: "main" }] } });
+  const user = createClient({ baseUrl: "http://s", approvalToken: "open-sesame", fetch: fakeFetch });
+  await user.ledgers();
+  assert.equal(calls[0].headers["x-approval-token"], "open-sesame");
+  const agent = createClient({ baseUrl: "http://s", actor: "agent", approvalToken: "open-sesame", fetch: fakeFetch });
+  await agent.ledgers();
+  assert.equal(calls[1].headers["x-approval-token"], undefined);
+  const plain = createClient({ baseUrl: "http://s", fetch: fakeFetch });
+  await plain.ledgers();
+  assert.equal(calls[2].headers["x-approval-token"], undefined);
+});

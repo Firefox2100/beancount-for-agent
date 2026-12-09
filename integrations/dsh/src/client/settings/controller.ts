@@ -16,6 +16,7 @@ import {
 export interface BeancountSettings {
   baseUrl?: string
   tokenRef?: string
+  approvalTokenRef?: string
   timeoutMs?: number
   guard?: boolean
   guardPaths?: string[]
@@ -26,15 +27,20 @@ export type TestResult = { kind: 'ok'; ledgers: string[] } | { kind: 'failed'; m
 export interface SettingsState extends FormShell {
   baseUrl: FieldState
   tokenRef: FieldState
+  approvalTokenRef: FieldState
   timeoutMs: FieldState
   guard: boolean
   guardPaths: FieldState
   /** The staged token text; a stored token never leaves the host, so a draft starts blank. */
   token: FieldState
+  /** The same for the approval token, which only matters when the service asks for one. */
+  approval: FieldState
   /** What the credential store says, never the value; absent until read. */
   credential: ConnectionStatus['credential'] | undefined
+  approvalCredential: ConnectionStatus['approval'] | undefined
   reference: ConnectionStatus['reference'] | undefined
   tokenError?: string
+  approvalError?: string
   testing: boolean
   test?: TestResult
 }
@@ -51,6 +57,7 @@ export interface SettingsFace extends SettingsActions {
   hooks: { settings: SnapshotSource<SettingsState> }
   setGuard(on: boolean): void
   removeToken(): Promise<boolean>
+  removeApproval(): Promise<boolean>
   test(): Promise<void>
 }
 
@@ -77,8 +84,10 @@ export class SettingsController {
   private readonly leave: () => void
   private abort = new AbortController()
   private credential: SettingsState['credential']
+  private approvalCredential: SettingsState['approvalCredential']
   private reference: SettingsState['reference']
   private tokenError: string | undefined
+  private approvalError: string | undefined
   private testing = false
   private tested: TestResult | undefined
   private running = false
@@ -86,8 +95,11 @@ export class SettingsController {
   constructor(scope: Scope<BeancountSettings>) {
     this.form = new FormModel(
       scope,
-      [guardField, pathsField, textField('baseUrl'), textField('tokenRef'), numberField('timeoutMs')],
-      [{ field: 'token', write: (text: string) => this.writeToken(text) }],
+      [guardField, pathsField, textField('baseUrl'), textField('tokenRef'), textField('approvalTokenRef'), numberField('timeoutMs')],
+      [
+        { field: 'token', write: (text: string) => this.writeCredential('token', text) },
+        { field: 'approval', write: (text: string) => this.writeCredential('approval', text) },
+      ],
     )
     this.store = new Store(this.projection())
     this.leave = scope.subscribe(() => { this.store.set(this.projection()) })
@@ -110,14 +122,18 @@ export class SettingsController {
       ...this.form.shell(),
       baseUrl: this.form.field('baseUrl'),
       tokenRef: this.form.field('tokenRef'),
+      approvalTokenRef: this.form.field('approvalTokenRef'),
       timeoutMs: this.form.field('timeoutMs'),
       guard: this.form.field('guard').text !== 'false',
       guardPaths: this.form.field('guardPaths'),
       token: this.form.field('token'),
+      approval: this.form.field('approval'),
       credential: this.credential,
+      approvalCredential: this.approvalCredential,
       reference: this.reference,
       testing: this.testing,
       ...this.tokenError === undefined ? {} : { tokenError: this.tokenError },
+      ...this.approvalError === undefined ? {} : { approvalError: this.approvalError },
       ...this.tested === undefined ? {} : { test: this.tested },
     }
   }
@@ -126,19 +142,24 @@ export class SettingsController {
     try {
       const status = await getJson<ConnectionStatus>('/status', this.abort.signal)
       this.credential = status.credential
+      this.approvalCredential = status.approval
       this.reference = status.reference
     } catch { /* the next read tries again */ }
     this.store.set(this.projection())
   }
 
-  private async writeToken(value: string): Promise<boolean> {
-    this.tokenError = undefined
+  /** One secret at a time: `which` says whether this is the service token or the approval token. */
+  private async writeCredential(which: 'token' | 'approval', value: string): Promise<boolean> {
+    if (which === 'approval') this.approvalError = undefined
+    else this.tokenError = undefined
     let stored = false
     try {
-      await postJson('/credential', { value })
+      await postJson('/credential', { value, which })
       stored = true
     } catch (error) {
-      this.tokenError = error instanceof Error ? error.message : String(error)
+      const message = error instanceof Error ? error.message : String(error)
+      if (which === 'approval') this.approvalError = message
+      else this.tokenError = message
     }
     await this.read()
     return stored
@@ -170,7 +191,8 @@ export class SettingsController {
         this.store.set(this.projection())
       },
       setGuard: (on) => { this.form.edit('guard', on ? 'true' : 'false'); this.store.set(this.projection()) },
-      removeToken: () => this.writeToken(''),
+      removeToken: () => this.writeCredential('token', ''),
+      removeApproval: () => this.writeCredential('approval', ''),
       test: () => this.test(),
     }
   }

@@ -30,15 +30,22 @@ export class Finance {
   constructor(
     private readonly settings: () => Settings,
     private readonly token: () => Promise<string | undefined>,
+    /**
+     * Only needed when the service was started with an approval token. Resolved per call like the bearer token, and
+     * sent only on a request that says it is the person, because that is the only one the service asks it from.
+     */
+    private readonly approval: () => Promise<string | undefined> = async () => undefined,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
   async call<T>(caller: Caller, method: string, path: string, options: CallOptions = {}): Promise<T> {
     const settings = this.settings()
     const token = await this.token()
+    const approval = caller.actor === 'user' ? await this.approval() : undefined
     const client = createClient({
       baseUrl: settings.baseUrl,
       ...(token === undefined ? {} : { token }),
+      ...(approval === undefined ? {} : { approvalToken: approval }),
       actor: caller.actor,
       clientId: caller.actor === 'agent' ? 'dsh' : 'dsh-ui',
       ...(caller.actor === 'agent' ? { sessionId: caller.session } : {}),

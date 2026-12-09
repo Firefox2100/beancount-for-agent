@@ -87,6 +87,26 @@ def briefed(function):
     return wrapper
 
 
+def evaluate_expression(expression: str) -> dict:
+    """The value of a formula, in the shape both transports report it.
+
+    `calc` knows only arithmetic; turning its refusal into the service's error lives here so the HTTP router and the
+    MCP server share one answer instead of importing each other's helpers.
+    """
+    from beancount_mcp.calc import CalcError, evaluate
+
+    try:
+        result = evaluate(expression)
+    except CalcError as error:
+        raise RecipeError(str(error)) from error
+    return {
+        "expression": result.expression,
+        "value": format(result.value, "f"),
+        "exact": format(result.exact.normalize(), "f"),
+        "places": result.places,
+    }
+
+
 class AgentService:
     def __init__(
         self,
@@ -190,7 +210,7 @@ class AgentService:
         contents it generated from the stored proposal.
         """
         ledger_id = await self.check_approval_request(ledger, change_id, caller, bind_session)
-        return brief(await self._changes.approve(ledger_id, change_id, None), True)
+        return brief(await self._changes.approve(ledger_id, change_id, None, caller, elicited=True), True)
 
     async def recipes(self, ledger: str | None, account: str) -> list[RecipeInfo]:
         ledger_id = await self.resolve_ledger(ledger)
@@ -534,8 +554,8 @@ class AgentService:
         return [c for c in changes if c.caller.client_id == caller.client_id]
 
     @briefed
-    async def withdraw(self, ledger: str | None, change_id: str, note: str | None) -> PendingChange:
-        return await self._changes.withdraw(await self.resolve_ledger(ledger), change_id, note)
+    async def withdraw(self, ledger: str | None, change_id: str, note: str | None, caller: Caller) -> PendingChange:
+        return await self._changes.withdraw(await self.resolve_ledger(ledger), change_id, note, caller)
 
     @briefed
     async def reconcile(

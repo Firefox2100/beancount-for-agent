@@ -78,6 +78,12 @@ for (const [label, input] of [
   ["the environment", { command: "echo $BEANCOUNT_MCP_AUTH_TOKEN" }],
   ["a plugin option", { command: "env | grep CLAUDE_PLUGIN_OPTION" }],
   ["a grep inside a ledger", { command: "grep Expenses /home/x/ledger/main.beancount" }],
+  ["the settings file the token is documented to live in", { command: "cat /srv/app/.env" }],
+  ["a settings file for one environment", { command: "cat /srv/app/.env.production" }],
+  ["a directory settings file", { command: "cat /srv/app/.envrc" }],
+  ["the environment, printed", { command: "printenv BEANCOUNT_MCP_AUTH_TOKEN" }],
+  ["the PowerShell environment provider", { command: "Get-ChildItem Env:" }],
+  ["the process environment on Linux", { command: "cat /proc/self/environ" }],
 ]) {
   test(`guard refuses ${label}`, async () => {
     const result = await guard(input);
@@ -94,11 +100,14 @@ test("file tools are judged by their path, not by the text they carry", async ()
   assert.match((await guard({ file_path: ledgerFile, content: "x" }, {}, "Write")).stdout, /deny/);
   assert.match((await guard({ pattern: "x", path: "/srv/data/main/.sidecar" }, {}, "Grep")).stdout, /deny/);
   assert.match((await guard({ pattern: "**/*.beancount" }, {}, "Glob")).stdout, /deny/);
+  assert.match((await guard({ file_path: "/srv/app/.env" }, {}, "Read")).stdout, /deny/);
   // Source code that merely mentions ledger files, or lives in the service's package folder, is fine.
   const mention = { file_path: "/work/src/beancount_mcp/ledger/edit.py", new_string: "main.beancount .sidecar" };
   assert.equal((await guard(mention, {}, "Edit")).stdout, "");
   assert.equal((await guard({ pattern: "main.beancount", path: "/work/src" }, {}, "Grep")).stdout, "");
   assert.equal((await guard({ command: "ls /work/src/beancount_mcp" })).stdout, "");
+  // A word that merely contains "env" is not the settings file.
+  assert.equal((await guard({ file_path: "/work/docs/environment.md" }, {}, "Read")).stdout, "");
 });
 
 test("guard refuses configured extra paths and lets ordinary work through", async () => {

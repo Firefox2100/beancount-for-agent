@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field
 from beancount_mcp.models.changes import NewAccount
 from beancount_mcp.models.guidance import Guidance
 from beancount_mcp.models.operations import ProfileItemKind
-from beancount_mcp.api.deps import AgentServiceDep
+from beancount_mcp.api.deps import AgentServiceDep, CallerDep
+from beancount_mcp.services.agent import evaluate_expression
+from beancount_mcp.tool_groups import TOOL_GROUPS
 from beancount_mcp.models import (
     Operation,
     AccountBalance,
@@ -281,7 +283,7 @@ async def tax_summary(agent: AgentServiceDep, ledger: LedgerQuery = None, year: 
 @router.get("/calculate")
 async def calculate(expression: str) -> dict:
     """Work out a formula exactly (+ - * / and brackets, numbers only). Use it instead of adding up by hand."""
-    return _evaluate(expression)
+    return evaluate_expression(expression)
 
 
 @router.get("/goals")
@@ -364,7 +366,6 @@ async def preview_recipe(request: RecipePreview, agent: AgentServiceDep) -> Oper
 async def capabilities(agent: AgentServiceDep) -> dict:
     """What this deployment lets an agent do beyond the basics, so a plugin shows only the tools that can work."""
     access = agent.receipt_access
-    from beancount_mcp.mcp_server.server import TOOL_GROUPS
 
     return {"receipts": {"text": access.text, "images": access.images}, "tool_groups": {name: sorted(tools) for name, tools in TOOL_GROUPS.items()}}
 
@@ -408,8 +409,8 @@ async def proposals(
 
 
 @router.post("/proposals/{change_id}/withdraw")
-async def withdraw(change_id: str, request: WithdrawRequest, agent: AgentServiceDep) -> AgentProposal:
-    return await agent.withdraw(request.ledger, change_id, request.note)
+async def withdraw(change_id: str, request: WithdrawRequest, agent: AgentServiceDep, caller: CallerDep) -> AgentProposal:
+    return await agent.withdraw(request.ledger, change_id, request.note, caller)
 
 
 @router.post("/expenses", status_code=201)
@@ -551,11 +552,5 @@ async def delete_transaction(
 
 
 def _evaluate(expression: str) -> dict:
-    from beancount_mcp.calc import CalcError, evaluate
-    from beancount_mcp.ledger.errors import RecipeError
-
-    try:
-        result = evaluate(expression)
-    except CalcError as error:
-        raise RecipeError(str(error)) from error
-    return {"expression": result.expression, "value": format(result.value, "f"), "exact": format(result.exact.normalize(), "f"), "places": result.places}
+    """Kept for callers that imported it before the helper moved into the service layer."""
+    return evaluate_expression(expression)

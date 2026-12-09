@@ -5,7 +5,7 @@ import { stubService } from './helpers.ts'
 let service: Awaited<ReturnType<typeof stubService>> | undefined
 afterEach(async () => { await service?.close(); service = undefined })
 
-const settings = (baseUrl: string) => () => ({ baseUrl, tokenRef: 'T', timeoutMs: 2000, guard: true, guardPaths: [] })
+const settings = (baseUrl: string) => () => ({ baseUrl, tokenRef: 'T', approvalTokenRef: 'A', timeoutMs: 2000, guard: true, guardPaths: [] })
 
 describe('Finance', () => {
   it('sends the token, identifies the model as an agent in its session, and the dock as the user', async () => {
@@ -20,6 +20,16 @@ describe('Finance', () => {
     expect(agent?.headers['x-client-id']).toBe('dsh')
     expect(user?.headers['x-actor']).toBe('user')
     expect(user?.headers['x-client-id']).toBe('dsh-ui')
+  })
+
+  it('sends the approval token only on the calls that speak as the person', async () => {
+    service = await stubService({ 'GET /agent/ledgers': { body: [] }, 'GET /ledgers': { body: [] } })
+    const finance = new Finance(settings(service.url), async () => 's3cret', async () => 'open-sesame')
+    await finance.agent('session-1', 'GET', '/agent/ledgers')
+    await finance.user('GET', '/ledgers')
+    const [agent, user] = service.requests
+    expect(agent?.headers['x-approval-token']).toBeUndefined()
+    expect(user?.headers['x-approval-token']).toBe('open-sesame')
   })
 
   it('resolves the token on every call, so a rotated one reaches the next request', async () => {

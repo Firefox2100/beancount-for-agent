@@ -29,9 +29,9 @@ export interface RouteDeps {
   finance: Finance
   session(id: string): SessionHandle | undefined
   credential: {
-    status(): Promise<CredentialStatus>
-    set(value: string): Promise<void>
-    unset(): Promise<void>
+    status(which?: 'token' | 'approval'): Promise<CredentialStatus>
+    set(value: string, which?: 'token' | 'approval'): Promise<void>
+    unset(which?: 'token' | 'approval'): Promise<void>
   }
   /** The tools this deployment actually offers, so the page never lists one the service cannot do. */
   tools?: Record<'core' | 'record' | 'analysis', readonly string[]>
@@ -197,12 +197,13 @@ export function createRoutes(deps: RouteDeps): Route[] {
 
     route('/status', ['GET'], async () => {
       const credential = await deps.credential.status()
+      const approval = await deps.credential.status('approval')
       try {
         const ledgers = await finance.user<LedgerInfo[]>('GET', '/agent/ledgers')
         const reference = await finance.user<FinancialPosition['valuation']>('GET', '/agent/reference-rates/status').catch(() => undefined)
-        return json({ ok: true, ledgers: ledgers.map(item => item.id), credential, ...(reference === undefined ? {} : { reference }) })
+        return json({ ok: true, ledgers: ledgers.map(item => item.id), credential, approval, ...(reference === undefined ? {} : { reference }) })
       } catch (error) {
-        return json({ ok: false, message: error instanceof Error ? error.message : String(error), status: error instanceof FinanceError ? error.status ?? null : null, credential })
+        return json({ ok: false, message: error instanceof Error ? error.message : String(error), status: error instanceof FinanceError ? error.status ?? null : null, credential, approval })
       }
     }),
 
@@ -214,10 +215,11 @@ export function createRoutes(deps: RouteDeps): Route[] {
     route('/credential', ['GET', 'POST'], async (request) => {
       if (request.method === 'GET') return json(await deps.credential.status())
       const values = await body(request)
+      const which = values.which === 'approval' ? 'approval' : 'token'
       const value = typeof values.value === 'string' ? values.value.trim() : ''
-      if (value === '') await deps.credential.unset()
-      else await deps.credential.set(value)
-      return json(await deps.credential.status())
+      if (value === '') await deps.credential.unset(which)
+      else await deps.credential.set(value, which)
+      return json(await deps.credential.status(which))
     }),
   ]
 }

@@ -47,9 +47,13 @@ function parseSkill(source: string): { name: string; description: string; body: 
 
 export async function apply(ctx: Context, config: Accessors): Promise<void> {
   const settings = () => settingsOf(config)
-  const ref = () => credentialRef(settings().tokenRef)
+  const ref = (which: 'token' | 'approval' = 'token') =>
+    credentialRef(which === 'approval' ? settings().approvalTokenRef : settings().tokenRef)
   const token = async () => (await ctx.get('credentials')?.resolve(ref()))?.value
-  const finance = new Finance(settings, token)
+  // A service started with BEANCOUNT_MCP_APPROVAL_TOKEN refuses a request that speaks as the person without it, so
+  // the dock's approve call needs this one too. Resolved per call, never held.
+  const approval = async () => (await ctx.get('credentials')?.resolve(ref('approval')))?.value
+  const finance = new Finance(settings, token, approval)
 
   // The ledger and the tool groups are this plugin's own data, so they live in its storage domain. Only the turn
   // counter is projected from the session log, because that is derived from events the session already has.
@@ -185,19 +189,19 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
   })
 
   const credential = {
-    async status(): Promise<CredentialStatus> {
+    async status(which: 'token' | 'approval' = 'token'): Promise<CredentialStatus> {
       const credentials = ctx.get('credentials')
       if (credentials === undefined) return { configured: false, writable: false }
-      const info = await credentials.describe(ref())
+      const info = await credentials.describe(ref(which))
       return { configured: info.configured, writable: info.writable, ...(info.source === undefined ? {} : { source: info.source }) }
     },
-    async set(value: string): Promise<void> {
+    async set(value: string, which: 'token' | 'approval' = 'token'): Promise<void> {
       const credentials = ctx.get('credentials')
       if (credentials === undefined) throw new Error('this profile has no credential store')
-      await credentials.set(ref(), value)
+      await credentials.set(ref(which), value)
     },
-    async unset(): Promise<void> {
-      await ctx.get('credentials')?.unset(ref())
+    async unset(which: 'token' | 'approval' = 'token'): Promise<void> {
+      await ctx.get('credentials')?.unset(ref(which))
     },
   }
 

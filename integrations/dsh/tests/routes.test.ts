@@ -19,9 +19,9 @@ const position = {
   allocation: [], valuation: { provider: 'frankfurter', enabled: true, state: 'fresh', covered_currencies: [], missing_currencies: [] },
 }
 
-async function setup(routes: Parameters<typeof stubService>[0]) {
+async function setup(routes: Parameters<typeof stubService>[0], hooks: { onCredential?: (which: 'token' | 'approval') => void } = {}) {
   service = await stubService(routes)
-  const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
+  const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', approvalTokenRef: 'A', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
   let state: BeancountView = { ...defaultLedgerState(), turns: 0 }
   const updates: StateRecord[] = []
   const handle: SessionHandle = {
@@ -31,12 +31,24 @@ async function setup(routes: Parameters<typeof stubService>[0]) {
       state = { ...applyChange(state, change), turns: state.turns }
     },
   }
-  const credential = { stored: false as boolean }
-  const status = async (): Promise<CredentialStatus> => ({ configured: credential.stored, writable: true })
+  const credential = { stored: false, approval: false }
+  const status = async (which: 'token' | 'approval' = 'token'): Promise<CredentialStatus> =>
+    which === 'approval' ? { configured: credential.approval, writable: true } : { configured: credential.stored, writable: true }
   const routes_ = createRoutes({
     finance,
     session: id => (id === 's1' ? handle : undefined),
-    credential: { status, set: async () => { credential.stored = true }, unset: async () => { credential.stored = false } },
+    credential: {
+      status,
+      set: async (_value: string, which: 'token' | 'approval' = 'token') => {
+        hooks.onCredential?.(which)
+        if (which === 'approval') credential.approval = true
+        else credential.stored = true
+      },
+      unset: async (which: 'token' | 'approval' = 'token') => {
+        if (which === 'approval') credential.approval = false
+        else credential.stored = false
+      },
+    },
   })
   const call = async (path: string, init?: { method?: string; body?: unknown }) => {
     const route = routes_.find(item => item.path === path.split('?')[0])
@@ -219,7 +231,12 @@ describe('dock routes', () => {
 
   it('say whether the service answers and accepts the token, without raising an error', async () => {
     const { call } = await setup({ 'GET /agent/ledgers': { body: [{ id: 'personal', version: 'v' }] } })
-    expect((await call('/status')).body).toEqual({ ok: true, ledgers: ['personal'], credential: { configured: false, writable: true } })
+    expect((await call('/status')).body).toEqual({
+      ok: true,
+      ledgers: ['personal'],
+      credential: { configured: false, writable: true },
+      approval: { configured: false, writable: true },
+    })
     const refused = await setup({ 'GET /agent/ledgers': { status: 401, body: { detail: 'missing or invalid bearer token' } } })
     const answer = await refused.call('/status')
     expect(answer.status).toBe(200)
@@ -244,5 +261,14 @@ describe('dock routes', () => {
     expect(saved.body).toEqual({ configured: true, writable: true })
     expect(JSON.stringify(saved.body)).not.toContain('secret-token')
     expect((await call('/credential', { method: 'POST', body: { value: '' } })).body.configured).toBe(false)
+  })
+
+  it('stores the approval token under its own name, and only when asked to', async () => {
+    const stored: ('token' | 'approval')[] = []
+    const { call } = await setup({}, { onCredential: which => { stored.push(which) } })
+    await call('/credential', { method: 'POST', body: { value: 'open-sesame', which: 'approval' } })
+    await call('/credential', { method: 'POST', body: { value: 'service', which: 'token' } })
+    await call('/credential', { method: 'POST', body: { value: 'default' } })
+    expect(stored).toEqual(['approval', 'token', 'token'])
   })
 })

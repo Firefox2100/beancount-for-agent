@@ -31,6 +31,7 @@ service's `/agent/*` HTTP surface directly, with no MCP server to configure.
 |---|---|---|
 | `baseUrl` | `http://127.0.0.1:8421` | Where the service listens. |
 | `tokenRef` | `BEANCOUNT_MCP_AUTH_TOKEN` | Name of the credential holding the service token. The value lives in DSH's credential store, never in the profile. |
+| `approvalTokenRef` | `BEANCOUNT_MCP_APPROVAL_TOKEN` | Name of the credential holding the approval token. Only needed when the service was started with `BEANCOUNT_MCP_APPROVAL_TOKEN`: the page's approve calls then carry it, because they speak as you. |
 | `timeoutMs` | `15000` | Per request. |
 | `guard` | `true` | Refuse tool calls that reach the ledger or the credentials. |
 | `guardPaths` | none | Folders to protect: everything inside them is refused, and nothing that merely shares their name. |

@@ -39,6 +39,13 @@ const token =
   process.env.CLAUDE_PLUGIN_OPTION_API_TOKEN ||
   tokenFromFile(process.env.BEANCOUNT_MCP_TOKEN_FILE || join(homedir(), ".config", "beancount-mcp", "token"));
 
+/**
+ * Only needed when the service was started with BEANCOUNT_MCP_APPROVAL_TOKEN: then a request that says it is the
+ * person must carry it too, and every command here speaks as the person.
+ */
+const approvalToken =
+  process.env.BEANCOUNT_MCP_APPROVAL_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_APPROVAL_TOKEN || "";
+
 /** The service's own words for a refusal, whether it answered with `{detail}` or with plain text. */
 function reason(text) {
   try {
@@ -55,6 +62,7 @@ function reason(text) {
 export async function request(method, path, body) {
   const headers = { "x-actor": "user", "x-client-id": "claude-code-review" };
   if (token !== "") headers.authorization = `Bearer ${token}`;
+  if (approvalToken !== "") headers["x-approval-token"] = approvalToken;
   if (body !== undefined) headers["content-type"] = "application/json";
   let response;
   try {
@@ -71,6 +79,7 @@ export async function request(method, path, body) {
 export async function requestForm(path, form) {
   const headers = { "x-actor": "user", "x-client-id": "claude-code-review" };
   if (token !== "") headers.authorization = `Bearer ${token}`;
+  if (approvalToken !== "") headers["x-approval-token"] = approvalToken;
   let response;
   try {
     response = await fetch(url + path, { method: "POST", headers, body: form, signal: AbortSignal.timeout(30000) });
@@ -82,7 +91,7 @@ export async function requestForm(path, form) {
   return text;
 }
 
-export { url, token, reason };
+export { url, token, approvalToken, reason };
 
 const posting = ({ account, units, price }) =>
   `    ${account}  ${units ? `${units.number} ${units.currency}` : ""}${price ? ` @ ${price.number} ${price.currency}` : ""}`;

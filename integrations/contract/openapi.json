@@ -1891,10 +1891,9 @@
         "type": "object"
       },
       "Caller": {
-        "description": "Who is making a request. Declared by the client, not authenticated.",
+        "description": "Who is making a request.\n\nThe actor is declared by the client, so the server decides what that declaration may do: an \"agent\" may propose,\namend and withdraw its own proposals but never approve one, and a request may call itself \"user\" only when it\ncarries the approval token (see `BEANCOUNT_MCP_APPROVAL_TOKEN`) if one is configured. Nothing defaults to \"user\":\na caller that says nothing is treated as a program.",
         "properties": {
           "actor": {
-            "default": "user",
             "enum": [
               "user",
               "agent"
@@ -1925,6 +1924,9 @@
             "title": "Session Id"
           }
         },
+        "required": [
+          "actor"
+        ],
         "title": "Caller",
         "type": "object"
       },
@@ -5699,6 +5701,18 @@
             "title": "Base Version",
             "type": "string"
           },
+          "before_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ledger version the approval started from, so an interrupted approval can tell whether the ledger was written.",
+            "title": "Before Version"
+          },
           "caller": {
             "$ref": "#/components/schemas/Caller"
           },
@@ -5795,6 +5809,16 @@
               }
             ],
             "title": "Operation"
+          },
+          "phase": {
+            "default": "proposed",
+            "description": "`applying` while a person's approval is being written to the ledger: a change left in that phase by a crash is settled on the next read instead of being applied twice.",
+            "enum": [
+              "proposed",
+              "applying"
+            ],
+            "title": "Phase",
+            "type": "string"
           },
           "provenance": {
             "anyOf": [
@@ -6553,6 +6577,18 @@
             "title": "Base Version",
             "type": "string"
           },
+          "before_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ledger version the approval started from, so an interrupted approval can tell whether the ledger was written.",
+            "title": "Before Version"
+          },
           "caller": {
             "$ref": "#/components/schemas/Caller"
           },
@@ -6657,6 +6693,16 @@
             ],
             "description": "Left out when the change is large: it has a summary, and `get_proposal` returns it whole.",
             "title": "Operation"
+          },
+          "phase": {
+            "default": "proposed",
+            "description": "`applying` while a person's approval is being written to the ledger: a change left in that phase by a crash is settled on the next read instead of being applied twice.",
+            "enum": [
+              "proposed",
+              "applying"
+            ],
+            "title": "Phase",
+            "type": "string"
           },
           "provenance": {
             "anyOf": [
@@ -12498,6 +12544,70 @@
               "title": "Change Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
+            }
           }
         ],
         "requestBody": {
@@ -14146,13 +14256,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14185,6 +14297,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -14281,13 +14409,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14320,6 +14450,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -14409,13 +14555,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14448,6 +14596,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -14536,13 +14700,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14575,6 +14741,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -14662,13 +14844,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14701,6 +14885,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -14770,13 +14970,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14809,6 +15011,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -14860,13 +15078,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -14899,6 +15119,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -15404,13 +15640,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -15443,6 +15681,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -15493,13 +15747,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -15532,6 +15788,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -15669,13 +15941,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -15708,6 +15982,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -15819,6 +16109,70 @@
               "title": "Change Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
+            }
           }
         ],
         "requestBody": {
@@ -15879,6 +16233,70 @@
             "schema": {
               "title": "Change Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -15941,6 +16359,70 @@
               "title": "Change Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
+            }
           }
         ],
         "requestBody": {
@@ -16001,6 +16483,70 @@
             "schema": {
               "title": "Change Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Client-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Client-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -16283,13 +16829,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -16322,6 +16870,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -16451,13 +17015,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -16490,6 +17056,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -16613,13 +17195,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -16652,6 +17236,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -16991,13 +17591,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -17030,6 +17632,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -17080,13 +17698,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -17119,6 +17739,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -17312,13 +17948,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -17351,6 +17989,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -17423,13 +18077,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -17462,6 +18118,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -17647,13 +18319,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -17686,6 +18360,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -17923,13 +18613,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -17962,6 +18654,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18094,13 +18802,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18133,6 +18843,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18183,13 +18909,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18222,6 +18950,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18339,13 +19083,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18378,6 +19124,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18447,13 +19209,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18486,6 +19250,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18582,13 +19362,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18621,6 +19403,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18699,13 +19497,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18738,6 +19538,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18894,13 +19710,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -18933,6 +19751,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -18984,13 +19818,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -19023,6 +19859,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -19437,13 +20289,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -19476,6 +20330,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -19526,13 +20396,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -19565,6 +20437,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -19625,13 +20513,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -19664,6 +20554,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -19886,13 +20792,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -19925,6 +20833,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -19975,13 +20899,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -20014,6 +20940,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -20073,13 +21015,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -20112,6 +21056,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -20455,13 +21415,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -20494,6 +21456,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -20580,13 +21558,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -20619,6 +21599,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],
@@ -20742,13 +21738,15 @@
             "name": "X-Actor",
             "required": false,
             "schema": {
-              "default": "user",
-              "enum": [
-                "user",
-                "agent"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "X-Actor",
-              "type": "string"
+              "title": "X-Actor"
             }
           },
           {
@@ -20781,6 +21779,22 @@
                 }
               ],
               "title": "X-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Approval-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Approval-Token"
             }
           }
         ],

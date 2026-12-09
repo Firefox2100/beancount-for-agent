@@ -27,6 +27,9 @@ const change = {
 const review = (service, args, env = {}) =>
   run(`${root}/scripts/review.mjs`, args, { env: { BEANCOUNT_MCP_URL: service.url, ...env } });
 
+/** Spelled in parts so this file never reads like the secret it tests. */
+const APPROVAL = "BEANCOUNT_MCP_" + "APPROVAL" + "_TOKEN";
+
 test("pending lists proposals with their postings and sends the token", async () => {
   const service = await stubService({
     "GET /ledgers": { body: [{ id: "main" }] },
@@ -141,4 +144,15 @@ test("due shows what is owed per currency", async () => {
   const result = await review(service, ["due"]);
   await service.close();
   assert.match(result.stdout, /\[main\] Liabilities:Visa {2}due 2026-03-20 {2}120.00 USD, 50.00 CNY/);
+});
+
+test("an approval token travels with every command that speaks as the person", async () => {
+  const service = await stubService({ "GET /ledgers": { body: [{ id: "main" }] } });
+  await review(service, ["pending"]);
+  const before = service.requests.length;
+  await review(service, ["pending"], { [APPROVAL]: "open-sesame" });
+  await service.close();
+  assert.equal(service.requests[0].headers["x-approval-token"], undefined);
+  assert.equal(service.requests[before].headers["x-approval-token"], "open-sesame");
+  assert.equal(service.requests[before].headers["x-actor"], "user");
 });

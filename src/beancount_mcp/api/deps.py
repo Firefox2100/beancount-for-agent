@@ -1,6 +1,7 @@
-from typing import Annotated, Literal
+import hmac
+from typing import Annotated, Literal, cast
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, HTTPException, Request, status as http_status
 
 from beancount_mcp.models import Caller
 from beancount_mcp.services.actions import ActionService
@@ -51,11 +52,33 @@ def get_agent_service(request: Request) -> AgentService:
 
 
 def get_caller(
-    actor: Annotated[Literal["user", "agent"], Header(alias="X-Actor")] = "user",
+    request: Request,
+    actor: Annotated[str | None, Header(alias="X-Actor")] = None,
     client_id: Annotated[str | None, Header(alias="X-Client-Id")] = None,
     session_id: Annotated[str | None, Header(alias="X-Session-Id")] = None,
+    approval: Annotated[str | None, Header(alias="X-Approval-Token")] = None,
 ) -> Caller:
-    return Caller(actor=actor, client_id=client_id, session_id=session_id)
+    """Who is calling, decided conservatively.
+
+    A request that names no actor is treated as a program rather than the person, and calling itself the person takes
+    the approval token when one is configured (`BEANCOUNT_MCP_APPROVAL_TOKEN`): otherwise the bearer token alone would be
+    enough to approve what an agent proposed, which is the one decision that has to stay human.
+    """
+    named = (actor or "").strip().lower()
+    if not named:
+        named = "agent"
+    if named not in ("user", "agent"):
+        raise HTTPException(http_status.HTTP_400_BAD_REQUEST, "X-Actor must be user or agent")
+    if named == "user":
+        expected = getattr(request.app.state.settings, "approval_token", None)
+        if expected is not None and not (
+            approval is not None and hmac.compare_digest(approval, expected.get_secret_value())
+        ):
+            raise HTTPException(
+                http_status.HTTP_403_FORBIDDEN,
+                "identifying as the user needs the approval token in the X-Approval-Token header",
+            )
+    return Caller(actor=cast(Literal["user", "agent"], named), client_id=client_id, session_id=session_id)
 
 
 LedgerServiceDep = Annotated[LedgerService, Depends(get_ledger_service)]

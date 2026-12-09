@@ -28,6 +28,7 @@ Settings are read with `pydantic-settings`. Every variable starts with `BEANCOUN
 | `BEANCOUNT_MCP_REFERENCE_RATES_FRESH_HOURS` | `24` | How long a fetched rate remains fresh. |
 | `BEANCOUNT_MCP_REFERENCE_RATES_STALE_HOURS` | `12` | Additional stale-while-revalidate grace period. |
 | `BEANCOUNT_MCP_AUTH_TOKEN` | none | The bearer token for the whole service. A blank value means **no authentication**. |
+| `BEANCOUNT_MCP_APPROVAL_TOKEN` | none | When set, `X-Actor: user` is accepted only with this token in `X-Approval-Token`, so a harness holding the bearer token cannot speak as you. Leave empty on a loopback you trust. |
 | `BEANCOUNT_MCP_OIDC_ENABLED` | `false` | Protect MCP with a generic upstream OIDC provider. REST and UI continue to use `AUTH_TOKEN`. |
 | `BEANCOUNT_MCP_PUBLIC_URL` | none | Externally reachable service origin used in OAuth metadata, without `/mcp`. Required with OIDC. |
 | `BEANCOUNT_MCP_OIDC_CONFIG_URL` | none | Upstream `/.well-known/openid-configuration` URL. |

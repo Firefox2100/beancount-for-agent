@@ -33,6 +33,9 @@ export function createClient(config) {
     ...(config.clientId ? { "x-client-id": config.clientId } : {}),
     ...(config.sessionId ? { "x-session-id": config.sessionId } : {}),
     ...(config.token ? { authorization: `Bearer ${config.token}` } : {}),
+    // The service asks for this only when it was started with an approval token, and only from a request that
+    // claims to be the person: an agent's calls carry nothing extra.
+    ...(config.approvalToken && (config.actor ?? "user") === "user" ? { "x-approval-token": config.approvalToken } : {}),
   };
 
   /**

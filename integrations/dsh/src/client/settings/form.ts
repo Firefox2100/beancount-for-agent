@@ -5,7 +5,7 @@
  */
 
 /** One settings field the page edits. */
-export type Field = 'baseUrl' | 'tokenRef' | 'timeoutMs' | 'guard' | 'guardPaths' | 'token'
+export type Field = 'baseUrl' | 'tokenRef' | 'approvalTokenRef' | 'timeoutMs' | 'guard' | 'guardPaths' | 'token' | 'approval'
 
 /** A field's draft as a write, or nothing when the text cannot be saved yet. */
 export type FieldWrite = { kind: 'set'; value: unknown } | { kind: 'clear' }

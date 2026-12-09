@@ -5,10 +5,19 @@
 let url = process.env.BEANCOUNT_MCP_URL || process.env.CLAUDE_PLUGIN_OPTION_URL || "http://127.0.0.1:8000";
 while (url.endsWith("/")) url = url.slice(0, -1);
 const token = process.env.BEANCOUNT_MCP_AUTH_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_API_TOKEN || "";
+// The briefing reads as the person so it sees the same ledger view; when the service asks for an approval token,
+// that read has to carry it as well.
+const approvalToken =
+  process.env.BEANCOUNT_MCP_APPROVAL_TOKEN || process.env.CLAUDE_PLUGIN_OPTION_APPROVAL_TOKEN || "";
+const head = {
+  "x-actor": "user",
+  ...(token ? { authorization: `Bearer ${token}` } : {}),
+  ...(approvalToken ? { "x-approval-token": approvalToken } : {}),
+};
 
 async function get(path) {
   const response = await fetch(url + path, {
-    headers: token ? { authorization: `Bearer ${token}` } : {},
+    headers: head,
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
@@ -18,7 +27,7 @@ async function get(path) {
 async function post(path, body) {
   const response = await fetch(url + path, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { "content-type": "application/json", ...head },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(5000),
   });

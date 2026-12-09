@@ -93,7 +93,7 @@ describe('the approval card', () => {
 describe('finance_review', () => {
   async function setup(routes: Parameters<typeof stubService>[0], answer: (request: AskUserQuestionRequest) => AskUserQuestionAnswer | undefined) {
     service = await stubService(routes)
-    const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
+    const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', approvalTokenRef: 'A', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
     const state: BeancountView = { ...defaultLedgerState(), ledger: 'personal', turns: 0 }
     const asked: AskUserQuestionRequest[] = []
     const tool = reviewTool({

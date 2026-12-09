@@ -47,8 +47,19 @@ if (text === "") process.exit(0);
 
 // Pieces are joined from adjacent fragments so this file never contains what it looks for: the
 // service's own checkout mentions ledger files all over, and must read as ordinary source.
+// The `.env` family is included because the token is documented to live there, and `printenv` or the
+// PowerShell environment provider would print it just as well as reading the file.
 const insensitive = new RegExp(
-  ["\\." + "beancount([^A-Za-z0-9_]|$)", "\\." + "sidecar", "beancount-mcp/tok" + "en", "plugins/data/beanc" + "ount"].join("|"),
+  [
+    "\\." + "beancount([^A-Za-z0-9_]|$)",
+    "\\." + "sidecar",
+    "beancount-mcp/tok" + "en",
+    "plugins/data/beanc" + "ount",
+    "\\." + "env(rc)?(?![A-Za-z0-9_])",
+    "print" + "env",
+    "Env" + ":",
+    "/proc/self/" + "environ",
+  ].join("|"),
   "im",
 );
 const sensitive = new RegExp(["BEANCOUNT" + "_MCP_[A-Z]", "CLAUDE_PLUGIN_" + "OPTION", "CLAUDE_PLUGIN_" + "DATA"].join("|"));

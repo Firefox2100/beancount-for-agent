@@ -22,7 +22,9 @@ This boundary trusts the MCP client to put elicitation in front of a person. Dep
 
 ## The token
 
-One shared bearer token, `BEANCOUNT_MCP_AUTH_TOKEN`, guards the whole service: the REST API, the agent API and the mounted MCP app. It is checked by middleware at the edge, so services never see it. It proves that the caller may use the service. It does not say who the caller is: `X-Actor` is an identification header.
+One shared bearer token, `BEANCOUNT_MCP_AUTH_TOKEN`, guards the whole service: the REST API, the agent API and the mounted MCP app. It is checked by middleware at the edge, so services never see it. It proves that the caller may use the service. It does not say who the caller is: `X-Actor` is an identification header, and a request that names no actor is treated as a program, so an ordinary `curl` cannot approve anything.
+
+Because the header travels with the request, the bearer token alone lets anyone who holds it speak as the person. Where that matters, set `BEANCOUNT_MCP_APPROVAL_TOKEN`: `X-Actor: user` is then accepted only together with that token in `X-Approval-Token`, so a harness that holds only the bearer token cannot claim to be you. The two decisions a person owns — approving and rejecting a proposal — are additionally gated in the service rather than in a router, and an agent may revise or withdraw only the proposals the same client submitted.
 
 The token must stay out of the agent's reach:
 

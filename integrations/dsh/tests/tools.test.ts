@@ -20,7 +20,7 @@ const change = {
 
 async function setup(routes: Parameters<typeof stubService>[0], ledger: string | null = 'personal', attached?: { name: string; type: string; bytes: Uint8Array }, ask?: (request: any) => Promise<any>) {
   service = await stubService(routes)
-  const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
+  const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', approvalTokenRef: 'A', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
   let state: BeancountView = { ...defaultLedgerState(), ledger, turns: 0 }
   const updates: StateRecord[] = []
   const tools = financeTools({
@@ -340,7 +340,7 @@ describe('the finance tools', () => {
 
   it('learn from the service whether receipts can be read, and say no until it answers', async () => {
     service = await stubService({ 'GET /agent/capabilities': { body: { receipts: { text: false, images: true } } } })
-    const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
+    const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', approvalTokenRef: 'A', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
     expect(finance.can('receipts')).toBe(false)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(finance.can('receipts')).toBe(true)

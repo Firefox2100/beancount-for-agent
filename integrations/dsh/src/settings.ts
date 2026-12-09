@@ -7,6 +7,7 @@ import z from '@deepseek-ai/schemastery'
 export const Config = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8421').volatile(),
   tokenRef: z.string().role('credential-ref').default('BEANCOUNT_MCP_AUTH_TOKEN').volatile(),
+  approvalTokenRef: z.string().role('credential-ref').default('BEANCOUNT_MCP_APPROVAL_TOKEN').volatile(),
   timeoutMs: z.natural().default(15000).volatile(),
   guard: z.boolean().default(true).volatile(),
   guardPaths: z.array(z.string()).default([]).volatile(),
@@ -15,6 +16,7 @@ export const Config = z.object({
 export interface Settings {
   baseUrl: string
   tokenRef: string
+  approvalTokenRef: string
   timeoutMs: number
   guard: boolean
   guardPaths: string[]
@@ -24,6 +26,7 @@ export interface Settings {
 export interface Accessors {
   baseUrl: { get(): string }
   tokenRef: { get(): string }
+  approvalTokenRef: { get(): string }
   timeoutMs: { get(): number }
   guard: { get(): boolean }
   guardPaths: { get(): string[] }
@@ -35,6 +38,7 @@ export function settingsOf(config: Accessors): Settings {
   return {
     baseUrl,
     tokenRef: config.tokenRef.get(),
+    approvalTokenRef: config.approvalTokenRef.get(),
     timeoutMs: config.timeoutMs.get(),
     guard: config.guard.get(),
     guardPaths: config.guardPaths.get(),

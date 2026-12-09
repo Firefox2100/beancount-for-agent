@@ -27,6 +27,7 @@ The Beancount tab of DSH's settings menu holds:
 | Service address | Where the service listens, for example `http://127.0.0.1:8421`. |
 | Token credential name | The name of the credential holding the token. The default is `BEANCOUNT_MCP_AUTH_TOKEN`. |
 | Service token | Write-only. Stored in DSH's credential store, never in the profile. The status line says whether one is stored and where from, and never shows it. |
+| Approval token | Write-only, and only needed when the service was started with `BEANCOUNT_MCP_APPROVAL_TOKEN`. Approving from the page or the card speaks as you, so it carries this token too. |
 | Request timeout | Per request, in milliseconds. |
 | Guard | Refuse the assistant's file and shell tools when they reach ledger files or credentials. On by default. |
 | Extra protected paths | One per line, for example the folder the ledgers live in. |

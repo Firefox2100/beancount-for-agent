@@ -15,6 +15,12 @@
       "description": "The service's BEANCOUNT_MCP_AUTH_TOKEN. Leave empty when it has none.",
       "sensitive": true
     },
+    "approval_token": {
+      "type": "string",
+      "title": "Approval token",
+      "description": "Only when the service was started with BEANCOUNT_MCP_APPROVAL_TOKEN: its value, so that approving from Claude still counts as the person. Leave empty otherwise.",
+      "sensitive": true
+    },
     "tool_groups": {
       "type": "string",
       "title": "Tool groups",

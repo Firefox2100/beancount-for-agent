@@ -233,7 +233,7 @@ async def resolve(request: Request, ledger: str, change_id: str, verb: str, form
         raise HTTPException(404)
     note = form.get("note", "").strip() or None
     try:
-        await (changes.approve if verb == "approve" else changes.reject)(ledger, change_id, note)
+        await (changes.approve if verb == "approve" else changes.reject)(ledger, change_id, note, USER)
     except LedgerStoreError as exc:
         return back("/ui/", (gettext_("Could not approve %(id)s: %(error)s") if verb == "approve" else gettext_("Could not reject %(id)s: %(error)s")) % {"id": change_id, "error": _problem(exc)}, "error")
     return back("/ui/", (gettext_("Approved %(id)s.") if verb == "approve" else gettext_("Rejected %(id)s.")) % {"id": change_id})

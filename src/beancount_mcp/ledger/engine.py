@@ -45,6 +45,54 @@ APPLY_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
+class _Snapshot:
+    """One parse of a ledger's files, and the cheap key that says it is still current."""
+
+    key: tuple
+    entries: list
+    errors: list
+    options: dict
+    version: str
+
+
+class _Snapshots:
+    """Parsed ledgers, shared by every `Ledger` handle of one root.
+
+    Every accessor used to parse the whole ledger again (a `financial_position` with twelve points parsed it
+    fourteen times, seconds of work on a large file), and `Ledger` handles are made per request, so the cache
+    lives here rather than on the instance. The key is the files' name, size and modification time: cheap to
+    take, and wrong only if a file is rewritten within the file system's timestamp granularity to the same
+    length, which is why this service drops the entry after writing a ledger itself.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._items: dict[str, _Snapshot] = {}
+        self._keep = 8
+
+    def get(self, root: str, key: tuple) -> _Snapshot | None:
+        with self._lock:
+            snapshot = self._items.get(root)
+        return snapshot if snapshot is not None and snapshot.key == key else None
+
+    def put(self, root: str, snapshot: _Snapshot) -> None:
+        with self._lock:
+            self._items.pop(root, None)
+            self._items[root] = snapshot
+            while len(self._items) > self._keep:
+                self._items.pop(next(iter(self._items)))
+
+    def drop(self, root: str | Path) -> None:
+        """Forget one ledger folder, called after a write so the next read sees it."""
+        key = Path(root).as_posix()
+        with self._lock:
+            self._items.pop(key, None)
+
+
+SNAPSHOTS = _Snapshots()
+
+
+@dataclass(frozen=True)
 class Ledger:
     id: str
     root: Path
@@ -62,31 +110,58 @@ class Ledger:
             if SIDECAR_DIR not in path.relative_to(self.root).parts
         )
 
-    def version(self) -> str:
-        """Hash of every ledger file's path and content, excluding the sidecar."""
+    def _key(self) -> tuple:
+        return tuple(
+            (path.relative_to(self.root).as_posix(), stat.st_mtime_ns, stat.st_size)
+            for path in self.ledger_files()
+            for stat in (path.stat(),)
+        )
+
+    def _snapshot(self) -> _Snapshot:
+        root = self.root.as_posix()
+        key = self._key()
+        cached = SNAPSHOTS.get(root, key)
+        if cached is not None:
+            return cached
+        entries, errors, options = loader.load_file(str(self.main_file))
         digest = hashlib.sha256()
         for path in self.ledger_files():
             digest.update(path.relative_to(self.root).as_posix().encode())
             digest.update(b"\0")
             digest.update(path.read_bytes())
             digest.update(b"\0")
-        return digest.hexdigest()
+        snapshot = _Snapshot(
+            key=key,
+            entries=entries,
+            errors=[_convert_error(error, self.root) for error in errors],
+            options=options,
+            version=digest.hexdigest(),
+        )
+        SNAPSHOTS.put(root, snapshot)
+        return snapshot
+
+    def forget(self) -> None:
+        """Drop the parsed copy after writing, so the next read sees what this process just wrote."""
+        SNAPSHOTS.drop(self.root.as_posix())
+
+    def version(self) -> str:
+        """Hash of every ledger file's path and content, excluding the sidecar."""
+        return self._snapshot().version
 
     def info(self) -> LedgerInfo:
         return LedgerInfo(id=self.id, layout=self.layout, version=self.version())
 
     def load(self) -> tuple[list, list[LedgerError]]:
-        entries, errors, _ = loader.load_file(str(self.main_file))
-        return entries, [_convert_error(error, self.root) for error in errors]
+        snapshot = self._snapshot()
+        return snapshot.entries, snapshot.errors
 
     def operating_currencies(self) -> list[str]:
         """Configured reporting currencies, without exposing raw ledger options at the service boundary."""
-        _, _, options = loader.load_file(str(self.main_file))
-        return list(options.get("operating_currency", []))
+        return list(self._snapshot().options.get("operating_currency", []))
 
     def options(self) -> LedgerOptions:
         """The options this service knows how to change."""
-        _, _, options = loader.load_file(str(self.main_file))
+        options = self._snapshot().options
         return LedgerOptions(
             title=options.get("title") or None,
             operating_currency=list(options.get("operating_currency", [])),
@@ -168,6 +243,7 @@ class Ledger:
             if self.version() != version:
                 raise _ChangedUnderneath()
             self._commit_from(stage)
+            self.forget()
         return AppliedChange(version=self.version(), **touched)
 
     def _copy_to(self, stage: Path) -> None:

@@ -2,6 +2,8 @@
  * @typedef {object} ClientConfig
  * @property {string} baseUrl Service root, without a trailing slash.
  * @property {string} [token] Bearer token. Omit for a service with no authentication.
+ * @property {string} [approvalToken] Sent as `X-Approval-Token`: only a request that carries it may speak as the
+ * person when the service was started with `BEANCOUNT_MCP_APPROVAL_TOKEN`. Omit when the service has none.
  */
 
 /**
@@ -16,5 +18,10 @@ export function configFromEnv(env = process.env) {
   let baseUrl = configuredUrl;
   while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
   const token = (env.BEANCOUNT_MCP_AUTH_TOKEN || "").trim();
-  return token ? { baseUrl, token } : { baseUrl };
+  const approvalToken = (env.BEANCOUNT_MCP_APPROVAL_TOKEN || "").trim();
+  return {
+    baseUrl,
+    ...(token ? { token } : {}),
+    ...(approvalToken ? { approvalToken } : {}),
+  };
 }

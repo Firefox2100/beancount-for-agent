@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 from beancount_mcp.ledger.engine import Ledger
 from beancount_mcp.ledger.errors import (
+    ApprovalRequired,
     ChangeConflict,
     ChangeNotPending,
     RecipeError,
@@ -74,25 +75,65 @@ class ChangeService:
         return await asyncio.to_thread(self._submit, ledger_id, request, caller, expected_version)
 
     async def get(self, ledger_id: str, change_id: str) -> PendingChange:
-        return await asyncio.to_thread(lambda: self._pending(ledger_id).get(change_id))
+        return await asyncio.to_thread(self._get, ledger_id, change_id)
 
     async def list(self, ledger_id: str, status: ChangeStatus | None) -> list[PendingChange]:
-        return await asyncio.to_thread(lambda: self._pending(ledger_id).list(status))
+        return await asyncio.to_thread(self._list, ledger_id, status)
 
-    async def amend(self, ledger_id: str, change_id: str, operation: Operation) -> PendingChange:
-        return await asyncio.to_thread(self._amend, ledger_id, change_id, operation)
+    async def amend(self, ledger_id: str, change_id: str, operation: Operation, caller: Caller) -> PendingChange:
+        return await asyncio.to_thread(self._amend, ledger_id, change_id, operation, caller)
 
-    async def approve(self, ledger_id: str, change_id: str, note: str | None) -> PendingChange:
-        return await asyncio.to_thread(self._approve, ledger_id, change_id, note)
+    async def approve(
+        self, ledger_id: str, change_id: str, note: str | None, caller: Caller, elicited: bool = False
+    ) -> PendingChange:
+        """Apply a proposal on a person's decision.
 
-    async def reject(self, ledger_id: str, change_id: str, note: str | None) -> PendingChange:
-        return await asyncio.to_thread(self._close, ledger_id, change_id, ChangeStatus.REJECTED, note)
+        `elicited` is set only by the MCP adapter, after the client has put the stored proposal in front of the user and
+        the user accepted that exact text; it is never a general permission for a program to approve its own proposal.
+        """
+        return await asyncio.to_thread(self._approve, ledger_id, change_id, note, caller, elicited)
 
-    async def withdraw(self, ledger_id: str, change_id: str, note: str | None) -> PendingChange:
-        return await asyncio.to_thread(self._close, ledger_id, change_id, ChangeStatus.WITHDRAWN, note)
+    async def reject(
+        self, ledger_id: str, change_id: str, note: str | None, caller: Caller, elicited: bool = False
+    ) -> PendingChange:
+        return await asyncio.to_thread(self._close, ledger_id, change_id, ChangeStatus.REJECTED, note, caller, elicited)
+
+    async def withdraw(self, ledger_id: str, change_id: str, note: str | None, caller: Caller) -> PendingChange:
+        return await asyncio.to_thread(self._close, ledger_id, change_id, ChangeStatus.WITHDRAWN, note, caller, False)
 
     def _pending(self, ledger_id: str) -> PendingStore:
         return PendingStore(self._store.open(ledger_id).root)
+
+    def _get(self, ledger_id: str, change_id: str) -> PendingChange:
+        ledger = self._store.open(ledger_id)
+        with ledger.lock:
+            return self._recovered(ledger, PendingStore(ledger.root).get(change_id))
+
+    def _list(self, ledger_id: str, status: ChangeStatus | None) -> list[PendingChange]:
+        ledger = self._store.open(ledger_id)
+        store = PendingStore(ledger.root)
+        with ledger.lock:
+            for change in store.list(ChangeStatus.PENDING):
+                self._recovered(ledger, change)
+            return store.list(status)
+
+    def _recovered(self, ledger: Ledger, change: PendingChange) -> PendingChange:
+        """Settle a change whose approval was interrupted between writing the ledger and recording the decision."""
+        if change.status is not ChangeStatus.PENDING or change.phase != "applying":
+            return change
+        store = PendingStore(ledger.root)
+        current = ledger.version()
+        if change.before_version is not None and current != change.before_version:
+            # The ledger moved while the approval was being written. The write either landed or somebody else edited the
+            # ledger; applying it again could post the entry twice, so it is settled as approved and the note says so.
+            change.status = ChangeStatus.APPROVED
+            change.resolved_at = _now()
+            change.resolution_note = "recovered after an interrupted approval: the ledger changed while it was being written, so check it"
+            change.result_version = current
+        change.phase = "proposed"
+        change.before_version = None
+        store.save(change)
+        return change
 
     def _submit(
         self,
@@ -159,11 +200,12 @@ class ChangeService:
         action = request.action
         return self._actions.compile(ledger_id, action.account, action.recipe, action.params, request.open_accounts), action
 
-    def _amend(self, ledger_id: str, change_id: str, operation: Operation) -> PendingChange:
+    def _amend(self, ledger_id: str, change_id: str, operation: Operation, caller: Caller) -> PendingChange:
         ledger = self._store.open(ledger_id)
         store = PendingStore(ledger.root)
         with ledger.lock:
-            change = _require_pending(store.get(change_id))
+            change = _require_pending(self._recovered(ledger, store.get(change_id)))
+            _require_owner(change, caller, "amended")
             version = ledger.version()
             if isinstance(operation, SetProfileItem):
                 self._check_profile_item(operation, ledger)
@@ -175,39 +217,92 @@ class ChangeService:
             store.save(change)
             return change
 
-    def _approve(self, ledger_id: str, change_id: str, note: str | None) -> PendingChange:
+    def _approve(
+        self, ledger_id: str, change_id: str, note: str | None, caller: Caller, elicited: bool
+    ) -> PendingChange:
+        _require_human(caller, elicited, "approved")
         ledger = self._store.open(ledger_id)
         store = PendingStore(ledger.root)
         with ledger.lock:
-            change = _require_pending(store.get(change_id))
+            change = self._recovered(ledger, store.get(change_id))
+            _require_pending(change)
             if _fingerprint(ledger, change.operation) != change.target_fingerprint:
                 raise ChangeConflict("the entry this change targets was modified or removed after it was proposed")
-            if isinstance(change.operation, SetProfileItem):
-                self._check_profile_item(change.operation, ledger)
-                store_ = ProfileStore(ledger.root)
-                profile, version = store_.load()
-                parsed = profile_items.parse(change.operation.item, change.operation.id, change.operation.value)
-                store_.save(profile_items.apply(profile, change.operation.item, change.operation.id, parsed), version)
-                applied = SimpleNamespace(version=ledger.version())
-            else:
-                applied = ledger.apply(change.operation)
+            # Record the intent before writing the ledger, so a crash in between is settled on the next read rather
+            # than applied a second time.
+            change.phase = "applying"
+            change.before_version = ledger.version()
+            store.save(change)
+            try:
+                if isinstance(change.operation, SetProfileItem):
+                    self._check_profile_item(change.operation, ledger)
+                    store_ = ProfileStore(ledger.root)
+                    profile, version = store_.load()
+                    parsed = profile_items.parse(change.operation.item, change.operation.id, change.operation.value)
+                    store_.save(profile_items.apply(profile, change.operation.item, change.operation.id, parsed), version)
+                    applied = SimpleNamespace(version=ledger.version())
+                else:
+                    applied = ledger.apply(change.operation)
+            except BaseException:
+                # apply() validates on a staged copy, so a refusal wrote nothing.
+                change.phase = "proposed"
+                change.before_version = None
+                store.save(change)
+                raise
             change.status = ChangeStatus.APPROVED
             change.resolved_at = _now()
             change.resolution_note = note
             change.result_version = applied.version
+            change.phase = "proposed"
+            change.before_version = None
             store.save(change)
             return change
 
-    def _close(self, ledger_id: str, change_id: str, status: ChangeStatus, note: str | None) -> PendingChange:
+    def _close(
+        self,
+        ledger_id: str,
+        change_id: str,
+        status: ChangeStatus,
+        note: str | None,
+        caller: Caller,
+        elicited: bool,
+    ) -> PendingChange:
         ledger = self._store.open(ledger_id)
         store = PendingStore(ledger.root)
         with ledger.lock:
-            change = _require_pending(store.get(change_id))
+            change = self._recovered(ledger, store.get(change_id))
+            if change.status is status:
+                return change
+            _require_pending(change)
+            if status is ChangeStatus.REJECTED:
+                _require_human(caller, elicited, "rejected")
+            else:
+                _require_owner(change, caller, "withdrawn")
             change.status = status
             change.resolved_at = _now()
             change.resolution_note = note
             store.save(change)
             return change
+
+
+def _require_human(caller: Caller, elicited: bool, verb: str) -> None:
+    """Only a person decides an approval, or a client that asked the user and got that exact proposal accepted."""
+    if caller.actor == "user" or elicited:
+        return
+    raise ApprovalRequired(f"a proposal is {verb} by the user")
+
+
+def _require_owner(change: PendingChange, caller: Caller, verb: str) -> None:
+    """A program may only revise or withdraw its own proposal, never another client's.
+
+    Ownership is the client name, not the session: a session id is not stable on every transport (an MCP connection
+    may carry a fresh one per call), and the session is what narrows a listing, not what grants a right.
+    """
+    if caller.actor == "user":
+        return
+    if change.caller.client_id == caller.client_id:
+        return
+    raise ApprovalRequired(f"a program may only revise or withdraw a proposal it made: this one was {verb} by another client")
 
 
 def _require_pending(change: PendingChange) -> PendingChange:
