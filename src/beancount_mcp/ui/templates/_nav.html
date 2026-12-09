@@ -1,9 +1,15 @@
 {#- The same links on every page. Only the highlighted one follows the URL. -#}
 {%- set path = request.url.path -%}
-<a href="/ui/" {% if path == '/ui/' %}aria-current="page"{% endif %}>Approval inbox</a>
+<a href="/ui/" {% if path == '/ui/' %}aria-current="page"{% endif %}>{% trans %}Approval inbox{% endtrans %}</a>
 {%- if nav_ledger -%}
 {%- set base = '/ui/ledgers/' ~ nav_ledger -%}
-{%- for label, page in (("Overview", "overview"), ("History", "history"), ("Accounts", "accounts"), ("Goals", "goals"), ("Budgets", "budgets"), ("Reports", "reports"), ("Analytics", "analytics"), ("Forecast", "forecast"), ("Debt", "debt"), ("Investments", "investments"), ("Tax", "tax"), ("Recurring", "recurring"), ("Receipts", "receipts"), ("Statements", "imports"), ("Credit pools", "pools")) -%}
+{%- macro link(label, page) -%}
 <a href="{{ base }}/{{ page }}" {% if path == base ~ '/' ~ page or path.startswith(base ~ '/' ~ page ~ '/') %}aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro -%}
+{{ link(_("Overview"), "overview") }}
+{%- for title, pages in ((_("Books"), ((_("History"), "history"), (_("Accounts"), "accounts"), (_("Credit pools"), "pools"), (_("Receipts"), "receipts"), (_("Statements"), "imports"))), (_("Planning"), ((_("Budgets"), "budgets"), (_("Goals"), "goals"), (_("Recurring"), "recurring"), (_("Forecast"), "forecast"), (_("Debt"), "debt"))), (_("Analysis"), ((_("Reports"), "reports"), (_("Analytics"), "analytics"), (_("Investments"), "investments"), (_("Tax"), "tax")))) -%}
+<details class="nav-group" {% if pages|selectattr(1, 'in', [path.split('/')[4]])|list %}open{% endif %}><summary>{{ title }}</summary>
+{%- for label, page in pages %}{{ link(label, page) }}{% endfor -%}
+</details>
 {%- endfor -%}
 {%- endif -%}

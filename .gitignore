@@ -54,6 +54,7 @@ cover/
 
 # Translations
 *.mo
+!src/beancount_mcp/ui/locale/**/*.mo
 *.pot
 
 # Django stuff:

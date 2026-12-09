@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
+from markupsafe import Markup
 from pydantic import ValidationError
 
 from beancount_mcp.ledger.errors import LedgerStoreError
@@ -31,27 +33,54 @@ from beancount_mcp.models.common import Amount
 from beancount_mcp.models.goals import Goal
 from beancount_mcp.models.recurring import Recurring
 from beancount_mcp.models.details import DETAIL_FIELDS, SENSITIVE_FIELDS
+from beancount_mcp.ui import i18n
+from beancount_mcp.ui.i18n import gettext_, ngettext_
+from beancount_mcp.ui.labels import _N, cadence, label
 from beancount_mcp.ui.present import describe, grouped, held, line_chart
 from beancount_mcp.ui.session import COOKIE, SESSION_SECONDS, UiAuth
 
 USER = Caller(actor="user", client_id="ui")
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
+TEMPLATES.env.finalize = lambda value: i18n.translate(value) if type(value) is str else value  # text the services wrote through messages.say
+TEMPLATES.env.add_extension("jinja2.ext.i18n")
+def _translated(values: dict) -> dict:
+    return {name: i18n.translate(value) if type(value) is str else value for name, value in values.items()}
+
+
+@pass_context
+def _gettext(context, string: str, **variables):
+    """Jinja's newstyle `_()`, which also translates the values that are text a service wrote (messages.say)."""
+    result = i18n.gettext_(string)
+    return (Markup(result) if context.eval_ctx.autoescape else result) % _translated(variables)
+
+
+@pass_context
+def _ngettext(context, singular: str, plural: str, num: int, **variables):
+    variables.setdefault("num", num)
+    result = i18n.ngettext_(singular, plural, num)
+    return (Markup(result) if context.eval_ctx.autoescape else result) % _translated(variables)
+
+
+TEMPLATES.env.install_gettext_callables(i18n.gettext_, i18n.ngettext_, newstyle=True)
+TEMPLATES.env.globals.update(gettext=_gettext, ngettext=_ngettext, _=_gettext)
 TEMPLATES.env.filters["num"] = grouped
 TEMPLATES.env.filters["held"] = held
+TEMPLATES.env.filters["label"] = label
+TEMPLATES.env.filters["cadence"] = cadence
 ROOTS = ("Assets", "Liabilities", "Equity", "Income", "Expenses")
 
 DETAIL_LABELS = {
-    "bank_name": "Bank",
-    "account_holder": "Account holder",
-    "branch": "Branch",
-    "sort_code": "Sort code",
-    "account_number": "Account number",
-    "routing_number": "Routing number (US)",
-    "iban": "IBAN",
-    "swift_bic": "SWIFT / BIC",
-    "card_number": "Card number",
-    "card_holder": "Name on card",
-    "card_expiry": "Card expiry (MM/YY)",
+    "bank_name": _N("Bank"),
+    "account_holder": _N("Account holder"),
+    "branch": _N("Branch"),
+    "sort_code": _N("Sort code"),
+    "account_number": _N("Account number"),
+    "routing_number": _N("Routing number (US)"),
+    "iban": _N("IBAN"),
+    "swift_bic": _N("SWIFT / BIC"),
+    "card_number": _N("Card number"),
+    "card_holder": _N("Name on card"),
+    "card_expiry": _N("Card expiry (MM/YY)"),
 }
 PROFILE_ACCOUNT_FIELDS = ("autopay_from", "unbilled_account", "interest_account", "cash_account", "gains_account")
 
@@ -82,10 +111,10 @@ def _verified(request: Request, cookie: str | None, form) -> tuple[dict[str, str
     """The text fields of a form, and its files, after the origin and CSRF checks."""
     origin = request.headers.get("origin")
     if origin and urlparse(origin).netloc != request.headers.get("host"):
-        raise HTTPException(403, "cross-site request refused")
+        raise HTTPException(403, gettext_("cross-site request refused"))
     fields = {key: str(value) for key, value in form.items() if isinstance(value, str)}
     if not _matches(fields.get("csrf", ""), _auth(request).csrf_token(cookie)):
-        raise HTTPException(403, "this page has expired, reload it and try again")
+        raise HTTPException(403, gettext_("this page has expired, reload it and try again"))
     return fields, {key: value for key, value in form.items() if not isinstance(value, str)}
 
 
@@ -103,7 +132,7 @@ def render(request: Request, template: str, status_code: int = 200, **context) -
     return TEMPLATES.TemplateResponse(
         request,
         template,
-        {"csrf": auth.csrf_token(cookie), "login_enabled": auth.enabled, **context},
+        {"csrf": auth.csrf_token(cookie), "login_enabled": auth.enabled, "languages": i18n.LANGUAGES, "language": i18n.current(), "html_lang": i18n.HTML_LANG[i18n.current()], **context},
         status_code=status_code,
     )
 
@@ -122,7 +151,7 @@ def _problem(exc: Exception) -> str:
             f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" if error["loc"] else error["msg"]
             for error in exc.errors()
         )
-    return str(exc)
+    return i18n.translate(str(exc))
 
 
 def _services(request: Request):
@@ -132,6 +161,20 @@ def _services(request: Request):
 
 router = APIRouter(prefix="/ui", include_in_schema=False)
 protected = APIRouter(dependencies=[Depends(session)])
+
+
+@router.post("/language")
+async def set_language(request: Request):
+    """Remember the language in a cookie. It carries no secret, so it needs no sign-in or CSRF token."""
+    origin = request.headers.get("origin")
+    if origin and urlparse(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, gettext_("cross-site request refused"))
+    form = await request.form()
+    chosen = str(form.get("language", ""))
+    response = RedirectResponse(_safe_next(str(form.get("next", ""))), status_code=303)
+    if chosen in i18n.LANGUAGES:
+        response.set_cookie(i18n.COOKIE, chosen, max_age=365 * 24 * 3600, path="/ui", samesite="strict")
+    return response
 
 
 @router.get("/login")
@@ -147,11 +190,11 @@ async def login(request: Request):
     form = {key: str(value) for key, value in (await request.form()).items()}
     origin = request.headers.get("origin")
     if origin and urlparse(origin).netloc != request.headers.get("host"):
-        raise HTTPException(403, "cross-site request refused")
+        raise HTTPException(403, gettext_("cross-site request refused"))
     if not auth.token_matches(form.get("token", "")):
         await asyncio.sleep(0.5)
         return render(request, "login.html", status_code=401, next=_safe_next(form.get("next")),
-                      flash="That is not the service token.", flash_kind="error")
+                      flash=gettext_("That is not the service token."), flash_kind="error")
     response = RedirectResponse(_safe_next(form.get("next")), status_code=303)
     response.set_cookie(COOKIE, auth.issue(), max_age=SESSION_SECONDS, httponly=True, samesite="strict",
                         path="/ui", secure=request.url.scheme == "https")
@@ -192,8 +235,8 @@ async def resolve(request: Request, ledger: str, change_id: str, verb: str, form
     try:
         await (changes.approve if verb == "approve" else changes.reject)(ledger, change_id, note)
     except LedgerStoreError as exc:
-        return back("/ui/", f"Could not {verb} {change_id}: {exc}", "error")
-    return back("/ui/", f"{'Approved' if verb == 'approve' else 'Rejected'} {change_id}.")
+        return back("/ui/", (gettext_("Could not approve %(id)s: %(error)s") if verb == "approve" else gettext_("Could not reject %(id)s: %(error)s")) % {"id": change_id, "error": _problem(exc)}, "error")
+    return back("/ui/", (gettext_("Approved %(id)s.") if verb == "approve" else gettext_("Rejected %(id)s.")) % {"id": change_id})
 
 
 @protected.get("/ledgers/{ledger}/receipts")
@@ -211,14 +254,14 @@ async def upload_receipt(request: Request, ledger: str, cookie: str | None = Dep
     path = f"/ui/ledgers/{ledger}/receipts"
     upload = files.get("file")
     if upload is None or not getattr(upload, "filename", ""):
-        return back(path, "Choose a receipt first.", "error")
+        return back(path, gettext_("Choose a receipt first."), "error")
     try:
         receipt = await service.upload(ledger, upload.filename, await upload.read(service.max_bytes + 1), USER)
         if fields.get("transaction"):
             await service.attach(ledger, fields["transaction"], receipt.path, USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, f"Stored {receipt.name}" + (" and linked it." if fields.get("transaction") else "."))
+        return back(path, _problem(exc), "error")
+    return back(path, (gettext_("Stored %(name)s and linked it.") if fields.get("transaction") else gettext_("Stored %(name)s.")) % {"name": receipt.name})
 
 
 @protected.post("/ledgers/{ledger}/receipts/attach")
@@ -227,8 +270,8 @@ async def attach_receipt(request: Request, ledger: str, form: dict = Depends(che
     try:
         await request.app.state.receipt_service.attach(ledger, form.get("transaction", ""), form.get("path", ""), USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, "Linked.")
+        return back(path, _problem(exc), "error")
+    return back(path, gettext_("Linked."))
 
 
 @protected.post("/ledgers/{ledger}/receipts/delete")
@@ -237,8 +280,8 @@ async def delete_receipt(request: Request, ledger: str, form: dict = Depends(che
     try:
         await request.app.state.receipt_service.delete(ledger, form.get("path", ""), USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, "Removed. The file is in the ledger's trash folder.")
+        return back(path, _problem(exc), "error")
+    return back(path, gettext_("Removed. The file is in the ledger's trash folder."))
 
 
 @protected.get("/ledgers/{ledger}/receipts/file")
@@ -246,7 +289,7 @@ async def receipt_file(request: Request, ledger: str, path: str):
     try:
         content, media_type = await request.app.state.receipt_service.file(ledger, path)
     except LedgerStoreError as exc:
-        raise HTTPException(404, str(exc)) from None
+        raise HTTPException(404, _problem(exc)) from None
     return Response(content, media_type=media_type, headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"})
 
 
@@ -276,14 +319,14 @@ async def add_goal(request: Request, ledger: str, form: dict = Depends(checked_f
         await profiles.set_goal(ledger, slug(goal.title), goal, USER)
     except (ValidationError, LedgerStoreError, InvalidOperation, ValueError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, f"Saved {goal.title}.")
+    return back(path, gettext_("Saved %(title)s.") % {"title": goal.title})
 
 
 @protected.post("/ledgers/{ledger}/goals/{goal}/delete")
 async def delete_goal(request: Request, ledger: str, goal: str, form: dict = Depends(checked_form)):
     _, _, profiles = _services(request)
     await profiles.set_goal(ledger, goal, None, USER)
-    return back(f"/ui/ledgers/{ledger}/goals", "Removed.")
+    return back(f"/ui/ledgers/{ledger}/goals", gettext_("Removed."))
 
 
 @protected.get("/ledgers/{ledger}/budgets")
@@ -309,7 +352,7 @@ async def add_budget(request: Request, ledger: str, form: dict = Depends(checked
         await profiles.set_budget(ledger, slug(budget.account.removeprefix("Expenses:").removeprefix("Expenses") or "expenses"), budget, USER)
     except (ValidationError, LedgerStoreError, InvalidOperation, ValueError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, f"Saved the budget for {budget.account}.")
+    return back(path, gettext_("Saved the budget for %(account)s.") % {"account": budget.account})
 
 
 @protected.post("/ledgers/{ledger}/budgets/suggestions/{suggestion}")
@@ -319,16 +362,16 @@ async def adopt_budget(request: Request, ledger: str, suggestion: str, form: dic
     found = next((s for s in await request.app.state.view_service.budget_suggestions(ledger) if s.id == suggestion), None)
     path = f"/ui/ledgers/{ledger}/budgets"
     if found is None:
-        return back(path, "That suggestion is gone.", "error")
+        return back(path, gettext_("That suggestion is gone."), "error")
     await profiles.set_budget(ledger, found.id, found.budget, USER)
-    return back(path, f"Added a budget for {found.budget.account}.")
+    return back(path, gettext_("Added a budget for %(account)s.") % {"account": found.budget.account})
 
 
 @protected.post("/ledgers/{ledger}/budgets/{budget}/delete")
 async def delete_budget(request: Request, ledger: str, budget: str, form: dict = Depends(checked_form)):
     _, _, profiles = _services(request)
     await profiles.set_budget(ledger, budget, None, USER)
-    return back(f"/ui/ledgers/{ledger}/budgets", "Removed.")
+    return back(f"/ui/ledgers/{ledger}/budgets", gettext_("Removed."))
 
 
 @protected.get("/ledgers/{ledger}/reports")
@@ -342,23 +385,25 @@ async def reports_page(request: Request, ledger: str, start: str = "", end: str 
         )
         problem = None
     except (ValueError, LedgerStoreError) as exc:
-        report, problem = None, str(exc)
+        report, problem = None, _problem(exc)
     today = dt.date.today()
     last_month_end = today.replace(day=1) - dt.timedelta(days=1)
     presets = [
-        ("This month", today.replace(day=1), today), ("Last month", last_month_end.replace(day=1), last_month_end),
-        ("Last 90 days", today - dt.timedelta(days=89), today), ("This year", today.replace(month=1, day=1), today),
+        (gettext_("This month"), today.replace(day=1), today), (gettext_("Last month"), last_month_end.replace(day=1), last_month_end),
+        (gettext_("Last 90 days"), today - dt.timedelta(days=89), today), (gettext_("This year"), today.replace(month=1, day=1), today),
     ]
     return render(request, "reports.html", ledger=ledger, report=report, problem=problem, presets=presets,
                   form={"start": start or (report.start.isoformat() if report else ""), "end": end or (report.end.isoformat() if report else ""),
                         "interval": interval, "compare": compare == "on", "account": account})
 
 
-ANALYTICS_PRESETS = {
-    "all": ("Everything", []),
-    "weeks": ("First week of the month against the last", [Sample(label="First week", days=[1, 7]), Sample(label="Last week", days=[-7, -1])]),
-    "weekend": ("Weekdays against weekends", [Sample(label="Weekdays", weekdays=["mon", "tue", "wed", "thu", "fri"]), Sample(label="Weekends", weekdays=["sat", "sun"])]),
-}
+def analytics_presets() -> dict:
+    """Ready-made comparisons, worded in the request's language (the samples' labels head the result's columns)."""
+    return {
+        "all": (gettext_("Everything"), []),
+        "weeks": (gettext_("First week of the month against the last"), [Sample(label=gettext_("First week"), days=[1, 7]), Sample(label=gettext_("Last week"), days=[-7, -1])]),
+        "weekend": (gettext_("Weekdays against weekends"), [Sample(label=gettext_("Weekdays"), weekdays=["mon", "tue", "wed", "thu", "fri"]), Sample(label=gettext_("Weekends"), weekdays=["sat", "sun"])]),
+    }
 
 
 @protected.get("/ledgers/{ledger}/analytics")
@@ -368,16 +413,17 @@ async def analytics_page(
     """Totals over chosen days: the same breakdown the agent's tool reads."""
     result, problem = None, None
     try:
-        samples = list(ANALYTICS_PRESETS.get(preset, ANALYTICS_PRESETS["all"])[1])
+        available = analytics_presets()
+        samples = list(available.get(preset, available["all"])[1])
         if months.strip():
             chosen = [int(m) for m in months.replace(" ", "").split(",") if m]
-            samples = [s.model_copy(update={"months": chosen, "label": f"{s.label}, months {months}"}) for s in samples] or [Sample(label=f"Months {months}", months=chosen)]
+            samples = [s.model_copy(update={"months": chosen, "label": gettext_("%(label)s, months %(months)s") % {"label": s.label, "months": months}}) for s in samples] or [Sample(label=gettext_("Months %(months)s") % {"months": months}, months=chosen)]
         body = {"measure": measure, "group_by": group_by, "account": account.strip() or None, "text": text.strip() or None}
         result = await request.app.state.view_service.breakdown(ledger, BreakdownRequest(**body, **({"samples": samples} if samples else {})))
     except (ValueError, LedgerStoreError, ValidationError) as exc:
-        problem = str(exc)
+        problem = _problem(exc)
     form = {"preset": preset, "months": months, "measure": measure, "group_by": group_by, "account": account, "text": text}
-    return render(request, "analytics.html", ledger=ledger, result=result, problem=problem, form=form, presets=ANALYTICS_PRESETS)
+    return render(request, "analytics.html", ledger=ledger, result=result, problem=problem, form=form, presets=analytics_presets())
 
 
 @protected.get("/ledgers/{ledger}/forecast")
@@ -392,7 +438,7 @@ async def forecast_page(request: Request, ledger: str, days: int = 90, spend: st
             offs = [OneOff(date=when, amount=Amount(number=Decimal(spend.strip()), currency=probe.currency), label=label.strip() or None)]
         result = await request.app.state.view_service.forecast(ledger, ForecastRequest(horizon_days=max(1, min(days, 365)), one_offs=offs, buffer=buffer.strip() or "0"))
     except (ValueError, InvalidOperation, LedgerStoreError, ValidationError) as exc:
-        problem = str(exc)
+        problem = _problem(exc)
     chart = None
     if result:
         points = [(0, float(result.starting_balance), float(result.starting_balance), float(result.starting_balance))] + [
@@ -417,7 +463,7 @@ async def debt_page(request: Request, ledger: str, budget: str = "", strategy: s
         asked = DebtPlanRequest(monthly_budget=budget.strip() or None, strategy=strategy)
         plan = await request.app.state.view_service.debt_plan(ledger, asked)
     except (ValueError, LedgerStoreError) as exc:
-        problem = str(exc)
+        problem = _problem(exc)
     return render(request, "debt.html", ledger=ledger, plan=plan, problem=problem, form={"budget": budget, "strategy": strategy})
 
 
@@ -436,7 +482,7 @@ async def tax_page(request: Request, ledger: str, year: str = ""):
     try:
         summary, problem = await views.tax_summary(ledger, year.strip() or None), None
     except (ValueError, LedgerStoreError) as exc:
-        summary, problem = None, str(exc)
+        summary, problem = None, _problem(exc)
     from beancount_mcp.tax.common import mark_for
 
     rows = []
@@ -464,7 +510,7 @@ async def set_tax_mark(request: Request, ledger: str, form: dict = Depends(check
         await profiles.set_tax_mark(ledger, account, TaxMark(kind=kind) if kind else None, USER)
     except (ValidationError, LedgerStoreError, ValueError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, f"Marked {account}." if kind else f"Cleared the mark on {account}.")
+    return back(path, (gettext_("Marked %(account)s.") if kind else gettext_("Cleared the mark on %(account)s.")) % {"account": account})
 
 
 @protected.post("/ledgers/{ledger}/tax/regime")
@@ -475,7 +521,7 @@ async def set_tax_regime(request: Request, ledger: str, form: dict = Depends(che
         await profiles.set_tax_regime(ledger, form.get("regime", "").strip(), USER)
     except (LedgerStoreError, ValueError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, "Changed the tax rules.")
+    return back(path, gettext_("Changed the tax rules."))
 
 
 @protected.get("/ledgers/{ledger}/recurring")
@@ -503,7 +549,7 @@ async def add_recurring(request: Request, ledger: str, form: dict = Depends(chec
         await profiles.set_recurring(ledger, slug(item.title), item, USER)
     except (ValidationError, LedgerStoreError, InvalidOperation, ValueError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, f"Saved {item.title}.")
+    return back(path, gettext_("Saved %(title)s.") % {"title": item.title})
 
 
 @protected.post("/ledgers/{ledger}/recurring/suggestions/{suggestion}")
@@ -513,16 +559,16 @@ async def adopt_suggestion(request: Request, ledger: str, suggestion: str, form:
     found = next((s for s in await request.app.state.view_service.recurring_suggestions(ledger) if s.id == suggestion), None)
     path = f"/ui/ledgers/{ledger}/recurring"
     if found is None:
-        return back(path, "That pattern is no longer in the history.", "error")
+        return back(path, gettext_("That pattern is no longer in the history."), "error")
     await profiles.set_recurring(ledger, found.id, found.recurring, USER)
-    return back(path, f"Added {found.recurring.title}.")
+    return back(path, gettext_("Added %(title)s.") % {"title": found.recurring.title})
 
 
 @protected.post("/ledgers/{ledger}/recurring/{item}/delete")
 async def delete_recurring(request: Request, ledger: str, item: str, form: dict = Depends(checked_form)):
     _, _, profiles = _services(request)
     await profiles.set_recurring(ledger, item, None, USER)
-    return back(f"/ui/ledgers/{ledger}/recurring", "Removed.")
+    return back(f"/ui/ledgers/{ledger}/recurring", gettext_("Removed."))
 
 
 @protected.get("/ledgers/{ledger}/imports")
@@ -541,13 +587,13 @@ async def upload_import(request: Request, ledger: str, cookie: str | None = Depe
     path = f"/ui/ledgers/{ledger}/imports"
     upload = files.get("file")
     if upload is None or not getattr(upload, "filename", ""):
-        return back(path, "Choose a statement file first.", "error")
+        return back(path, gettext_("Choose a statement file first."), "error")
     try:
         data = await upload.read(service.max_bytes + 1)
         created = await service.upload(ledger, fields.get("account", ""), upload.filename, data, fields.get("format") or None, USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, f"Read {sum(len(c.statement.lines) for c in created)} transactions from {upload.filename}. Ask the agent to propose them.")
+        return back(path, _problem(exc), "error")
+    return back(path, ngettext_("Read %(n)s transaction from %(file)s. Ask the agent to propose it.", "Read %(n)s transactions from %(file)s. Ask the agent to propose them.", sum(len(c.statement.lines) for c in created)) % {"n": sum(len(c.statement.lines) for c in created), "file": upload.filename})
 
 
 @protected.get("/ledgers/{ledger}/imports/{import_id}")
@@ -555,7 +601,7 @@ async def import_page(request: Request, ledger: str, import_id: str):
     try:
         review = await request.app.state.reconciliation_service.review(ledger, import_id, False, 2000)
     except LedgerStoreError as exc:
-        raise HTTPException(404, str(exc)) from None
+        raise HTTPException(404, _problem(exc)) from None
     return render(request, "import.html", ledger=ledger, review=review)
 
 
@@ -566,8 +612,8 @@ async def reconcile(request: Request, ledger: str, import_id: str, form: dict = 
     try:
         await request.app.state.reconciliation_service.complete(ledger, import_id, form.get("assert") == "on", USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, "Marked cleared." + (" The closing balance is asserted." if form.get("assert") == "on" else ""))
+        return back(path, _problem(exc), "error")
+    return back(path, gettext_("Marked cleared. The closing balance is asserted.") if form.get("assert") == "on" else gettext_("Marked cleared."))
 
 
 @protected.post("/ledgers/{ledger}/imports/{import_id}/delete")
@@ -575,8 +621,8 @@ async def delete_import(request: Request, ledger: str, import_id: str, form: dic
     try:
         await request.app.state.import_service.delete(ledger, import_id, USER)
     except LedgerStoreError as exc:
-        return back(f"/ui/ledgers/{ledger}/imports", str(exc), "error")
-    return back(f"/ui/ledgers/{ledger}/imports", "Statement removed.")
+        return back(f"/ui/ledgers/{ledger}/imports", _problem(exc), "error")
+    return back(f"/ui/ledgers/{ledger}/imports", gettext_("Statement removed."))
 
 
 def _total(held_by_currency: dict[str, Decimal], base: str | None, rates: dict[str, str]) -> str:
@@ -602,7 +648,7 @@ async def overview(request: Request, ledger: str, interval: str = "month"):
     try:
         position, problem = await views.financial_position(ledger, interval, 12), None
     except Exception as exc:  # the valuation is optional; the rest of the page must still show
-        position, problem = None, str(exc)
+        position, problem = None, _problem(exc)
     rates = position.rates if position else {}
     base = position.base_currency if position else None
     roots = []
@@ -627,7 +673,7 @@ async def overview(request: Request, ledger: str, interval: str = "month"):
 @protected.post("/ledgers/{ledger}/reference-rates/refresh")
 async def refresh_rates(request: Request, ledger: str, form: dict = Depends(checked_form)):
     status = await request.app.state.view_service.refresh_reference_rates(ledger)
-    return back(f"/ui/ledgers/{ledger}/overview", f"Reference rates: {status.state}.")
+    return back(f"/ui/ledgers/{ledger}/overview", gettext_("Reference rates: %(state)s.") % {"state": label(status.state)})
 
 
 @protected.get("/ledgers/{ledger}/history")
@@ -661,8 +707,8 @@ async def save_preference(request: Request, ledger: str, form: dict = Depends(ch
     try:
         await request.app.state.profile_service.set_item(ledger, "preference", rule_id, value, USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, "Rule removed." if value is None else "Rule saved. Agents will follow it.")
+        return back(path, _problem(exc), "error")
+    return back(path, gettext_("Rule removed.") if value is None else gettext_("Rule saved. Agents will follow it."))
 
 
 @protected.get("/ledgers/{ledger}/accounts/{account}")
@@ -670,12 +716,12 @@ async def account_page(request: Request, ledger: str, account: str):
     ledgers, _, profiles = _services(request)
     info = next((a for a in await ledgers.list_accounts(ledger) if a.name == account), None)
     if info is None:
-        raise HTTPException(404, "no such account")
+        raise HTTPException(404, gettext_("no such account"))
     view = await profiles.get(ledger)
     open_names = sorted(a.name for a in await ledgers.list_accounts(ledger) if a.close_date is None)
     return render(
         request, "account.html", ledger=ledger, info=info,
-        fields=[(name, DETAIL_LABELS[name], name in SENSITIVE_FIELDS) for name in DETAIL_FIELDS],
+        fields=[(name, gettext_(DETAIL_LABELS[name]), name in SENSITIVE_FIELDS) for name in DETAIL_FIELDS],
         profile=view.profile.accounts.get(account, AccountProfile()), profile_version=view.version,
         warnings=[w for w in view.warnings if w.startswith(account)], pools=sorted(view.profile.pools),
         account_fields=PROFILE_ACCOUNT_FIELDS, open_names=open_names,
@@ -691,8 +737,8 @@ async def save_aliases(request: Request, ledger: str, account: str, form: dict =
     try:
         await request.app.state.profile_service.set_item(ledger, "aliases", account, {"names": names} if names else None, USER)
     except LedgerStoreError as exc:
-        return back(path, str(exc), "error")
-    return back(path, "Names saved." if names else "Names removed.")
+        return back(path, _problem(exc), "error")
+    return back(path, gettext_("Names saved.") if names else gettext_("Names removed."))
 
 
 @protected.post("/ledgers/{ledger}/accounts/{account}/details")
@@ -701,7 +747,7 @@ async def save_details(request: Request, ledger: str, account: str, form: dict =
     path = f"/ui/ledgers/{ledger}/accounts/{quote(account)}"
     info = next((a for a in await ledgers.list_accounts(ledger) if a.name == account), None)
     if info is None:
-        raise HTTPException(404, "no such account")
+        raise HTTPException(404, gettext_("no such account"))
     changed, cleared = {}, []
     for name in DETAIL_FIELDS:
         new, old = form.get(name, "").strip(), info.details.get(name, "")
@@ -712,13 +758,13 @@ async def save_details(request: Request, ledger: str, account: str, form: dict =
         else:
             cleared.append(name)
     if not changed and not cleared:
-        return back(path, "Nothing changed.")
+        return back(path, gettext_("Nothing changed."))
     try:
         operation = SetAccountDetails(account=account, set=AccountDetails(**changed), clear=cleared)
         await ledgers.apply(ledger, operation, USER, None)
     except (ValidationError, LedgerStoreError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, "Bank details saved.")
+    return back(path, gettext_("Bank details saved."))
 
 
 def _text(form: dict, name: str) -> str | None:
@@ -739,7 +785,7 @@ async def save_profile(request: Request, ledger: str, account: str, form: dict =
         await profiles.put(ledger, profile, USER, form.get("profile_version") or None)
     except (ValidationError, LedgerStoreError) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, "Profile saved.")
+    return back(path, gettext_("Profile saved."))
 
 
 @protected.get("/ledgers/{ledger}/pools")
@@ -766,7 +812,7 @@ async def save_pools(request: Request, ledger: str, form: dict = Depends(checked
         await profiles.put(ledger, view.profile.model_copy(update={"pools": pools}), USER, form.get("profile_version") or None)
     except (ValidationError, LedgerStoreError, InvalidOperation) as exc:
         return back(path, _problem(exc), "error")
-    return back(path, "Pools saved.")
+    return back(path, gettext_("Pools saved."))
 
 
 router.include_router(protected)
@@ -774,6 +820,7 @@ router.include_router(protected)
 
 def install(app: FastAPI, token: str | None) -> None:
     app.state.ui_auth = UiAuth(token)
+    app.add_middleware(i18n.LanguageMiddleware)
     app.mount("/ui/static", StaticFiles(directory=Path(__file__).parent / "static"), name="ui-static")
 
     @app.exception_handler(LoginRequired)

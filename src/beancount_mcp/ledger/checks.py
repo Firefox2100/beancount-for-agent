@@ -10,6 +10,7 @@ from decimal import Decimal
 from beancount.core import data
 
 from beancount_mcp.ledger.read import transaction_id as entry_id
+from beancount_mcp.messages import say
 from beancount_mcp.models import AccountInfo
 from beancount_mcp.models.checks import Finding
 
@@ -22,13 +23,13 @@ MAX_LISTED = 10
 
 def _list(items: list[str]) -> str:
     shown = ", ".join(items[:MAX_LISTED])
-    return shown + (f" and {len(items) - MAX_LISTED} more" if len(items) > MAX_LISTED else "")
+    return shown + (say(" and %(n)s more", n=len(items) - MAX_LISTED) if len(items) > MAX_LISTED else "")
 
 
 def checks(entries: list, accounts: list[AccountInfo], balances: dict[str, dict[str, Decimal]], errors: list, today: dt.date, stale_days: int) -> list[Finding]:
     found: list[Finding] = []
     for error in errors[:MAX_LISTED]:
-        found.append(Finding(kind="ledger_error", severity="warning", title="The ledger has an error", detail=error.message))
+        found.append(Finding(kind="ledger_error", severity="warning", title=say("The ledger has an error"), detail=error.message))
 
     transactions = [e for e in entries if isinstance(e, data.Transaction)]
     last_balance: dict[str, dt.date] = {}
@@ -58,15 +59,15 @@ def checks(entries: list, accounts: list[AccountInfo], balances: dict[str, dict[
             negative = {c: n for c, n in nonzero.items() if n < 0}
             if negative:
                 shown = ", ".join(f"{format(n, ',f')} {c}" for c, n in sorted(negative.items()))
-                found.append(Finding(kind="overdrawn", severity="warning", title=f"{info.name} is below zero", detail=f"It holds {shown}. Money may be missing from an income or transfer entry.", account=info.name))
+                found.append(Finding(kind="overdrawn", severity="warning", title=say("%(account)s is below zero", account=info.name), detail=say("It holds %(held)s. Money may be missing from an income or transfer entry.", held=shown), account=info.name))
         if info.type in RECONCILED_TYPES and nonzero:
             seen = last_balance.get(info.name)
             if seen is None or (today - seen).days > stale_days:
-                since = "never" if seen is None else f"since {seen}"
-                found.append(Finding(kind="stale_balance", severity="info", title=f"{info.name} has not been checked against the bank {since}", detail="Compare it with the bank's balance and reconcile, so a missing entry shows up.", account=info.name))
+                title = say("%(account)s has never been checked against the bank", account=info.name) if seen is None else say("%(account)s has not been checked against the bank since %(date)s", account=info.name, date=seen)
+                found.append(Finding(kind="stale_balance", severity="info", title=title, detail=say("Compare it with the bank's balance and reconcile, so a missing entry shows up."), account=info.name))
         used = last_used.get(info.name, info.open_date)
         if not nonzero and (today - used).days > UNUSED_DAYS and info.type != "brokerage":
-            found.append(Finding(kind="unused", severity="info", title=f"{info.name} looks unused", detail=f"It is empty and nothing was booked to it since {used}. It could be closed.", account=info.name))
+            found.append(Finding(kind="unused", severity="info", title=say("%(account)s looks unused", account=info.name), detail=say("It is empty and nothing was booked to it since %(date)s. It could be closed.", date=used), account=info.name))
 
     uncategorised: dict[str, list[str]] = defaultdict(list)
     pending: list[str] = []
@@ -81,11 +82,11 @@ def checks(entries: list, accounts: list[AccountInfo], balances: dict[str, dict[
             if any(word in posting.account.lower() for word in UNCATEGORISED):
                 uncategorised[posting.account].append(ident)
     for account, ids in sorted(uncategorised.items()):
-        found.append(Finding(kind="uncategorised", severity="info", title=f"{len(ids)} transaction(s) in {account}", detail="They still need a proper account.", account=account, transactions=ids[:MAX_LISTED]))
+        found.append(Finding(kind="uncategorised", severity="info", title=say("%(n)s transaction(s) in %(account)s", n=len(ids), account=account), detail=say("They still need a proper account."), account=account, transactions=ids[:MAX_LISTED]))
     if pending:
-        found.append(Finding(kind="pending", severity="info", title=f"{len(pending)} transaction(s) are flagged as pending", detail="They carry the ! flag and have not been confirmed.", transactions=pending[:MAX_LISTED]))
+        found.append(Finding(kind="pending", severity="info", title=say("%(n)s transaction(s) are flagged as pending", n=len(pending)), detail=say("They carry the ! flag and have not been confirmed."), transactions=pending[:MAX_LISTED]))
     if future:
-        found.append(Finding(kind="future", severity="info", title=f"{len(future)} transaction(s) are dated in the future", detail="Check the date, or ignore it if they are planned.", transactions=future[:MAX_LISTED]))
+        found.append(Finding(kind="future", severity="info", title=say("%(n)s transaction(s) are dated in the future", n=len(future)), detail=say("Check the date, or ignore it if they are planned."), transactions=future[:MAX_LISTED]))
 
     groups: dict[tuple, list[str]] = defaultdict(list)
     for transaction in transactions:
@@ -96,7 +97,7 @@ def checks(entries: list, accounts: list[AccountInfo], balances: dict[str, dict[
         groups[key].append(entry_id(transaction))
     for key, ids in sorted(groups.items(), key=lambda item: item[0][0]):
         if len(ids) > 1:
-            label = key[1] or key[2] or "a transaction"
-            found.append(Finding(kind="duplicate", severity="warning", title=f"{len(ids)} identical entries on {key[0]}: {label}", detail=f"Same date, text, accounts and amounts ({_list(ids)}). If it was recorded twice, delete one.", transactions=ids[:MAX_LISTED]))
+            label = key[1] or key[2] or say("a transaction")
+            found.append(Finding(kind="duplicate", severity="warning", title=say("%(n)s identical entries on %(date)s: %(label)s", n=len(ids), date=key[0], label=label), detail=say("Same date, text, accounts and amounts (%(ids)s). If it was recorded twice, delete one.", ids=_list(ids)), transactions=ids[:MAX_LISTED]))
     order = {"warning": 0, "info": 1}
     return sorted(found, key=lambda f: (order[f.severity], f.kind, f.title))

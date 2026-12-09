@@ -8,6 +8,7 @@ from decimal import Decimal
 from beancount.core import data
 
 from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.messages import say
 from beancount_mcp.models.analytics import Breakdown, BreakdownRequest, BreakdownRow, Sample, SampleSummary
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -69,12 +70,12 @@ def _magnitude(row: dict[str, dict[str, Decimal]]) -> Decimal:
 
 def breakdown(entries: list, ledger: str, request: BreakdownRequest, today: dt.date) -> Breakdown:
     if request.measure == "net" and request.group_by in ("account", "payee", "tag"):
-        raise RecipeError("net can only be grouped by time (year, month, week, weekday) or none: income and spending belong to different accounts, so use measure spending or income to group by account, payee or tag")
+        raise RecipeError(say("net can only be grouped by time (year, month, week, weekday) or none: income and spending belong to different accounts, so use measure spending or income to group by account, payee or tag"))
     if not request.samples:
-        raise RecipeError("give at least one sample, or leave samples out for everything")
+        raise RecipeError(say("give at least one sample, or leave samples out for everything"))
     labels = [s.name() for s in request.samples]
     if len(set(labels)) != len(labels):
-        raise RecipeError("give each sample a different label")
+        raise RecipeError(say("give each sample a different label"))
     transactions = [e for e in entries if isinstance(e, data.Transaction)]
     # History starts with the first thing earned or spent: an opening balance is only where the books begin
     first = min((t.date for t in transactions if any(p.account.split(":", 1)[0] in ("Income", "Expenses") for p in t.postings)), default=today)
@@ -139,15 +140,15 @@ def breakdown(entries: list, ledger: str, request: BreakdownRequest, today: dt.d
                 for label, by in row.values.items():
                     for currency, number in by.items():
                         merged[label][currency] += Decimal(number)
-            other = BreakdownRow(group=f"other ({len(rest)} more)", values={label: _format(by) for label, by in merged.items()})
+            other = BreakdownRow(group=say("other (%(n)s more)", n=len(rest)), values={label: _format(by) for label, by in merged.items()})
 
     notes = []
     for summary in summaries:
         if summary.transactions == 0:
-            notes.append(f"{summary.label!r} matched no entries: the ledger may not reach those days, or the filters are too narrow")
+            notes.append(say("%(label)r matched no entries: the ledger may not reach those days, or the filters are too narrow", label=summary.label))
     if request.group_by == "tag":
-        notes.append("an entry with several tags is counted under each, so the groups can add up to more than the total")
+        notes.append(say("an entry with several tags is counted under each, so the groups can add up to more than the total"))
     covered = [s for s in summaries if s.days]
     if len(covered) > 1 and len({s.days for s in covered}) > 1:
-        notes.append("the samples cover different numbers of days: compare per_day, not the totals")
+        notes.append(say("the samples cover different numbers of days: compare per_day, not the totals"))
     return Breakdown(ledger=ledger, measure=request.measure, group_by=request.group_by, samples=summaries, rows=rows, other=other, notes=notes)

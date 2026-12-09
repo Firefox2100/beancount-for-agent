@@ -1,0 +1,2144 @@
+# Chinese (Simplified) translations for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-09 12:00+0000\n"
+"PO-Revision-Date: 2026-12-08 16:05+0000\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: zh_Hans\n"
+"Language-Team: zh_Hans <LL@li.org>\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-format
+msgid " and %(n)s more"
+msgstr "，另有 %(n)s 项"
+
+#, python-format
+msgid "%(account)s has never been checked against the bank"
+msgstr "%(account)s 从未与银行核对过"
+
+#, python-format
+msgid "%(account)s has not been checked against the bank since %(date)s"
+msgstr "%(account)s 自 %(date)s 起未与银行核对"
+
+#, python-format
+msgid "%(account)s is below zero"
+msgstr "%(account)s 低于零"
+
+#, python-format
+msgid "%(account)s looks unused"
+msgstr "%(account)s 似乎没有在用"
+
+#, python-format
+msgid "%(account)s · %(format)s · %(start)s to %(end)s"
+msgstr "%(account)s · %(format)s · %(start)s 至 %(end)s"
+
+#, python-format
+msgid "%(account)s · %(format)s · %(start)s to %(end)s · %(lines)s lines, %(new)s new"
+msgstr "%(account)s · %(format)s · %(start)s 至 %(end)s · %(lines)s 行，%(new)s 行为新"
+
+#, python-format
+msgid "%(account)s · %(number)s %(currency)s per %(every)s"
+msgstr "%(account)s · 每%(every)s %(number)s %(currency)s"
+
+#, python-format
+msgid "%(account)s: no interest rate is known, so it is planned at 0%%. Give its rate for a real figure"
+msgstr "%(account)s：不知道利率，因此按 0%% 规划。提供利率才能得到真实数字"
+
+#, python-format
+msgid "%(band)s rate taxpayer"
+msgstr "%(band)s税率纳税人"
+
+#, python-format
+msgid "%(bottom)s to %(top)s %(currency)s"
+msgstr "%(bottom)s 至 %(top)s %(currency)s"
+
+#, python-format
+msgid "%(commodity)s: sold %(units)s units on %(day)s that the ledger has no purchase for; the shortfall is left out"
+msgstr "%(commodity)s：%(day)s 卖出了 %(units)s 份，账本中没有对应的买入；缺口不计入"
+
+#, python-format
+msgid "%(date)s %(what)s: %(value)s %(currency)s against a usual %(usual)s"
+msgstr "%(date)s %(what)s：%(value)s %(currency)s，通常为 %(usual)s"
+
+#, python-format
+msgid "%(direction)s about %(relative)s%% a month; the last 3 months average %(recent)s %(currency)s against %(before)s before (%(shift)s%%)"
+msgstr "%(direction)s，每月约 %(relative)s%%；最近 3 个月平均 %(recent)s %(currency)s，此前为 %(before)s（%(shift)s%%）"
+
+#, python-format
+msgid "%(findings)s more."
+msgstr "另有 %(findings)s 项。"
+
+#, python-format
+msgid "%(id)s ledger"
+msgstr "%(id)s 账本"
+
+#, python-format
+msgid "%(label)r matched no entries: the ledger may not reach those days, or the filters are too narrow"
+msgstr "%(label)r 没有匹配到任何分录：账本可能没有覆盖那些日期，或筛选条件过窄"
+
+#, python-format
+msgid "%(label)s at the %(band)s rate"
+msgstr "%(label)s，按%(band)s税率"
+
+#, python-format
+msgid "%(label)s, months %(months)s"
+msgstr "%(label)s，月份 %(months)s"
+
+#, python-format
+msgid "%(label)s: %(why)s"
+msgstr "%(label)s：%(why)s"
+
+#, python-format
+msgid "%(n)s identical entries on %(date)s: %(label)s"
+msgstr "%(date)s 有 %(n)s 条相同的分录：%(label)s"
+
+#, python-format
+msgid "%(n)s income account(s) have no tax mark and are not counted: mark them (taxable kind or exempt) so the summary is complete"
+msgstr "有 %(n)s 个收入账户没有税务标记，未被计入：请标记它们（应税类型或免税），摘要才完整"
+
+#, python-format
+msgid "%(n)s transaction(s) are dated in the future"
+msgstr "有 %(n)s 笔交易的日期在未来"
+
+#, python-format
+msgid "%(n)s transaction(s) are flagged as pending"
+msgstr "有 %(n)s 笔交易被标记为待定"
+
+#, python-format
+msgid "%(n)s transaction(s) in %(account)s"
+msgstr "%(account)s 中有 %(n)s 笔交易"
+
+#, python-format
+msgid "%(omitted)s more lines are not shown."
+msgstr "另有 %(omitted)s 行未显示。"
+
+#, python-format
+msgid "%(path)s · %(value)s KB · %(value2)s"
+msgstr "%(path)s · %(value)s KB · %(value2)s"
+
+#, python-format
+msgid "%(paths)s simulated futures with a fixed seed, so the same question gets the same answer"
+msgstr "模拟了 %(paths)s 种未来，随机种子固定，所以同一个问题总得到同样的答案"
+
+#, python-format
+msgid "%(percent)s%% saved"
+msgstr "已存 %(percent)s%%"
+
+#, python-format
+msgid "%(saved)s saved of %(number)s %(currency)s"
+msgstr "已存 %(saved)s，目标 %(number)s %(currency)s"
+
+#, python-format
+msgid "%(spent)s of %(number)s %(currency)s · %(days_left)s days left"
+msgstr "%(spent)s / %(number)s %(currency)s · 还剩 %(days_left)s 天"
+
+#, python-format
+msgid "%(spent)s spent of %(number)s ·"
+msgstr "已花 %(spent)s / %(number)s ·"
+
+#, python-format
+msgid "%(start)s to %(end)s"
+msgstr "%(start)s 至 %(end)s"
+
+#, python-format
+msgid "%(start)s to %(end)s · %(days_left)s days left"
+msgstr "%(start)s 至 %(end)s · 还剩 %(days_left)s 天"
+
+#, python-format
+msgid "%(title)s is in %(item_currency)s and is not part of this %(currency)s forecast"
+msgstr "%(title)s 以 %(item_currency)s 计，不属于这次 %(currency)s 预测"
+
+#, python-format
+msgid "%(title)s: %(name)s"
+msgstr "%(title)s：%(name)s"
+
+#, python-format
+msgid "%(total)s pending"
+msgstr "%(total)s 项待处理"
+
+#, python-format
+msgid "%(used_percent)s%% used"
+msgstr "已用 %(used_percent)s%%"
+
+#, python-format
+msgid "%(value)s a day · %(days)s days · %(transactions)s entries"
+msgstr "每天 %(value)s · %(days)s 天 · %(transactions)s 笔分录"
+
+#, python-format
+msgid "%(value)s after %(tax_paid)s paid"
+msgstr "%(value)s（已缴 %(tax_paid)s 之后）"
+
+#, python-format
+msgid "%(value)s · %(currencies)s · open since %(open_date)s"
+msgstr "%(value)s · %(currencies)s · 开立于 %(open_date)s"
+
+#, python-format
+msgid "%(verb)s: %(head)s"
+msgstr "%(verb)s：%(head)s"
+
+#, python-format
+msgid "%(year)s: %(start)s to %(end)s · %(currency)s"
+msgstr "%(year)s：%(start)s 至 %(end)s · %(currency)s"
+
+msgid "(an agent read the lines below from it: check them against it)"
+msgstr "（助手从中读取了下面的行：请对照检查）"
+
+#, python-format
+msgid "(annual exempt amount %(annual_exempt_amount)s, taxable %(taxable_gain)s)"
+msgstr "（年度免税额 %(annual_exempt_amount)s，应税 %(taxable_gain)s）"
+
+#, python-format
+msgid "(looks like %(suggestion)s)"
+msgstr "（看起来像 %(suggestion)s）"
+
+msgid "(none)"
+msgstr "（无）"
+
+msgid "(over)"
+msgstr "（超支）"
+
+msgid "(per day)"
+msgstr "（每天）"
+
+msgid "(picture)"
+msgstr "（图片）"
+
+msgid "(text"
+msgstr "（文字"
+
+msgid "(varies)"
+msgstr "（每次不同）"
+
+#, python-format
+msgid ", %(interest_saved)s less than paying only the minimums (%(baseline_interest)s)"
+msgstr "，比只还最低还款额少 %(interest_saved)s（%(baseline_interest)s）"
+
+msgid ", and the proposal it makes shows the receipt here so you can check the figures against it."
+msgstr "，它提出的提案会在这里显示该收据，方便你核对数字。"
+
+#, python-format
+msgid ", annual return %(value)s%%"
+msgstr "，年化收益 %(value)s%%"
+
+msgid "11 or 11,12 (every year)"
+msgstr "11 或 11,12（每年）"
+
+msgid "30 day"
+msgstr "30 天内"
+
+msgid "A limit per week, month or year on an expense group. The marker shows how far through the period you are, so a bar ahead of it means spending faster than the period passes. Only you set budgets; the agent can read how they are going."
+msgstr "对一组支出按周、月或年设定上限。标记表示当前周期已过去多少，所以进度条超过标记就说明花得比周期过得快。预算只能由你设置，助手只能查看执行情况。"
+
+msgid "A month-by-month plan for the loans and cards you owe on. Rates come from each account's profile and a lender's minimum payment is assumed unless known, and the plan says which. It is a reference calculation, not advice."
+msgstr "为你所欠的贷款和信用卡逐月制定的还款计划。利率来自各账户的配置；除非已知，贷款方的最低还款额按假设计算，计划会注明。这只是参考计算，不构成建议。"
+
+msgid "A reference estimate from the ledger, not tax advice or a tax return. Check the figures with the tax authority or an adviser."
+msgstr "这是根据账本得出的参考估算，不是税务建议，也不是纳税申报。请向税务机关或顾问核对数字。"
+
+#, python-format
+msgid "A reference summary of a tax year from the ledger, using %(title)s. It is an estimate and not advice or a return. Only accounts you mark are counted."
+msgstr "根据账本得出的一个税务年度的参考汇总，采用 %(title)s。这只是估算，既不是建议，也不是纳税申报。只统计你标记过的账户。"
+
+msgid "Account"
+msgstr "账户"
+
+msgid "Account holder"
+msgstr "账户持有人"
+
+msgid "Account number"
+msgstr "账号"
+
+msgid "Accounts"
+msgstr "账户"
+
+msgid "Accounts holding it (comma separated)"
+msgstr "持有它的账户（用逗号分隔）"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Add one"
+msgstr "新增一个"
+
+msgid "Add rule"
+msgstr "添加规则"
+
+#, python-format
+msgid "Added %(title)s."
+msgstr "已添加 %(title)s。"
+
+#, python-format
+msgid "Added a budget for %(account)s."
+msgstr "已添加 %(account)s 的预算。"
+
+msgid "Agents will follow this from now on, unless you say otherwise."
+msgstr "除非你另有说明，助手今后都会遵守这一条。"
+
+msgid "Agents will take any of these names to mean this account."
+msgstr "助手会把其中任何一个名称理解为这个账户。"
+
+msgid "All budgets"
+msgstr "全部预算"
+
+msgid "All recurring"
+msgstr "全部定期项"
+
+msgid "Allocation"
+msgstr "配置"
+
+msgid "Allowance"
+msgstr "免税额"
+
+#, python-format
+msgid "Also assert the closing balance %(statement_closing)s %(currency)s"
+msgstr "同时断言期末余额 %(statement_closing)s %(currency)s"
+
+msgid "Also called"
+msgstr "其他名称"
+
+msgid "Amount"
+msgstr "金额"
+
+msgid "Amount due"
+msgstr "应付金额"
+
+msgid "An agent takes any of these to mean this account. Each name can belong to one account only."
+msgstr "助手会把其中任何一个名称理解为这个账户。每个名称只能属于一个账户。"
+
+msgid "Analysis"
+msgstr "分析"
+
+msgid "Analytics"
+msgstr "分析"
+
+#, python-format
+msgid "Annual interest rate (%%)"
+msgstr "年利率（%%）"
+
+#, python-format
+msgid "Annual return in %(c)s: %(r)s%% (purchases, sales and today's value; dividends and fees not included)"
+msgstr "%(c)s 年化收益：%(r)s%%（按买入、卖出和今日价值计算；不含股息和费用）"
+
+msgid "Any currency"
+msgstr "任意币种"
+
+msgid "Approval inbox"
+msgstr "审批收件箱"
+
+msgid "Approve"
+msgstr "批准"
+
+#, python-format
+msgid "Approved %(id)s."
+msgstr "已批准 %(id)s。"
+
+#, python-format
+msgid "Approximate values in %(base_currency)s · rates %(state)s"
+msgstr "%(base_currency)s 近似值 · 汇率%(state)s"
+
+msgid "Asset allocation"
+msgstr "资产配置"
+
+msgid "Assets"
+msgstr "资产"
+
+msgid "Assets account: a tax-free wrapper (an ISA in the UK). Money paid in counts towards its annual limit."
+msgstr "资产账户：免税账户（英国的 ISA）。存入的钱计入其年度额度。"
+
+msgid "Assets, liabilities and net position over time"
+msgstr "资产、负债和净资产的变化"
+
+#, python-format
+msgid "Assumption: %(a)s"
+msgstr "假设：%(a)s"
+
+msgid "Assumptions"
+msgstr "假设"
+
+#, python-format
+msgid "At this pace the period ends at %(projected)s"
+msgstr "按此速度，本周期结束时为 %(projected)s"
+
+#, python-format
+msgid "Attach receipt %(name)s to %(account)s"
+msgstr "把收据 %(name)s 附到 %(account)s"
+
+msgid "Balance"
+msgstr "余额"
+
+#, python-format
+msgid "Balance of %(account)s is %(amount)s on %(date)s"
+msgstr "%(account)s 在 %(date)s 的余额为 %(amount)s"
+
+msgid "Bank"
+msgstr "银行"
+
+msgid "Bank details"
+msgstr "银行资料"
+
+#, python-format
+msgid "Bank details of %(account)s"
+msgstr "%(account)s 的银行资料"
+
+msgid "Bank details saved."
+msgstr "银行资料已保存。"
+
+msgid "Beancount"
+msgstr "Beancount"
+
+msgid "Before"
+msgstr "此前"
+
+msgid "Before:"
+msgstr "此前："
+
+msgid "Books"
+msgstr "账目"
+
+msgid "Branch"
+msgstr "支行"
+
+msgid "Break down by"
+msgstr "按以下方式分解"
+
+msgid "Budgets"
+msgstr "预算"
+
+msgid "Budgets to watch"
+msgstr "需要留意的预算"
+
+#, python-format
+msgid "By %(interval)s"
+msgstr "按%(interval)s"
+
+msgid "By (optional)"
+msgstr "截止日期（可选）"
+
+#, python-format
+msgid "Can you afford it? %(answer)s"
+msgstr "负担得起吗？%(answer)s"
+
+msgid "Capital gains"
+msgstr "资本利得"
+
+msgid "Card expiry (MM/YY)"
+msgstr "卡片有效期（月/年）"
+
+msgid "Card number"
+msgstr "卡号"
+
+msgid "Change"
+msgstr "更改"
+
+#, python-format
+msgid "Change %(id)s"
+msgstr "修改 %(id)s"
+
+msgid "Changed the tax rules."
+msgstr "已更改税务规则。"
+
+msgid "Check the date, or ignore it if they are planned."
+msgstr "请检查日期；如果是已计划的，可以忽略。"
+
+msgid "Checkpoint"
+msgstr "检查点"
+
+msgid "Choose a receipt first."
+msgstr "请先选择一张收据。"
+
+msgid "Choose a statement file first."
+msgstr "请先选择对账单文件。"
+
+#, python-format
+msgid "Clear the ledger option %(name)s"
+msgstr "清除账本选项 %(name)s"
+
+msgid "Cleared"
+msgstr "已核对"
+
+#, python-format
+msgid "Cleared the mark on %(account)s."
+msgstr "已清除 %(account)s 的标记。"
+
+#, python-format
+msgid "Close %(account)s on %(date)s"
+msgstr "于 %(date)s 关闭 %(account)s"
+
+msgid "Compare"
+msgstr "对比"
+
+msgid "Compare it with the bank's balance and reconcile, so a missing entry shows up."
+msgstr "请与银行余额比对并对账，漏记的分录就会显现。"
+
+msgid "Compare with the period before"
+msgstr "与上一周期对比"
+
+msgid "Confirmed by the statement"
+msgstr "对账单已确认"
+
+msgid "Cost"
+msgstr "成本"
+
+#, python-format
+msgid "Could not approve %(id)s: %(error)s"
+msgstr "无法批准 %(id)s：%(error)s"
+
+#, python-format
+msgid "Could not reject %(id)s: %(error)s"
+msgstr "无法拒绝 %(id)s：%(error)s"
+
+msgid "Counts as"
+msgstr "归为"
+
+msgid "Credit pool"
+msgstr "信用池"
+
+msgid "Credit pools"
+msgstr "信用池"
+
+msgid "Currencies"
+msgstr "币种"
+
+msgid "Currency"
+msgstr "币种"
+
+msgid "Date"
+msgstr "日期"
+
+msgid "Days ahead"
+msgstr "向后天数"
+
+msgid "Debt"
+msgstr "债务"
+
+#, python-format
+msgid "Debt free by %(debt_free)s."
+msgstr "预计于 %(debt_free)s 还清所有债务。"
+
+msgid "Decision history"
+msgstr "决定记录"
+
+msgid "Decision note (optional)"
+msgstr "决定备注（可选）"
+
+#, python-format
+msgid "Define shared credit allowances for %(ledger)s. Assign a card to a pool from its account page; clear a pool name here to remove it."
+msgstr "为 %(ledger)s 设置共用的信用额度。在卡片的账户页把它分配到某个池；在这里清空池名称即可删除该池。"
+
+#, python-format
+msgid "Delete %(id)s"
+msgstr "删除 %(id)s"
+
+msgid "Description"
+msgstr "说明"
+
+msgid "Description the agent uses to recognise this account"
+msgstr "助手用来识别这个账户的说明"
+
+msgid "Dividend allowance"
+msgstr "股息免税额"
+
+msgid "Dividends"
+msgstr "股息"
+
+#, python-format
+msgid "Due %(due_date)s"
+msgstr "到期 %(due_date)s"
+
+msgid "Employment"
+msgstr "受雇收入"
+
+msgid "Employment, received after tax"
+msgstr "受雇收入（税后到手）"
+
+msgid "England, Wales and Northern Ireland rates: Scotland is not included"
+msgstr "采用英格兰、威尔士和北爱尔兰的税率：不含苏格兰"
+
+msgid "Entry"
+msgstr "分录"
+
+msgid "Estimate"
+msgstr "估算"
+
+msgid "Estimated capital gains tax"
+msgstr "估算的资本利得税"
+
+#, python-format
+msgid "Estimated tax (personal allowance %(personal_allowance)s)"
+msgstr "估算税额（个人免税额 %(personal_allowance)s）"
+
+msgid "Every"
+msgstr "每隔"
+
+msgid "Everything"
+msgstr "全部"
+
+msgid "Exact postings"
+msgstr "确切分录"
+
+msgid "Expected balance of your cash accounts. Planned items are placed on their dates and ordinary spending is simulated from your past days, so you see a range. It is a projection, not a promise."
+msgstr "你的现金账户的预期余额。已计划的项目按日期放入，日常支出则根据你过去的日子模拟，所以显示的是一个范围。这只是预测，不是保证。"
+
+msgid "Expected balance with a range"
+msgstr "带范围的预期余额"
+
+msgid "Expense group"
+msgstr "支出组"
+
+msgid "Expenses"
+msgstr "支出"
+
+msgid "Expenses account: tax already paid or withheld, such as PAYE."
+msgstr "支出账户：已缴或已代扣的税，例如 PAYE。"
+
+msgid "Figures not confirmed on an official page"
+msgstr "未在官方页面确认的数字"
+
+msgid "Financial position"
+msgstr "财务状况"
+
+msgid "First due date"
+msgstr "首个到期日"
+
+msgid "First week"
+msgstr "第一周"
+
+msgid "First week of the month against the last"
+msgstr "每月第一周与最后一周对比"
+
+msgid "Forecast"
+msgstr "预测"
+
+msgid "Format"
+msgstr "格式"
+
+msgid "Found in your history"
+msgstr "在你的历史记录中发现"
+
+msgid "From"
+msgstr "转出"
+
+msgid "Gain"
+msgstr "收益"
+
+#, python-format
+msgid "Goal %(goal)s: needs %(needed_monthly)s a month, expected surplus %(expected_surplus)s — %(verdict)s."
+msgstr "目标 %(goal)s：每月需要 %(needed_monthly)s，预期结余 %(expected_surplus)s —— %(verdict)s。"
+
+msgid "Goals"
+msgstr "目标"
+
+msgid "Group by"
+msgstr "分组方式"
+
+msgid "High"
+msgstr "高"
+
+msgid "Highest rate first (least interest)"
+msgstr "先还利率最高的（利息最少）"
+
+msgid "History"
+msgstr "历史"
+
+msgid "Holding"
+msgstr "持仓"
+
+#, python-format
+msgid "How %(account)s counts"
+msgstr "%(account)s 如何计入"
+
+msgid "How accounts count"
+msgstr "各账户如何计入"
+
+msgid "How many (1 = every month)"
+msgstr "间隔数量（1 = 每月）"
+
+msgid "Human access"
+msgstr "人工入口"
+
+#, python-format
+msgid "Human-visible account identity and service configuration for %(ledger)s."
+msgstr "%(ledger)s 面向人的账户信息和服务配置。"
+
+msgid "IBAN"
+msgstr "IBAN"
+
+msgid "ISA limit: not confirmed for this year, so no limit is shown"
+msgstr "ISA 额度：本年度未得到确认，所以不显示额度"
+
+msgid "ISA subscriptions"
+msgstr "ISA 存入额"
+
+msgid "In the ledger, not on the statement"
+msgstr "在账本中，不在对账单上"
+
+msgid "Income"
+msgstr "收入"
+
+msgid "Income account: dividends."
+msgstr "收入账户：股息。"
+
+msgid "Income account: interest on savings."
+msgstr "收入账户：储蓄利息。"
+
+msgid "Income account: not taxable (interest inside an ISA, gifts, a refund)."
+msgstr "收入账户：不征税（ISA 内的利息、赠与、退款）。"
+
+msgid "Income account: pay already received after tax and National Insurance were taken (a net salary). It is listed, but not taxed again."
+msgstr "收入账户：已扣除税和国民保险后到手的工资（净工资）。会列出，但不再重复计税。"
+
+msgid "Income account: pay from a job."
+msgstr "收入账户：工作的薪酬。"
+
+msgid "Income account: pension income."
+msgstr "收入账户：养老金收入。"
+
+msgid "Income account: profit from working for yourself."
+msgstr "收入账户：自雇经营的利润。"
+
+msgid "Income account: rent from property."
+msgstr "收入账户：房产租金。"
+
+msgid "Income account: taxable income of another kind."
+msgstr "收入账户：其他类型的应税收入。"
+
+msgid "Income accounts say which kind of income they are, a tax expense account counts as tax already paid, and a savings account that is a tax-free wrapper (an ISA) counts what is paid into it. A mark covers the accounts under it."
+msgstr "收入账户标明属于哪一类收入；税款支出账户计为已缴税款；属于免税账户（如 ISA）的储蓄账户则统计存入的金额。标记同时适用于其下的子账户。"
+
+msgid "Interest"
+msgstr "利息"
+
+msgid "Investments"
+msgstr "投资"
+
+#, python-format
+msgid "It holds %(held)s. Money may be missing from an income or transfer entry."
+msgstr "余额为 %(held)s。可能是某条收入或转账分录漏记了钱。"
+
+#, python-format
+msgid "It is empty and nothing was booked to it since %(date)s. It could be closed."
+msgstr "余额为空，自 %(date)s 起没有任何记账。可以考虑关闭。"
+
+msgid "Keep the receipt with the entry it belongs to. Receipts are stored with the ledger and show in Fava."
+msgstr "把收据和它所属的分录放在一起。收据随账本保存，并显示在 Fava 中。"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Last 90 days"
+msgstr "最近 90 天"
+
+msgid "Last date (optional)"
+msgstr "最后日期（可选）"
+
+msgid "Last month"
+msgstr "上月"
+
+msgid "Last week"
+msgstr "最后一周"
+
+msgid "Ledger at the end"
+msgstr "期末账本余额"
+
+msgid "Ledger before the period"
+msgstr "期初账本余额"
+
+msgid "Left"
+msgstr "剩余"
+
+msgid "Liabilities"
+msgstr "负债"
+
+msgid "Limit"
+msgstr "上限"
+
+msgid "Line"
+msgstr "行"
+
+msgid "Link"
+msgstr "关联"
+
+msgid "Link it to"
+msgstr "关联到"
+
+msgid "Link to another"
+msgstr "再关联一笔"
+
+msgid "Linked."
+msgstr "已关联。"
+
+msgid "Low"
+msgstr "低"
+
+msgid "Lowest reached: about"
+msgstr "最低约为："
+
+#, python-format
+msgid "Mark %(n)s entry of %(account)s cleared by a statement"
+msgid_plural "Mark %(n)s entries of %(account)s cleared by a statement"
+msgstr[0] "把 %(account)s 的 %(n)s 笔分录标记为已被对账单核对"
+
+#, python-format
+msgid "Mark %(to_clear)s entry cleared"
+msgid_plural "Mark %(to_clear)s entries cleared"
+msgstr[0] "把 %(to_clear)s 笔分录标记为已核对"
+
+#, python-format
+msgid "Marked %(account)s."
+msgstr "已标记 %(account)s。"
+
+msgid "Marked cleared."
+msgstr "已标记为已核对。"
+
+msgid "Marked cleared. The closing balance is asserted."
+msgstr "已标记为已核对，并已断言期末余额。"
+
+msgid "Match"
+msgstr "匹配"
+
+msgid "Maturity date"
+msgstr "到期日"
+
+msgid "Measure"
+msgstr "指标"
+
+msgid "Middle"
+msgstr "中位"
+
+msgid "Minimum"
+msgstr "最低还款额"
+
+msgid "Minimums only"
+msgstr "只还最低还款额"
+
+msgid "Money goes to"
+msgstr "资金流向"
+
+msgid "Money leaves"
+msgstr "资金来源"
+
+msgid "Month"
+msgstr "月"
+
+msgid "Month starts on day"
+msgstr "每月起始日"
+
+msgid "Monthly"
+msgstr "每月"
+
+msgid "Monthly budget for all debts"
+msgstr "全部债务的每月预算"
+
+#, python-format
+msgid "Months %(months)s"
+msgstr "月份 %(months)s"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Name on card"
+msgstr "卡上姓名"
+
+msgid "Names removed."
+msgstr "名称已删除。"
+
+msgid "Names saved."
+msgstr "名称已保存。"
+
+msgid "National Insurance, gift aid, pension relief, the marriage allowance and benefits in kind are not included"
+msgstr "不含国民保险、慈善捐赠退税、养老金税收减免、婚姻免税额和实物福利"
+
+#, python-format
+msgid "Needs %(needed_monthly)s a month to arrive on time"
+msgstr "每月需要 %(needed_monthly)s 才能按时达成"
+
+msgid "Needs attention"
+msgstr "需要处理"
+
+msgid "Net"
+msgstr "净额"
+
+msgid "Net gain"
+msgstr "净收益"
+
+msgid "Net position"
+msgstr "净资产"
+
+msgid "New rule"
+msgstr "新规则"
+
+msgid "No account type"
+msgstr "无账户类型"
+
+msgid "No accounts yet."
+msgstr "还没有账户。"
+
+msgid "No accounts yet. Ask the agent to propose them."
+msgstr "还没有账户。请让助手提议。"
+
+msgid "No budgets yet."
+msgstr "还没有预算。"
+
+msgid "No goals yet."
+msgstr "还没有目标。"
+
+msgid "No receipts yet."
+msgstr "还没有收据。"
+
+msgid "No rules yet."
+msgstr "还没有规则。"
+
+msgid "No statements uploaded."
+msgstr "还没有上传对账单。"
+
+msgid "No tax due on what is counted."
+msgstr "已计入的部分无需缴税。"
+
+msgid "Not cleared within the plan."
+msgstr "在计划期内还不清。"
+
+msgid "Not counted, because nothing says how to treat them:"
+msgstr "未计入，因为没有说明如何处理："
+
+msgid "Not explained"
+msgstr "无法解释"
+
+msgid "Nothing"
+msgstr "无"
+
+msgid "Nothing changed."
+msgstr "没有任何更改。"
+
+msgid "Nothing counted yet. Mark your income accounts below."
+msgstr "还没有计入任何内容。请在下方标记你的收入账户。"
+
+msgid "Nothing has been resolved yet."
+msgstr "还没有已处理的内容。"
+
+msgid "Nothing is held in investment accounts yet."
+msgstr "投资账户中还没有持仓。"
+
+msgid "Nothing is scheduled yet."
+msgstr "还没有安排任何定期项。"
+
+msgid "Nothing matched."
+msgstr "没有匹配项。"
+
+msgid "Nothing waiting."
+msgstr "没有待处理的内容。"
+
+msgid "Nothing was recorded in this period."
+msgstr "此期间没有任何记录。"
+
+msgid "Nothing yet"
+msgstr "暂无"
+
+msgid "On"
+msgstr "开"
+
+msgid "On the statement, not in the ledger"
+msgstr "在对账单上，不在账本中"
+
+msgid "Only these months"
+msgstr "仅限这些月份"
+
+msgid "Only this group"
+msgstr "仅限此组"
+
+#, python-format
+msgid "Open %(account)s from %(date)s"
+msgstr "自 %(date)s 起开立 %(account)s"
+
+msgid "Open the document (PDF)"
+msgstr "打开文件（PDF）"
+
+msgid "Open the receipt (PDF)"
+msgstr "打开收据（PDF）"
+
+msgid "Other income"
+msgstr "其他收入"
+
+msgid "Other names you use for this account, separated by commas"
+msgstr "你对这个账户使用的其他名称，用逗号分隔"
+
+msgid "Overview"
+msgstr "总览"
+
+#, python-format
+msgid "Owed %(total_owed)s %(currency)s, paying %(monthly_budget)s a month. Interest %(total_interest)s"
+msgstr "共欠 %(total_owed)s %(currency)s，每月还 %(monthly_budget)s。利息 %(total_interest)s"
+
+msgid "Paid that month"
+msgstr "当月还款"
+
+msgid "Pay with the Barclays card unless I say otherwise"
+msgstr "除非我另说，用 Barclays 卡付款"
+
+msgid "Payee (optional)"
+msgstr "收款方（可选）"
+
+msgid "Payee or narration contains"
+msgstr "收款方或摘要包含"
+
+msgid "Paying off debt"
+msgstr "偿还债务"
+
+msgid "Payment due day (1–31)"
+msgstr "还款日（1–31）"
+
+msgid "Pensions"
+msgstr "养老金"
+
+msgid "Per"
+msgstr "周期"
+
+msgid "Period"
+msgstr "期间"
+
+msgid "Personal savings allowance"
+msgstr "个人储蓄免税额"
+
+msgid "Plan"
+msgstr "计划"
+
+msgid "Planned"
+msgstr "已计划"
+
+msgid "Planned items only"
+msgstr "仅已计划项目"
+
+msgid "Planned per month (optional)"
+msgstr "每月计划金额（可选）"
+
+msgid "Planning"
+msgstr "规划"
+
+msgid "Pool name"
+msgstr "池名称"
+
+msgid "Pools saved."
+msgstr "信用池已保存。"
+
+msgid "Possible refund"
+msgstr "可能的退税"
+
+msgid "Price"
+msgstr "价格"
+
+#, python-format
+msgid "Priced holdings in %(currency)s: cost %(cost)s, value %(value)s, gain %(gain)s"
+msgstr "有定价的持仓（%(currency)s）：成本 %(cost)s，价值 %(value)s，收益 %(gain)s"
+
+msgid "Primary navigation"
+msgstr "主导航"
+
+msgid "Proceeds"
+msgstr "所得"
+
+msgid "Profile saved."
+msgstr "配置已保存。"
+
+msgid "Property"
+msgstr "房产"
+
+msgid "Proposal review stages"
+msgstr "提案审核阶段"
+
+msgid "Proposed"
+msgstr "已提出"
+
+msgid "Rate"
+msgstr "利率"
+
+#, python-format
+msgid "Read %(n)s transaction from %(file)s. Ask the agent to propose it."
+msgid_plural "Read %(n)s transactions from %(file)s. Ask the agent to propose them."
+msgstr[0] "已从 %(file)s 读取 %(n)s 笔交易。请让助手提议这些交易。"
+
+msgid "Read from this document"
+msgstr "从此文件读取"
+
+msgid "Receipt (photo or PDF)"
+msgstr "收据（照片或 PDF）"
+
+msgid "Receipts"
+msgstr "收据"
+
+msgid "Recognise it"
+msgstr "用来识别"
+
+msgid "Reconciliation"
+msgstr "对账"
+
+msgid "Recurring"
+msgstr "定期项"
+
+#, python-format
+msgid "Reference rates: %(state)s."
+msgstr "参考汇率：%(state)s。"
+
+msgid "Refresh rates"
+msgstr "刷新汇率"
+
+msgid "Reject"
+msgstr "拒绝"
+
+#, python-format
+msgid "Rejected %(id)s."
+msgstr "已拒绝 %(id)s。"
+
+msgid "Remove"
+msgstr "删除"
+
+#, python-format
+msgid "Remove %(item)s %(id)s"
+msgstr "删除%(item)s %(id)s"
+
+msgid "Remove (not linked)"
+msgstr "删除（未关联）"
+
+msgid "Removed."
+msgstr "已删除。"
+
+msgid "Removed. The file is in the ledger's trash folder."
+msgstr "已删除。文件在账本的回收文件夹中。"
+
+msgid "Rent, subscriptions, salary. Nothing is posted by itself: when one falls due, tell the agent it was paid and it proposes the entry for you to approve. A payment you enter by hand counts too."
+msgstr "房租、订阅、工资。不会自动记账：到期时告诉助手已经付款，它会提议分录供你批准。你手动录入的付款同样算数。"
+
+msgid "Reports"
+msgstr "报表"
+
+#, python-format
+msgid "Resolved proposals for %(ledger)s, with their exact postings and resolution notes."
+msgstr "%(ledger)s 已处理的提案，附确切分录和处理备注。"
+
+msgid "Routing number (US)"
+msgstr "路由号（美国）"
+
+#, python-format
+msgid "Rule %(rule_id)s"
+msgstr "规则 %(rule_id)s"
+
+msgid "Rule removed."
+msgstr "规则已删除。"
+
+msgid "Rule saved. Agents will follow it."
+msgstr "规则已保存。助手会遵守它。"
+
+msgid "SWIFT / BIC"
+msgstr "SWIFT / BIC"
+
+#, python-format
+msgid "Same date, text, accounts and amounts (%(ids)s). If it was recorded twice, delete one."
+msgstr "日期、文字、账户和金额都相同（%(ids)s）。如果是重复记录，请删除一条。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save bank details"
+msgstr "保存银行资料"
+
+msgid "Save names"
+msgstr "保存名称"
+
+msgid "Save pools"
+msgstr "保存信用池"
+
+msgid "Save service profile"
+msgstr "保存服务配置"
+
+#, python-format
+msgid "Saved %(title)s."
+msgstr "已保存 %(title)s。"
+
+#, python-format
+msgid "Saved the budget for %(account)s."
+msgstr "已保存 %(account)s 的预算。"
+
+msgid "Savings"
+msgstr "储蓄"
+
+msgid "Savings interest"
+msgstr "储蓄利息"
+
+msgid "Scheduled"
+msgstr "已安排"
+
+msgid "Self-employment"
+msgstr "自雇收入"
+
+msgid "Service profile"
+msgstr "服务配置"
+
+msgid "Service token"
+msgstr "服务令牌"
+
+#, python-format
+msgid "Set %(item)s %(id)s"
+msgstr "设置%(item)s %(id)s"
+
+#, python-format
+msgid "Set other names for %(id)s"
+msgstr "设置 %(id)s 的其他名称"
+
+#, python-format
+msgid "Set the ledger option %(name)s"
+msgstr "设置账本选项 %(name)s"
+
+#, python-format
+msgid "Set the standing rule %(id)s"
+msgstr "设置长期规则 %(id)s"
+
+#, python-format
+msgid "Set the tax mark of %(id)s"
+msgstr "设置 %(id)s 的税务标记"
+
+msgid "Share"
+msgstr "占比"
+
+msgid "Show"
+msgstr "显示"
+
+msgid "Sign in"
+msgstr "登录"
+
+msgid "Sign out"
+msgstr "退出登录"
+
+msgid "Smallest balance first"
+msgstr "先还余额最小的"
+
+msgid "Something to save up for. Progress is simply what the named accounts hold, so there is nothing to record by hand. Only you set goals."
+msgstr "要存钱去实现的目标。进度就是所列账户当前的余额，无需手动记录。目标只能由你设置。"
+
+msgid "Sort code"
+msgstr "分类码（Sort code）"
+
+#, python-format
+msgid "Source: %(kind)s"
+msgstr "来源：%(kind)s"
+
+msgid "Standing rules every agent applies when recording, such as which card to pay with unless you say otherwise or where your salary goes. Other names for an account are set on its own page. Agents can suggest rules; you approve them in the inbox."
+msgstr "每个助手记账时都会遵守的长期规则，例如除非另说用哪张卡付款、工资进哪个账户。账户的其他名称在它自己的页面设置。助手可以建议规则，由你在收件箱中批准。"
+
+msgid "Statement closes"
+msgstr "对账单结束"
+
+msgid "Statement day (1–31)"
+msgstr "出账日（1–31）"
+
+msgid "Statement file"
+msgstr "对账单文件"
+
+msgid "Statement opens"
+msgstr "对账单开始"
+
+msgid "Statement removed."
+msgstr "对账单已删除。"
+
+msgid "Statements"
+msgstr "对账单"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Stay above"
+msgstr "保持高于"
+
+msgid "Still to pay"
+msgstr "仍需缴纳"
+
+msgid "Stored"
+msgstr "已保存"
+
+#, python-format
+msgid "Stored %(name)s and linked it."
+msgstr "已保存 %(name)s 并完成关联。"
+
+#, python-format
+msgid "Stored %(name)s."
+msgstr "已保存 %(name)s。"
+
+msgid "Strategy"
+msgstr "策略"
+
+msgid "Suggested from your history"
+msgstr "根据你的历史记录建议"
+
+msgid "Target"
+msgstr "目标金额"
+
+msgid "Tax"
+msgstr "税务"
+
+msgid "Tax already paid"
+msgstr "已缴税款"
+
+msgid "Tax rules"
+msgstr "税务规则"
+
+msgid "Tax year"
+msgstr "税务年度"
+
+msgid "Taxable"
+msgstr "应税"
+
+msgid "Test a payment"
+msgstr "试算一笔支出"
+
+msgid "That is not the service token."
+msgstr "这不是服务令牌。"
+
+msgid "That pattern is no longer in the history."
+msgstr "历史记录中已没有这个规律。"
+
+msgid "That suggestion is gone."
+msgstr "这条建议已失效。"
+
+msgid "The agent cannot read receipts here, so tell it what a receipt says."
+msgstr "助手在这里无法读取收据，请把收据上的内容告诉它。"
+
+msgid "The amount varies each time (a utility bill)"
+msgstr "每次金额不同（如水电账单）"
+
+#, python-format
+msgid "The ledger has %(errors)s error(s): %(value)s"
+msgstr "账本有 %(errors)s 个错误：%(value)s"
+
+msgid "The ledger has an error"
+msgstr "账本有错误"
+
+msgid "The receipt"
+msgstr "收据"
+
+#, python-format
+msgid "The shaded range holds 8 futures in 10; the line is the middle one. Method %(method)s: %(method_reason)s. %(months_of_history)s whole months of history, confidence %(confidence)s."
+msgstr "阴影范围涵盖十分之八的可能情形，折线为中位情形。方法 %(method)s：%(method_reason)s。历史共 %(months_of_history)s 个整月，可信度%(confidence)s。"
+
+msgid "The statement document"
+msgstr "对账单文件"
+
+#, python-format
+msgid "The valuation is unavailable: %(problem)s"
+msgstr "无法估值：%(problem)s"
+
+msgid "Theil-Sen slope of monthly totals, and a comparison of the last 3 months with the earlier ones"
+msgstr "月度合计的 Theil-Sen 斜率，以及最近 3 个月与更早月份的对比"
+
+msgid "There are no ledgers yet."
+msgstr "还没有账本。"
+
+msgid "These values are shown here in full and masked for the agent. Leave a field empty to remove it. Never store a CVV, PIN, or password."
+msgstr "这些值在这里完整显示，对助手则会遮蔽。留空即可删除该项。切勿保存 CVV、PIN 或密码。"
+
+msgid "They carry the ! flag and have not been confirmed."
+msgstr "它们带有 ! 标记，尚未确认。"
+
+msgid "They still need a proper account."
+msgstr "它们仍需要归入合适的账户。"
+
+msgid "This month"
+msgstr "本月"
+
+msgid "This only changes how the ledger is treated, not its entries."
+msgstr "这只会改变账本的处理方式，不会改变任何分录。"
+
+msgid "This proposal has been validated. Approval revalidates it against the current ledger before committing."
+msgstr "该提案已通过校验。批准时会先按当前账本重新校验，然后才提交。"
+
+msgid "This year"
+msgstr "今年"
+
+msgid "Title"
+msgstr "标题"
+
+msgid "To"
+msgstr "转入"
+
+msgid "Total"
+msgstr "合计"
+
+msgid "Totals over chosen days, grouped. Compare the first week of the month with the last, weekdays with weekends, or one month across every year. Amounts stay in the currency they happened in."
+msgstr "按所选日期汇总并分组。可以比较每月第一周与最后一周、工作日与周末，或每年的同一个月。金额保持发生时的币种。"
+
+#, python-format
+msgid "Transaction to link %(name)s to"
+msgstr "把 %(name)s 关联到的交易"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "UK personal income tax (England, Wales and Northern Ireland)"
+msgstr "英国个人所得税（英格兰、威尔士和北爱尔兰）"
+
+msgid "Units"
+msgstr "数量"
+
+msgid "Upload"
+msgstr "上传"
+
+#, python-format
+msgid "Upload what your bank exports (%(formats)s). The agent reads the transactions, proposes them, and you approve them in the inbox. The file itself is not kept."
+msgstr "上传银行导出的文件（%(formats)s）。助手会读取其中的交易并提议，你在收件箱中批准。文件本身不会保留。"
+
+msgid "Uploaded"
+msgstr "已上传"
+
+msgid "Use"
+msgstr "使用"
+
+msgid "Use the service token to open the approval and account-control interface."
+msgstr "使用服务令牌打开审批和账户管理界面。"
+
+msgid "Used"
+msgstr "已用"
+
+msgid "Validated · decide"
+msgstr "已校验 · 请决定"
+
+msgid "Value"
+msgstr "价值"
+
+msgid "Waiting for you"
+msgstr "等你处理"
+
+msgid "Waiting for your approval. Review the exact postings before a proposed change reaches your ledger."
+msgstr "等待你的批准。提议的更改进入账本之前，请先核对确切分录。"
+
+msgid "Week"
+msgstr "周"
+
+msgid "Weekdays"
+msgstr "工作日"
+
+msgid "Weekdays against weekends"
+msgstr "工作日与周末对比"
+
+msgid "Weekends"
+msgstr "周末"
+
+msgid "Weekly"
+msgstr "每周"
+
+msgid "What agents should know"
+msgstr "助手需要知道的事"
+
+msgid "What came in and what went out, by account and in the currency it happened in. Nothing is converted."
+msgstr "按账户和发生时的币种列出收入和支出，不做任何换算。"
+
+msgid "What for"
+msgstr "用途"
+
+msgid "What is held in your investment accounts, at cost and at the latest price recorded in the ledger. Gains here are unrealised. Capital gains on what you sold are on the Tax page."
+msgstr "投资账户中的持仓，按成本和账本中记录的最新价格计算。这里的收益尚未实现。已卖出部分的资本利得在“税务”页。"
+
+msgid "When you give the agent a receipt, it can read it"
+msgstr "你把收据交给助手时，它可以读取"
+
+#, python-format
+msgid "Where %(ledger)s stands. Reference values are approximate and never written to the ledger."
+msgstr "%(ledger)s 的现状。参考值只是近似值，绝不会写入账本。"
+
+msgid "Where the rates come from"
+msgstr "汇率来源"
+
+msgid "Worth a look"
+msgstr "值得一看"
+
+msgid "Your decision"
+msgstr "你的决定"
+
+#, python-format
+msgid "a sale of %(commodity)s on %(day)s has no price recorded, so it is not counted"
+msgstr "%(day)s 卖出 %(commodity)s 没有记录价格，所以不计入"
+
+msgid "a transaction"
+msgstr "一笔交易"
+
+#, python-format
+msgid "a typical future drops below %(buffer)s (lowest about %(middle)s), and %(chance)s%% of futures do at some point"
+msgstr "典型的未来会跌破 %(buffer)s（最低约 %(middle)s），并且有 %(chance)s%% 的未来在某个时点会这样"
+
+#, python-format
+msgid "a typical future stays above %(buffer)s (lowest about %(middle)s) but 1 in 10 drops to %(low)s or below"
+msgstr "典型的未来会保持在 %(buffer)s 以上（最低约 %(middle)s），但十分之一会降到 %(low)s 或更低"
+
+msgid "about"
+msgstr "约"
+
+#, python-format
+msgid "about %(number)s %(currency)s, %(cadence)s"
+msgstr "约 %(number)s %(currency)s，%(cadence)s"
+
+msgid "account"
+msgstr "账户"
+
+msgid "additional"
+msgstr "附加"
+
+msgid "additional_threshold: gov.uk table says higher rate runs to 125,140 and additional is over 125,141, a one pound gap the page does not explain; 125,140 is used"
+msgstr "additional_threshold：gov.uk 的表格称较高税率到 125,140 为止、附加税率从 125,141 起，中间差一英镑，页面没有解释；这里使用 125,140"
+
+msgid "additional_threshold: the multi-year table on gov.uk gives 125,140 as the top of the higher band for this year and says additional is over 125,141; 125,140 is used"
+msgstr "additional_threshold：gov.uk 的多年度表格给出本年度较高税率档的上限为 125,140，并称附加税率从 125,141 起；这里使用 125,140"
+
+msgid "affordable"
+msgstr "负担得起"
+
+msgid "ahead"
+msgstr "超前"
+
+msgid "an entry with several tags is counted under each, so the groups can add up to more than the total"
+msgstr "带有多个标签的分录会在每个标签下各计一次，所以各组之和可能超过总数"
+
+msgid "and picture"
+msgstr "和图片"
+
+msgid "approved"
+msgstr "已批准"
+
+#, python-format
+msgid "around %(date_of_middle_low)s (a bad case, 1 in 10: %(low)s). %(chance_below_buffer)s%% of futures dip below %(buffer)s at some point. Ordinary spending is expected at %(monthly_spending)s a month."
+msgstr "约在 %(date_of_middle_low)s（较差情形，十分之一的概率：%(low)s）。%(chance_below_buffer)s%% 的情形会在某个时候低于 %(buffer)s。日常支出预计为每月 %(monthly_spending)s。"
+
+#, python-format
+msgid "as its group (%(kind)s)"
+msgstr "同它所在的组（%(kind)s）"
+
+#, python-format
+msgid "asserts %(amount)s on %(date)s"
+msgstr "在 %(date)s 断言余额为 %(amount)s"
+
+msgid "assumed"
+msgstr "假设值"
+
+#, python-format
+msgid "averaged %(average)s a month over %(months)s of the last 3 months → %(number)s %(currency)s"
+msgstr "最近 3 个月中有 %(months)s 个月，平均每月 %(average)s → %(number)s %(currency)s"
+
+#, python-format
+msgid "bank details: %(list)s"
+msgstr "银行资料：%(list)s"
+
+msgid "basic"
+msgstr "基本"
+
+msgid "behind"
+msgstr "落后"
+
+msgid "brokerage"
+msgstr "证券账户"
+
+msgid "budget"
+msgstr "预算"
+
+#, python-format
+msgid "by %(by)s"
+msgstr "截止 %(by)s"
+
+msgid "by amount and date"
+msgstr "按金额和日期"
+
+msgid "by bank id"
+msgstr "按银行编号"
+
+msgid "cash"
+msgstr "现金"
+
+msgid "checking"
+msgstr "活期账户"
+
+msgid "chosen by the caller"
+msgstr "由调用方指定"
+
+#, python-format
+msgid "clear %(name)s"
+msgstr "清除 %(name)s"
+
+msgid "cleared"
+msgstr "已核对"
+
+#, python-format
+msgid "counts as: %(kind)s (%(help)s)"
+msgstr "归为：%(kind)s（%(help)s）"
+
+msgid "credit card"
+msgstr "信用卡"
+
+msgid "cross-site request refused"
+msgstr "已拒绝跨站请求"
+
+#, python-format
+msgid "currencies: %(list)s"
+msgstr "币种：%(list)s"
+
+msgid "day"
+msgstr "天"
+
+msgid "days are treated as independent, so a run of expensive days is rarer in the simulation than in life"
+msgstr "各天被视为相互独立，所以连续几天高支出在模拟中比现实中更少见"
+
+#, python-format
+msgid "debts in other currencies are left out of this plan: %(debts)s"
+msgstr "其他币种的债务不在本计划之内：%(debts)s"
+
+#, python-format
+msgid "difference booked against %(account)s"
+msgstr "差额计入 %(account)s"
+
+msgid "dividends"
+msgstr "股息"
+
+msgid "due"
+msgstr "到期"
+
+#, python-format
+msgid "each gets a cleared note dated %(date)s"
+msgstr "每笔都会加上日期为 %(date)s 的已核对备注"
+
+msgid "employment"
+msgstr "工资收入"
+
+msgid "employment net"
+msgstr "税后工资"
+
+msgid "error"
+msgstr "错误"
+
+#, python-format
+msgid "even in a bad case (1 future in 10) the balance stays above %(buffer)s; the lowest it reaches is about %(middle)s in a typical case"
+msgstr "即使在较差的情形（十分之一的未来）下，余额也保持在 %(buffer)s 以上；典型情形下最低约为 %(middle)s"
+
+#, python-format
+msgid "every %(n)s days"
+msgstr "每 %(n)s 天"
+
+#, python-format
+msgid "every %(n)s months"
+msgstr "每 %(n)s 个月"
+
+#, python-format
+msgid "every %(n)s weeks"
+msgstr "每 %(n)s 周"
+
+#, python-format
+msgid "every %(n)s years"
+msgstr "每 %(n)s 年"
+
+msgid "every day"
+msgstr "每天"
+
+msgid "every month"
+msgstr "每月"
+
+msgid "every week"
+msgstr "每周"
+
+msgid "every year"
+msgstr "每年"
+
+msgid "ewallet"
+msgstr "电子钱包"
+
+msgid "exempt"
+msgstr "免税"
+
+msgid "falling"
+msgstr "下降"
+
+msgid "fresh"
+msgstr "最新"
+
+msgid "give at least one sample, or leave samples out for everything"
+msgstr "请至少给出一个样本，或者不给样本以涵盖全部"
+
+msgid "give each sample a different label"
+msgstr "请给每个样本不同的标签"
+
+msgid "goal"
+msgstr "目标"
+
+msgid "high"
+msgstr "高"
+
+msgid "higher"
+msgstr "较高"
+
+#, python-format
+msgid "highest in %(peak)s (%(peak_index)s times a typical month), lowest in %(low)s (%(low_index)s)"
+msgstr "%(peak)s 最高（为典型月份的 %(peak_index)s 倍），%(low)s 最低（%(low_index)s）"
+
+msgid "human control"
+msgstr "人工控制"
+
+msgid "import"
+msgstr "导入"
+
+msgid "imported"
+msgstr "已导入"
+
+msgid "income"
+msgstr "收入"
+
+msgid "income in currencies other than GBP is listed but not converted or counted"
+msgstr "GBP 以外币种的收入只列出，不换算也不计入"
+
+msgid "income is taken as the ledger records it: record pay before tax, with the tax withheld as an account marked tax paid, or the estimate is too low"
+msgstr "收入按账本记录的数字计算：请记录税前工资，并把代扣的税记入标记为“已缴税款”的账户，否则估算会偏低"
+
+msgid "info"
+msgstr "提示"
+
+msgid "interest"
+msgstr "利息"
+
+msgid "ledger price"
+msgstr "账本价格"
+
+msgid "left"
+msgstr "剩余"
+
+msgid "linked"
+msgstr "已关联"
+
+#, python-format
+msgid "linked to %(transactions)s entries"
+msgstr "已关联到 %(transactions)s 笔分录"
+
+msgid "loan"
+msgstr "贷款"
+
+msgid "low"
+msgstr "低"
+
+#, python-format
+msgid "lowest average miss when tested on the last months (%(n)s whole months of history)"
+msgstr "在最近几个月上的回测中平均误差最小（已有 %(n)s 个完整月份的历史）"
+
+msgid "medium"
+msgstr "中"
+
+msgid "month"
+msgstr "月"
+
+#, python-format
+msgid "needs at least %(months)s whole months in a group; shown when the trend is at least %(slope)s%% a month or the last 3 months moved %(shift)s%% or more"
+msgstr "一组至少需要 %(months)s 个完整月份；当趋势每月至少 %(slope)s%%，或最近 3 个月变动 %(shift)s%% 以上时才显示"
+
+msgid "net"
+msgstr "净额"
+
+msgid "net can only be grouped by time (year, month, week, weekday) or none: income and spending belong to different accounts, so use measure spending or income to group by account, payee or tag"
+msgstr "净额只能按时间（年、月、周、星期）分组，或不分组：收入和支出属于不同账户，如需按账户、收款方或标签分组，请使用支出或收入作为度量"
+
+msgid "new"
+msgstr "新增"
+
+msgid "no"
+msgstr "否"
+
+msgid "no accounts are marked yet, so nothing is counted"
+msgstr "还没有标记任何账户，所以没有计入任何内容"
+
+#, python-format
+msgid "no annual return can be worked out for %(currency)s: it needs a purchase and a later value"
+msgstr "无法算出 %(currency)s 的年化收益：需要有一次买入和之后的估值"
+
+msgid "no cash accounts to forecast: name some with `accounts`, or give the checking and savings accounts a type"
+msgstr "没有可预测的现金账户：请用 `accounts` 指定，或给活期和储蓄账户设置类型"
+
+#, python-format
+msgid "no debt with a balance on %(unknown)s; the debts are %(debts)s"
+msgstr "%(unknown)s 上没有欠款；现有债务为 %(debts)s"
+
+msgid "no loan or credit card account has a balance owed, so there is nothing to plan"
+msgstr "没有任何贷款或信用卡账户有欠款，所以没有可规划的内容"
+
+msgid "no price"
+msgstr "无价格"
+
+#, python-format
+msgid "no price is recorded for %(commodity)s in %(currency)s, so %(account)s has no value or return"
+msgstr "没有记录 %(commodity)s 以 %(currency)s 计的价格，所以 %(account)s 没有市值或收益"
+
+msgid "no recurring items are set up, so salary, rent and bills are not placed on dates: add them to improve this"
+msgstr "还没有设置定期项，所以工资、房租和账单没有排到具体日期：添加后预测会更准确"
+
+msgid "no such account"
+msgstr "没有这个账户"
+
+#, python-format
+msgid "no whole month of history yet: spending so far over %(days)s days is extended, with low confidence"
+msgstr "还没有完整月份的历史：把目前 %(days)s 天的支出外推，可信度低"
+
+msgid "no whole month of history yet: the user's budgets stand in for ordinary spending"
+msgstr "还没有完整月份的历史：用用户设置的预算代替日常支出"
+
+msgid "none"
+msgstr "无"
+
+msgid "not at this pace"
+msgstr "按这个速度不行"
+
+msgid "not linked"
+msgstr "未关联"
+
+msgid "not marked"
+msgstr "未标记"
+
+msgid "not within the plan"
+msgstr "计划期内还不清"
+
+#, python-format
+msgid "note: %(note)s"
+msgstr "备注：%(note)s"
+
+msgid "nothing"
+msgstr "无"
+
+msgid "off"
+msgstr "关"
+
+msgid "ok"
+msgstr "正常"
+
+msgid "on track"
+msgstr "进度正常"
+
+#, python-format
+msgid "only %(n)s whole month(s) of history, so the typical month is used with low confidence"
+msgstr "只有 %(n)s 个完整月份的历史，所以采用典型月份，可信度低"
+
+#, python-format
+msgid "only %(n)s whole months of history, so the typical month is used with low confidence"
+msgstr "只有 %(n)s 个完整月份的历史，所以采用典型月份，可信度低"
+
+#, python-format
+msgid "only groups with at least %(n)s entries are checked, and only unusually large ones are listed"
+msgstr "只检查至少有 %(n)s 条分录的分组，并且只列出异常偏大的"
+
+msgid "only the chosen cash accounts are counted: cards are counted when they are paid from them, and investments are left out"
+msgstr "只计入所选的现金账户：信用卡在从这些账户还款时才计入，投资不计入"
+
+msgid "open"
+msgstr "进行中"
+
+#, python-format
+msgid "ordinary spending averages %(monthly)s %(currency)s a month by the %(method)s method, and each day's amount is drawn from the past days of the chosen accounts"
+msgstr "按 %(method)s 方法，日常支出平均每月 %(monthly)s %(currency)s，每天的金额取自所选账户过去的日子"
+
+msgid "other"
+msgstr "其他"
+
+#, python-format
+msgid "other (%(n)s more)"
+msgstr "其他（另有 %(n)s 项）"
+
+msgid "other names"
+msgstr "其他名称"
+
+msgid "over"
+msgstr "超支"
+
+msgid "overdue"
+msgstr "逾期"
+
+msgid "pay marked as received after tax is listed but not taxed again: PAYE has already taken its tax, so the estimate leaves it out and cannot see the tax and National Insurance behind it. Record the gross pay and the tax paid (a salary entry with deductions) to include it"
+msgstr "标记为税后到手的工资只列出，不再计税：PAYE 已经扣过税，所以估算不含它，也看不到背后的税和国民保险。如要计入，请记录税前工资和已缴税款（带扣除项的工资分录）"
+
+msgid "payable"
+msgstr "应付款"
+
+msgid "payee"
+msgstr "收款方"
+
+msgid "pending"
+msgstr "待处理"
+
+msgid "pension"
+msgstr "养老金"
+
+msgid "personal savings allowance: the same as 2026-27, but no page states it for this year"
+msgstr "个人储蓄免税额：与 2026-27 相同，但没有页面说明本年度的数额"
+
+msgid "planned items (recurring payments and income that have not been recorded yet) happen on their due dates and for their stated amounts"
+msgstr "已计划的项目（尚未记录的定期支付和收入）按到期日和约定金额发生"
+
+msgid "possible duplicate"
+msgstr "可能重复"
+
+msgid "profile"
+msgstr "配置"
+
+msgid "property"
+msgstr "租金收入"
+
+msgid "ratio to a centred 12-month average, per calendar month; listed when the busiest and quietest months differ by 0.3 or more"
+msgstr "各日历月相对于居中 12 个月平均值的比值；最忙和最闲的月份相差 0.3 以上时才列出"
+
+msgid "reached"
+msgstr "已达成"
+
+msgid "receipt"
+msgstr "收据"
+
+msgid "receivable"
+msgstr "应收款"
+
+msgid "recipe"
+msgstr "配方"
+
+msgid "reconciliation"
+msgstr "对账"
+
+msgid "recorded"
+msgstr "已记录"
+
+msgid "recurring"
+msgstr "定期项"
+
+msgid "recurring item"
+msgstr "定期项"
+
+msgid "reference rate"
+msgstr "参考汇率"
+
+msgid "rejected"
+msgstr "已拒绝"
+
+msgid "request"
+msgstr "请求"
+
+msgid "rising"
+msgstr "上升"
+
+#, python-format
+msgid "robust z-score from the median and MAD, flagged above %(limit)s"
+msgstr "基于中位数和 MAD 的稳健 z 分数，高于 %(limit)s 时标记"
+
+msgid "same day"
+msgstr "当天"
+
+msgid "savings"
+msgstr "储蓄账户"
+
+msgid "savings_rates (higher and additional): taken from the band table, not a savings page"
+msgstr "savings_rates（较高和附加）：取自税率档表格，而不是储蓄页面"
+
+#, python-format
+msgid "seasonality needs 24 whole months of history and the ledger has %(n)s, so nothing can be said yet"
+msgstr "季节性需要 24 个完整月份的历史，而账本只有 %(n)s 个，所以暂时无法判断"
+
+msgid "section 104"
+msgstr "第 104 条资产池"
+
+#, python-format
+msgid "seen %(seen)s times, last %(last_seen)s · %(from_account)s → %(to_account)s"
+msgstr "出现 %(seen)s 次，最近一次 %(last_seen)s · %(from_account)s → %(to_account)s"
+
+msgid "self employment"
+msgstr "自雇收入"
+
+#, python-format
+msgid "set %(name)s"
+msgstr "设置 %(name)s"
+
+msgid "setup"
+msgstr "设置"
+
+msgid "shares and funds only: sales are matched by the same-day, 30-day and section 104 pool rules, ISA accounts are left out, and dealing costs, losses carried forward and residential property are not included"
+msgstr "仅限股票和基金：卖出按当天、30 天和第 104 条资产池规则匹配，不含 ISA 账户，也不含交易费用、结转亏损和住宅房产"
+
+msgid "spending"
+msgstr "支出"
+
+msgid "stale"
+msgstr "已过期"
+
+msgid "standing rule"
+msgstr "长期规则"
+
+msgid "tag"
+msgstr "标签"
+
+msgid "tax advantaged savings"
+msgstr "免税储蓄"
+
+msgid "tax mark"
+msgstr "税务标记"
+
+msgid "tax paid"
+msgstr "已缴税款"
+
+#, python-format
+msgid "the %(method)s method needs at least one whole month of history and there is none yet: use run_rate until a month has passed, or auto"
+msgstr "%(method)s 方法至少需要一个完整月份的历史，目前还没有：满一个月之前请用 run_rate，或用 auto"
+
+#, python-format
+msgid "the annual exempt amount and rates for %(year)s are not on file, so no tax is estimated"
+msgstr "没有 %(year)s 的年度免税额和税率，所以不估算税款"
+
+msgid "the annual return counts purchases, sales and today's value only: dividends and fees are not included"
+msgstr "年化收益只计入买入、卖出和当前市值：不含股息和费用"
+
+#, python-format
+msgid "the budget method needs budgets in %(currency)s: the user can set them in the web interface, or use auto"
+msgstr "budget 方法需要 %(currency)s 的预算：用户可以在网页界面中设置，或使用 auto"
+
+#, python-format
+msgid "the debts are not cleared within %(years)s years at this budget: it may not cover the interest"
+msgstr "按这个预算，%(years)s 年内还不清债务：可能连利息都付不起"
+
+msgid "the gain is taxed at the lower rate only as far as it fits in what is left of the basic rate band after the income above"
+msgstr "收益只在上述收入用掉之后基本税率档所剩的额度内按较低税率计税"
+
+#, python-format
+msgid "the ledger has %(n)s whole month(s) of history, so nothing can be said about trends yet"
+msgstr "账本只有 %(n)s 个完整月份的历史，所以暂时无法判断趋势"
+
+msgid "the limit for this year is not on file"
+msgstr "没有本年度的额度"
+
+#, python-format
+msgid "the monthly budget %(budget)s is below the minimums %(minimums)s: the minimums are paid anyway"
+msgstr "每月预算 %(budget)s 低于最低还款额 %(minimums)s：仍会按最低还款额支付"
+
+msgid "the personal allowance is reduced because income is over the taper threshold"
+msgstr "收入超过递减门槛，所以个人免税额被下调"
+
+msgid "the samples cover different numbers of days: compare per_day, not the totals"
+msgstr "各样本涵盖的天数不同：请比较 per_day，而不是合计"
+
+#, python-format
+msgid "the seasonal method needs 24 whole months of history and there are %(n)s: use auto, median or ewma"
+msgstr "seasonal 方法需要 24 个完整月份的历史，而现在只有 %(n)s 个：请用 auto、median 或 ewma"
+
+#, python-format
+msgid "the seasonal method needs 24 whole months with spending in each of them and there are %(n)s: use auto, median or ewma"
+msgstr "seasonal 方法需要 24 个每月都有支出的完整月份，而现在只有 %(n)s 个：请用 auto、median 或 ewma"
+
+#, python-format
+msgid "the test amount is in %(amount_currency)s but the forecast is in %(currency)s: give it in %(currency)s"
+msgstr "试算金额的币种是 %(amount_currency)s，但预测使用 %(currency)s：请用 %(currency)s 给出"
+
+#, python-format
+msgid "the test date %(date)s is outside the forecast, which covers %(start)s to %(end)s"
+msgstr "试算日期 %(date)s 超出了预测范围（%(start)s 至 %(end)s）"
+
+#, python-format
+msgid "there are no rates on file for the %(year)s tax year, so there is no estimate"
+msgstr "没有 %(year)s 税务年度的税率，所以无法估算"
+
+msgid "there is no history to take a run rate from"
+msgstr "没有历史可用来推算当前速率"
+
+#, python-format
+msgid "there is not enough history to forecast ordinary spending (%(days)s day(s) so far, and a few days of rent or a big purchase would be mistaken for a habit): wait until there are two weeks of entries, or ask the user to set budgets, and set recurring items for planned payments"
+msgstr "历史不足以预测日常支出（目前只有 %(days)s 天，几天里的房租或一笔大额购买会被误当成习惯）：请等有两周的分录后再试，或请用户设置预算，并为计划中的支付设置定期项"
+
+msgid "this page has expired, reload it and try again"
+msgstr "此页面已过期，请刷新后重试"
+
+msgid "this rests on little history, so treat the range as a rough guide; it narrows as more months are recorded"
+msgstr "这依据的历史很少，所以请把这个范围当作粗略参考；记录的月份越多，范围越窄"
+
+msgid "tight"
+msgstr "紧张"
+
+msgid "to go"
+msgstr "还差"
+
+#, python-format
+msgid "type: %(type)s"
+msgstr "类型：%(type)s"
+
+#, python-format
+msgid "unknown tax regime %(regime)r; the regimes are %(regimes)s"
+msgstr "未知的税制 %(regime)r；可用的税制有 %(regimes)s"
+
+msgid "unplanned income is not expected, which is the cautious choice"
+msgstr "不预期计划之外的收入，这是偏谨慎的选择"
+
+msgid "upcoming"
+msgstr "即将到期"
+
+msgid "warning"
+msgstr "警告"
+
+msgid "week"
+msgstr "周"
+
+msgid "weekday"
+msgstr "星期"
+
+#, python-format
+msgid "where a lender's minimum is not given it is taken as the month's interest plus 1%% of the balance"
+msgstr "没有给出贷方最低还款额时，按当月利息加余额的 1%% 计算"
+
+msgid "withdrawn"
+msgstr "已撤回"
+
+msgid "year"
+msgstr "年"
+
+msgid "yes"
+msgstr "可以"
+
+#, python-format
+msgid "· %(change_ids)s proposal(s)"
+msgstr "· %(change_ids)s 个提案"
+
+#, python-format
+msgid "· %(daily_allowance)s a day available"
+msgstr "· 每天可用 %(daily_allowance)s"
+
+#, python-format
+msgid "· %(months_left)s months left"
+msgstr "· 还剩 %(months_left)s 个月"
+
+#, python-format
+msgid "· also %(n)s %(c)s, no rate, not counted"
+msgstr "· 另有 %(n)s %(c)s，没有汇率，未计入"
+
+#, python-format
+msgid "· closes at %(closing_balance)s %(currency)s"
+msgstr "· 期末 %(closing_balance)s %(currency)s"
+
+#, python-format
+msgid "· includes %(value)s from %(amount)s %(currency)s"
+msgstr "· 包含由 %(amount)s %(currency)s 折合的 %(value)s"
+
+#, python-format
+msgid "· includes %(value)s from %(amount)s %(currency)s at about %(rate)s (%(value2)s)"
+msgstr "· 包含按约 %(rate)s（%(value2)s）由 %(amount)s %(currency)s 折合的 %(value)s"
+
+#, python-format
+msgid "· last paid %(last_paid)s"
+msgstr "· 上次付款 %(last_paid)s"
+
+#, python-format
+msgid "· planned %(number)s a month"
+msgstr "· 计划每月 %(number)s"
+
+#, python-format
+msgid "· reached about %(projected)s at that rate"
+msgstr "· 按该速度约可达到 %(projected)s"
+
+#, python-format
+msgid "· saved %(savings_rate)s%%"
+msgstr "· 储蓄率 %(savings_rate)s%%"
+
+#~ msgid "Annual interest rate (%)"
+#~ msgstr "年利率（%）"
+

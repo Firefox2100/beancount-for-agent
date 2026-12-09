@@ -4,6 +4,8 @@ import datetime as dt
 from dataclasses import dataclass, field
 
 from beancount_mcp.models import Operation
+from beancount_mcp.ui.i18n import _, ngettext_
+from beancount_mcp.ui.labels import _N
 
 
 @dataclass
@@ -72,33 +74,37 @@ def _flatten(value, prefix: str = "") -> list[str]:
                 found.extend(f"  {line}" for line in lines)
         return found
     if isinstance(value, list):
-        return [", ".join(str(item) if not isinstance(item, dict) else "; ".join(_flatten(item)) for item in value)] if value else ["(none)"]
+        return [", ".join(str(item) if not isinstance(item, dict) else "; ".join(_flatten(item)) for item in value)] if value else [_("(none)")]
     return [f"{prefix}{value}"]
+
+
+_ITEMS = {"recipe": _N("recipe"), "recurring": _N("recurring item"), "budget": _N("budget"), "goal": _N("goal"), "tax_mark": _N("tax mark"), "preference": _N("standing rule"), "aliases": _N("other names")}
 
 
 def _profile_block(operation) -> Block:
     from beancount_mcp.models.declarative import RecipeDefinition
     from beancount_mcp.recipes import declarative
 
-    verb = "Remove" if operation.value is None else "Set"
-    title = f"{verb} {operation.item} {operation.id}"
-    if operation.value is None:
-        return Block(title, lines=["This only changes how the ledger is treated, not its entries."])
+    removing = operation.value is None
+    title = (_("Remove %(item)s %(id)s") if removing else _("Set %(item)s %(id)s")) % {"item": _(_ITEMS[operation.item]) if operation.item in _ITEMS else operation.item, "id": operation.id}
+    if removing:
+        return Block(title, lines=[_("This only changes how the ledger is treated, not its entries.")])
     if operation.item == "tax_mark":
         from beancount_mcp.models.tax import KIND_HELP
 
         kind = operation.value.get("kind", "")
-        return Block(f"{verb} the tax mark of {operation.id}", lines=[f"counts as: {kind} ({KIND_HELP.get(kind, '')})", *([f"note: {operation.value['note']}"] if operation.value.get("note") else [])])
+        title = (_("Set the tax mark of %(id)s")) % {"id": operation.id}
+        return Block(title, lines=[_("counts as: %(kind)s (%(help)s)") % {"kind": kind, "help": KIND_HELP.get(kind, "")}, *([_("note: %(note)s") % {"note": operation.value["note"]}] if operation.value.get("note") else [])])
     if operation.item == "preference":
-        return Block(f"{verb} the standing rule {operation.id}", lines=[f"\u201c{operation.value.get('text', '')}\u201d", "Agents will follow this from now on, unless you say otherwise."])
+        return Block(_("Set the standing rule %(id)s") % {"id": operation.id}, lines=[f"\u201c{operation.value.get('text', '')}\u201d", _("Agents will follow this from now on, unless you say otherwise.")])
     if operation.item == "aliases":
-        return Block(f"{verb} other names for {operation.id}", lines=[", ".join(operation.value.get("names", [])), "Agents will take any of these names to mean this account."])
+        return Block(_("Set other names for %(id)s") % {"id": operation.id}, lines=[", ".join(operation.value.get("names", [])), _("Agents will take any of these names to mean this account.")])
     if operation.item == "recipe":
         try:
             lines = declarative.summary(RecipeDefinition.model_validate(operation.value))
         except ValueError:
             lines = _flatten(operation.value)
-        return Block(f"{title}: {operation.value.get('title', '')}", lines=lines)
+        return Block(_("%(title)s: %(name)s") % {"title": title, "name": operation.value.get("title", "")}, lines=lines)
     return Block(title, lines=_flatten(operation.value))
 
 
@@ -107,45 +113,47 @@ def describe(operation: Operation) -> list[Block]:
         case "add_transaction" | "update_transaction":
             t = operation.transaction
             head = " · ".join(str(part) for part in (t.date, t.payee, t.narration) if part)
-            verb = "Add" if operation.kind == "add_transaction" else f"Change {operation.id}"
+            verb = _("Add") if operation.kind == "add_transaction" else _("Change %(id)s") % {"id": operation.id}
             postings = []
             for p in t.postings:
                 text = money(p.units) + (f" @ {money(p.price)}" if p.price else "")
                 postings.append((p.account, text))
-            return [Block(f"{verb}: {head}", postings, [f"#{tag}" for tag in t.tags] + [f"^{link}" for link in t.links])]
+            return [Block(_("%(verb)s: %(head)s") % {"verb": verb, "head": head}, postings, [f"#{tag}" for tag in t.tags] + [f"^{link}" for link in t.links])]
         case "batch":
             return [block for member in operation.operations for block in describe(member)]
         case "add_directive" if operation.directive.kind == "document":
             name = operation.directive.path.rsplit("/", 1)[-1]
-            return [Block(f"Attach receipt {name} to {operation.directive.account}", receipt=operation.directive.path)]
+            return [Block(_("Attach receipt %(name)s to %(account)s") % {"name": name, "account": operation.directive.account}, receipt=operation.directive.path)]
         case "attach_receipt":
-            return [Block(f"Attach receipt {operation.path.rsplit('/', 1)[-1]} to {operation.id}", receipt=operation.path)]
+            return [Block(_("Attach receipt %(name)s to %(account)s") % {"name": operation.path.rsplit("/", 1)[-1], "account": operation.id}, receipt=operation.path)]
         case "set_profile_item":
             return [_profile_block(operation)]
         case "clear_entries":
-            lines = [f"each gets a cleared note dated {operation.cleared_on}"]
+            lines = [_("each gets a cleared note dated %(date)s") % {"date": operation.cleared_on}]
             if operation.closing_balance is not None:
-                lines.append(f"asserts {grouped(operation.closing_balance.number)} {operation.closing_balance.currency} on {operation.cleared_on + dt.timedelta(days=1)}")
-            return [Block(f"Mark {len(operation.ids)} entr{'y' if len(operation.ids) == 1 else 'ies'} of {operation.account} cleared by a statement", lines=lines)]
+                lines.append(_("asserts %(amount)s on %(date)s") % {"amount": money(operation.closing_balance), "date": operation.cleared_on + dt.timedelta(days=1)})
+            title = ngettext_("Mark %(n)s entry of %(account)s cleared by a statement", "Mark %(n)s entries of %(account)s cleared by a statement", len(operation.ids))
+            return [Block(title % {"n": len(operation.ids), "account": operation.account}, lines=lines)]
         case "set_option":
-            return [Block(f"{'Clear' if operation.remove else 'Set'} the ledger option {operation.name}" + ("" if operation.remove and operation.name != "operating_currency" else f": {operation.value}"))]
+            title = (_("Clear the ledger option %(name)s") if operation.remove else _("Set the ledger option %(name)s")) % {"name": operation.name}
+            return [Block(title + ("" if operation.remove and operation.name != "operating_currency" else f": {operation.value}"))]
         case "open_account":
-            lines = [f"currencies: {', '.join(operation.currencies)}"] if operation.currencies else []
+            lines = [_("currencies: %(list)s") % {"list": ", ".join(operation.currencies)}] if operation.currencies else []
             if operation.type:
-                lines.append(f"type: {operation.type}")
+                lines.append(_("type: %(type)s") % {"type": operation.type})
             if operation.details:
-                lines.append("bank details: " + ", ".join(operation.details.model_dump(exclude_none=True)))
-            return [Block(f"Open {operation.account} from {operation.date}", lines=lines)]
+                lines.append(_("bank details: %(list)s") % {"list": ", ".join(operation.details.model_dump(exclude_none=True))})
+            return [Block(_("Open %(account)s from %(date)s") % {"account": operation.account, "date": operation.date}, lines=lines)]
         case "close_account":
-            return [Block(f"Close {operation.account} on {operation.date}")]
+            return [Block(_("Close %(account)s on %(date)s") % {"account": operation.account, "date": operation.date})]
         case "reconcile":
-            line = f"Balance of {operation.account} is {money(operation.amount)} on {operation.date}"
-            return [Block(line, lines=[f"difference booked against {operation.pad_account}"] if operation.pad_account else [])]
+            line = _("Balance of %(account)s is %(amount)s on %(date)s") % {"account": operation.account, "amount": money(operation.amount), "date": operation.date}
+            return [Block(line, lines=[_("difference booked against %(account)s") % {"account": operation.pad_account}] if operation.pad_account else [])]
         case "set_account_details":
-            changes = [f"set {name}" for name in operation.set.model_dump(exclude_none=True)]
-            changes += [f"clear {name}" for name in operation.clear]
-            return [Block(f"Bank details of {operation.account}", lines=changes)]
+            changes = [_("set %(name)s") % {"name": name} for name in operation.set.model_dump(exclude_none=True)]
+            changes += [_("clear %(name)s") % {"name": name} for name in operation.clear]
+            return [Block(_("Bank details of %(account)s") % {"account": operation.account}, lines=changes)]
         case "delete_transaction" | "delete_directive":
-            return [Block(f"Delete {operation.id}")]
+            return [Block(_("Delete %(id)s") % {"id": operation.id})]
         case _:
             return [Block(operation.kind.replace("_", " "))]

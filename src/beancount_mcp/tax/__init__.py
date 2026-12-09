@@ -9,6 +9,7 @@ import datetime as dt
 from typing import Protocol
 
 from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.messages import say
 from beancount_mcp.models.profile import Profile
 from beancount_mcp.models.tax import TaxRegimeInfo, TaxSummary
 
@@ -39,7 +40,7 @@ def regimes() -> dict[str, Regime]:
 def regime(regime_id: str) -> Regime:
     found = _registered()
     if regime_id not in found:
-        raise RecipeError(f"unknown tax regime {regime_id!r}; the regimes are {', '.join(sorted(found))}")
+        raise RecipeError(say("unknown tax regime %(regime)r; the regimes are %(regimes)s", regime=regime_id, regimes=", ".join(sorted(found))))
     return found[regime_id]
 
 

@@ -18,6 +18,7 @@ from beancount.core import data
 from beancount_mcp.ledger import recurring
 from beancount_mcp.ledger.errors import RecipeError
 from beancount_mcp.ledger.stats import ewma, median, quantile, seasonal_indices
+from beancount_mcp.messages import say
 from beancount_mcp.models.accounts import AccountInfo
 from beancount_mcp.models.forecast import Band, Commitment, Forecast, ForecastRequest, GoalCheck, MethodScore, MinBalance, OneOff, Verdict
 from beancount_mcp.models.goals import GoalStatus
@@ -137,29 +138,29 @@ def choose(h: History, method: str, profile: Profile, currency: str) -> tuple[st
     n = len(h.out)
     budget = _budget_monthly(profile, currency)
     if method == "seasonal" and n < 24:
-        raise RecipeError(f"the seasonal method needs 24 whole months of history and there are {n}: use auto, median or ewma")
+        raise RecipeError(say("the seasonal method needs 24 whole months of history and there are %(n)s: use auto, median or ewma", n=n))
     if method == "budget" and budget is None:
-        raise RecipeError(f"the budget method needs budgets in {currency}: the user can set them in the web interface, or use auto")
+        raise RecipeError(say("the budget method needs budgets in %(currency)s: the user can set them in the web interface, or use auto", currency=currency))
     if method == "run_rate" and not h.first_day:
-        raise RecipeError("there is no history to take a run rate from")
+        raise RecipeError(say("there is no history to take a run rate from"))
     if method in ("median", "ewma") and n < 1:
-        raise RecipeError(f"the {method} method needs at least one whole month of history and there is none yet: use run_rate until a month has passed, or auto")
+        raise RecipeError(say("the %(method)s method needs at least one whole month of history and there is none yet: use run_rate until a month has passed, or auto", method=method))
     if method != "auto":
-        return method, "chosen by the caller", method in ("run_rate", "budget") or n < 3
+        return method, say("chosen by the caller"), method in ("run_rate", "budget") or n < 3
     if n >= 3:
         scores = backtest(h.out)
         if scores:
             best = min(scores, key=lambda s: (s[2], s[0] != "median"))[0]
-            return best, f"lowest average miss when tested on the last months ({n} whole months of history)", False
-        return "median", f"only {n} whole months of history, so the typical month is used with low confidence", True
+            return best, say("lowest average miss when tested on the last months (%(n)s whole months of history)", n=n), False
+        return "median", say("only %(n)s whole months of history, so the typical month is used with low confidence", n=n), True
     if n >= 1:
-        return "median", f"only {n} whole month(s) of history, so the typical month is used with low confidence", True
+        return "median", say("only %(n)s whole month(s) of history, so the typical month is used with low confidence", n=n), True
     days = (h.run_days or 0)
     if days >= 14:
-        return "run_rate", f"no whole month of history yet: spending so far over {days} days is extended, with low confidence", True
+        return "run_rate", say("no whole month of history yet: spending so far over %(days)s days is extended, with low confidence", days=days), True
     if budget is not None:
-        return "budget", "no whole month of history yet: the user's budgets stand in for ordinary spending", True
-    raise RecipeError(f"there is not enough history to forecast ordinary spending ({days} day(s) so far, and a few days of rent or a big purchase would be mistaken for a habit): wait until there are two weeks of entries, or ask the user to set budgets, and set recurring items for planned payments")
+        return "budget", say("no whole month of history yet: the user's budgets stand in for ordinary spending"), True
+    raise RecipeError(say("there is not enough history to forecast ordinary spending (%(days)s day(s) so far, and a few days of rent or a big purchase would be mistaken for a habit): wait until there are two weeks of entries, or ask the user to set budgets, and set recurring items for planned payments", days=days))
 
 
 def monthly_rates(method: str, h: History, profile: Profile, currency: str, days: list[dt.date]) -> list[float]:
@@ -169,7 +170,7 @@ def monthly_rates(method: str, h: History, profile: Profile, currency: str, days
     if method == "seasonal":
         idx = seasonal_indices(h.out)
         if idx is None:
-            raise RecipeError(f"the seasonal method needs 24 whole months with spending in each of them and there are {len(h.out)}: use auto, median or ewma")
+            raise RecipeError(say("the seasonal method needs 24 whole months with spending in each of them and there are %(n)s: use auto, median or ewma", n=len(h.out)))
         level = statistics.fmean(h.out[-12:])
         start = _month_index(dt.date(*h.months[0], 1))
         return [level * idx[(_month_index(d) - start) % 12] / calendar.monthrange(d.year, d.month)[1] for d in days]
@@ -184,7 +185,7 @@ def planned_flows(transactions: list[Transaction], items: dict[str, recurring.Re
         if inside_from == inside_to:
             continue
         if item.amount.currency != currency:
-            notes.append(f"{item.title} is in {item.amount.currency} and is not part of this {currency} forecast")
+            notes.append(say("%(title)s is in %(item_currency)s and is not part of this %(currency)s forecast", title=item.title, item_currency=item.amount.currency, currency=currency))
             continue
         status = recurring.status(rid, item, transactions, today, horizon, recurring.DEFAULT_LOOKBACK_DAYS)
         sign = -1 if inside_from else 1
@@ -233,9 +234,9 @@ def _planned_array(commitments: list[Commitment], one_offs: list[OneOff], today:
         flows[(c.date - today).days - 1] += float(c.amount)
     for o in one_offs:
         if o.amount.currency != currency:
-            raise RecipeError(f"the test amount is in {o.amount.currency} but the forecast is in {currency}: give it in {currency}")
+            raise RecipeError(say("the test amount is in %(amount_currency)s but the forecast is in %(currency)s: give it in %(currency)s", amount_currency=o.amount.currency, currency=currency))
         if not today < o.date <= today + dt.timedelta(days=horizon):
-            raise RecipeError(f"the test date {o.date} is outside the forecast, which covers {today + dt.timedelta(days=1)} to {today + dt.timedelta(days=horizon)}")
+            raise RecipeError(say("the test date %(date)s is outside the forecast, which covers %(start)s to %(end)s", date=o.date, start=today + dt.timedelta(days=1), end=today + dt.timedelta(days=horizon)))
         flows[(o.date - today).days - 1] += float(o.amount.number) * (-1 if o.direction == "out" else 1)
     return flows
 
@@ -248,7 +249,7 @@ def forecast(
 
     scope_names = cash_accounts(accounts, request.accounts)
     if not scope_names:
-        raise RecipeError("no cash accounts to forecast: name some with `accounts`, or give the checking and savings accounts a type")
+        raise RecipeError(say("no cash accounts to forecast: name some with `accounts`, or give the checking and savings accounts a type"))
     scope = set(scope_names)
     held: dict[str, Decimal] = defaultdict(Decimal)
     for balance in read.balances(entries, today):
@@ -303,12 +304,12 @@ def forecast(
         p10, p50 = float(with_block.low), float(with_block.middle)
         label = ", ".join(o.label or f"{o.amount.number} {o.amount.currency}" for o in request.one_offs)
         if p10 >= buffer:
-            answer, why = "yes", f"even in a bad case (1 future in 10) the balance stays above {_fmt(buffer)}; the lowest it reaches is about {with_block.middle} in a typical case"
+            answer, why = "yes", say("even in a bad case (1 future in 10) the balance stays above %(buffer)s; the lowest it reaches is about %(middle)s in a typical case", buffer=_fmt(buffer), middle=with_block.middle)
         elif p50 >= buffer:
-            answer, why = "tight", f"a typical future stays above {_fmt(buffer)} (lowest about {with_block.middle}) but 1 in 10 drops to {with_block.low} or below"
+            answer, why = "tight", say("a typical future stays above %(buffer)s (lowest about %(middle)s) but 1 in 10 drops to %(low)s or below", buffer=_fmt(buffer), middle=with_block.middle, low=with_block.low)
         else:
-            answer, why = "no", f"a typical future drops below {_fmt(buffer)} (lowest about {with_block.middle}), and {with_block.chance_below_buffer}% of futures do at some point"
-        scenario = Verdict(answer=answer, explanation=f"{label}: {why}", with_scenario=with_block, without_scenario=lowest)
+            answer, why = "no", say("a typical future drops below %(buffer)s (lowest about %(middle)s), and %(chance)s%% of futures do at some point", buffer=_fmt(buffer), middle=with_block.middle, chance=with_block.chance_below_buffer)
+        scenario = Verdict(answer=answer, explanation=say("%(label)s: %(why)s", label=label, why=why), with_scenario=with_block, without_scenario=lowest)
 
     surplus = (float(middle_path[-1]) - start_balance) / (horizon / DAYS_PER_MONTH)
     checks = []
@@ -317,23 +318,23 @@ def forecast(
             if status.needed_monthly is not None and status.target.currency == currency and not status.reached:
                 checks.append(GoalCheck(
                     goal=status.title, needed_monthly=status.needed_monthly, expected_surplus=_fmt(surplus),
-                    verdict="affordable" if surplus >= float(status.needed_monthly) else "not at this pace",
+                    verdict=say("affordable") if surplus >= float(status.needed_monthly) else say("not at this pace"),
                 ))
 
     monthly = _fmt(sum(rates) / horizon * DAYS_PER_MONTH)
     assumptions = [
-        "planned items (recurring payments and income that have not been recorded yet) happen on their due dates and for their stated amounts",
-        f"ordinary spending averages {monthly} {currency} a month by the {method} method, and each day's amount is drawn from the past days of the chosen accounts",
-        "days are treated as independent, so a run of expensive days is rarer in the simulation than in life",
-        "only the chosen cash accounts are counted: cards are counted when they are paid from them, and investments are left out",
-        f"{request.paths} simulated futures with a fixed seed, so the same question gets the same answer",
+        say("planned items (recurring payments and income that have not been recorded yet) happen on their due dates and for their stated amounts"),
+        say("ordinary spending averages %(monthly)s %(currency)s a month by the %(method)s method, and each day's amount is drawn from the past days of the chosen accounts", monthly=monthly, currency=currency, method=method),
+        say("days are treated as independent, so a run of expensive days is rarer in the simulation than in life"),
+        say("only the chosen cash accounts are counted: cards are counted when they are paid from them, and investments are left out"),
+        say("%(paths)s simulated futures with a fixed seed, so the same question gets the same answer", paths=request.paths),
     ]
     if not request.include_irregular_income:
-        assumptions.append("unplanned income is not expected, which is the cautious choice")
+        assumptions.append(say("unplanned income is not expected, which is the cautious choice"))
     if low:
-        notes.append("this rests on little history, so treat the range as a rough guide; it narrows as more months are recorded")
+        notes.append(say("this rests on little history, so treat the range as a rough guide; it narrows as more months are recorded"))
     if commitments == [] and profile.recurring == {}:
-        notes.append("no recurring items are set up, so salary, rent and bills are not placed on dates: add them to improve this")
+        notes.append(say("no recurring items are set up, so salary, rent and bills are not placed on dates: add them to improve this"))
     scores = [MethodScore(method=m, months_tested=n, mean_abs_error=_fmt(e)) for m, n, e in backtest(h.out)] if len(h.out) >= 3 else []
     return Forecast(
         ledger=ledger, start=today, end=days[-1], currency=currency, accounts=scope_names, starting_balance=_fmt(start_balance), method=method, method_reason=reason,

@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from beancount.core import data, prices
 
+from beancount_mcp.messages import say
 from beancount_mcp.models.holdings import Disposal, Holding, Holdings
 
 ZERO = Decimal(0)
@@ -80,7 +81,7 @@ def holdings(entries: list, ledger: str, as_of: dt.date) -> Holdings:
             totals[currency]["value"] += value
             flows[currency].append((as_of, value))
         else:
-            notes.append(f"no price is recorded for {commodity} in {currency}, so {account} has no value or return")
+            notes.append(say("no price is recorded for %(commodity)s in %(currency)s, so %(account)s has no value or return", commodity=commodity, currency=currency, account=account))
         rows.append(row)
     annual = {}
     for currency, found_flows in flows.items():
@@ -90,9 +91,9 @@ def holdings(entries: list, ledger: str, as_of: dt.date) -> Holdings:
         if rate is not None:
             annual[currency] = str((rate * 100).quantize(Decimal("0.1"), ROUND_HALF_UP))
         else:
-            notes.append(f"no annual return can be worked out for {currency}: it needs a purchase and a later value")
+            notes.append(say("no annual return can be worked out for %(currency)s: it needs a purchase and a later value", currency=currency))
     if annual:
-        notes.append("the annual return counts purchases, sales and today's value only: dividends and fees are not included")
+        notes.append(say("the annual return counts purchases, sales and today's value only: dividends and fees are not included"))
     return Holdings(
         ledger=ledger, as_of=as_of, holdings=rows,
         totals={c: {"cost": str(_round(t["cost"])), "value": str(_round(t["value"])), "gain": str(_round(t["value"] - t["cost"]))} for c, t in totals.items()},
@@ -129,7 +130,7 @@ def uk_disposals(entries: list, currency: str, excluded: set[str]) -> tuple[list
         elif posting.price is not None and posting.price.number is not None and posting.price.currency == currency:
             sales[commodity].append(_Sale(day, -number, posting.price.number, []))
         else:
-            notes.append(f"a sale of {commodity} on {day} has no price recorded, so it is not counted")
+            notes.append(say("a sale of %(commodity)s on %(day)s has no price recorded, so it is not counted", commodity=commodity, day=day))
     out: list[Disposal] = []
     for commodity, sold in sales.items():
         lots = sorted(buys[commodity], key=lambda lot: lot.day)
@@ -155,7 +156,7 @@ def uk_disposals(entries: list, currency: str, excluded: set[str]) -> tuple[list
             left = sale.units_left  # type: ignore[attr-defined]
             if left > 0:
                 if pool_units < left:
-                    notes.append(f"{commodity}: sold {left} units on {sale.day} that the ledger has no purchase for; the shortfall is left out")
+                    notes.append(say("%(commodity)s: sold %(units)s units on %(day)s that the ledger has no purchase for; the shortfall is left out", commodity=commodity, units=left, day=sale.day))
                     left = pool_units
                 if left > 0:
                     average = pool_cost / pool_units

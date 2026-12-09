@@ -8,6 +8,11 @@ Claude Code and Codex plugins) carries the same version number, even when its ow
 
 ## [Unreleased]
 
+### Added
+
+**Web interface**
+- The web interface is available in Simplified Chinese as well as English. It follows the browser's language, and a selector in the sidebar (and on the sign-in page) remembers your choice. Ledger content is shown as written. The explanations the services write (check findings, forecast, debt and pattern notes, tax-rule notes and caveats, account type help) are translated here too, while agents and the API still receive them in English.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added

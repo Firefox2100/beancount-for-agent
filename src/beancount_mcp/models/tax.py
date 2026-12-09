@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from beancount_mcp.messages import say
 from beancount_mcp.models.common import AccountName
 from beancount_mcp.models.holdings import GainsSummary
 
@@ -12,17 +13,17 @@ TaxKind = Literal[
 ]
 
 KIND_HELP: dict[str, str] = {
-    "employment": "Income account: pay from a job.",
-    "employment_net": "Income account: pay already received after tax and National Insurance were taken (a net salary). It is listed, but not taxed again.",
-    "self_employment": "Income account: profit from working for yourself.",
-    "interest": "Income account: interest on savings.",
-    "dividends": "Income account: dividends.",
-    "property": "Income account: rent from property.",
-    "pension": "Income account: pension income.",
-    "other": "Income account: taxable income of another kind.",
-    "exempt": "Income account: not taxable (interest inside an ISA, gifts, a refund).",
-    "tax_paid": "Expenses account: tax already paid or withheld, such as PAYE.",
-    "tax_advantaged_savings": "Assets account: a tax-free wrapper (an ISA in the UK). Money paid in counts towards its annual limit.",
+    "employment": say("Income account: pay from a job."),
+    "employment_net": say("Income account: pay already received after tax and National Insurance were taken (a net salary). It is listed, but not taxed again."),
+    "self_employment": say("Income account: profit from working for yourself."),
+    "interest": say("Income account: interest on savings."),
+    "dividends": say("Income account: dividends."),
+    "property": say("Income account: rent from property."),
+    "pension": say("Income account: pension income."),
+    "other": say("Income account: taxable income of another kind."),
+    "exempt": say("Income account: not taxable (interest inside an ISA, gifts, a refund)."),
+    "tax_paid": say("Expenses account: tax already paid or withheld, such as PAYE."),
+    "tax_advantaged_savings": say("Assets account: a tax-free wrapper (an ISA in the UK). Money paid in counts towards its annual limit."),
 }
 
 
@@ -95,7 +96,7 @@ class TaxSummary(BaseModel):
     notes: list[str] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
     unverified: list[str] = Field(default_factory=list, description="Figures for this year that were not confirmed on an official page.")
-    disclaimer: str = "A reference estimate from the ledger, not tax advice or a tax return. Check the figures with the tax authority or an adviser."
+    disclaimer: str = say("A reference estimate from the ledger, not tax advice or a tax return. Check the figures with the tax authority or an adviser.")
 
 
 class TaxRegimeInfo(BaseModel):

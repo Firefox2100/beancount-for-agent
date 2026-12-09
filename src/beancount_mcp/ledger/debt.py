@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from beancount.core import data
 
 from beancount_mcp.ledger.errors import RecipeError
+from beancount_mcp.messages import say
 from beancount_mcp.models.accounts import AccountInfo
 from beancount_mcp.models.debt import DebtLine, DebtPlan, DebtPlanRequest, DebtStep
 
@@ -78,7 +79,7 @@ def _simulate(debts: list[dict], budget: Decimal, order, start: dt.date) -> tupl
 def plan(entries: list, ledger: str, accounts: list[AccountInfo], rates: dict[str, Decimal], request: DebtPlanRequest, today: dt.date) -> DebtPlan:
     owed = balances(entries, accounts)
     if not owed:
-        raise RecipeError("no loan or credit card account has a balance owed, so there is nothing to plan")
+        raise RecipeError(say("no loan or credit card account has a balance owed, so there is nothing to plan"))
     totals: dict[str, Decimal] = defaultdict(Decimal)
     for by in owed.values():
         for currency, number in by.items():
@@ -86,11 +87,11 @@ def plan(entries: list, ledger: str, accounts: list[AccountInfo], rates: dict[st
     currency = request.currency or max(totals, key=lambda c: totals[c])
     notes = []
     if len(totals) > 1:
-        notes.append(f"debts in other currencies are left out of this plan: {', '.join(f'{c} {n:.2f}' for c, n in sorted(totals.items()) if c != currency)}")
+        notes.append(say("debts in other currencies are left out of this plan: %(debts)s", debts=", ".join(f"{c} {n:.2f}" for c, n in sorted(totals.items()) if c != currency)))
     overrides = {o.account: o for o in request.debts}
     unknown = [a for a in overrides if a not in owed]
     if unknown:
-        raise RecipeError(f"no debt with a balance on {', '.join(unknown)}; the debts are {', '.join(sorted(owed))}")
+        raise RecipeError(say("no debt with a balance on %(unknown)s; the debts are %(debts)s", unknown=", ".join(unknown), debts=", ".join(sorted(owed))))
     assumptions, debts = [], []
     for account, by in sorted(owed.items()):
         if currency not in by:
@@ -102,7 +103,7 @@ def plan(entries: list, ledger: str, accounts: list[AccountInfo], rates: dict[st
             rate, rate_source = rates[account], "profile"
         else:
             rate, rate_source = Decimal(0), "assumed"
-            assumptions.append(f"{account}: no interest rate is known, so it is planned at 0%. Give its rate for a real figure")
+            assumptions.append(say("%(account)s: no interest rate is known, so it is planned at 0%%. Give its rate for a real figure", account=account))
         balance = by[currency]
         if override and override.minimum is not None:
             minimum, minimum_source = Decimal(override.minimum), "request"
@@ -110,13 +111,13 @@ def plan(entries: list, ledger: str, accounts: list[AccountInfo], rates: dict[st
             minimum, minimum_source = _cents(balance * rate / 1200 + balance * MINIMUM_SHARE), "assumed"
         debts.append({"account": account, "balance": balance, "rate": rate, "rate_source": rate_source, "minimum": minimum, "minimum_source": minimum_source})
     if any(d["minimum_source"] == "assumed" for d in debts):
-        assumptions.append("where a lender's minimum is not given it is taken as the month's interest plus 1% of the balance")
+        assumptions.append(say("where a lender's minimum is not given it is taken as the month's interest plus 1%% of the balance"))
     minimums = sum((d["minimum"] for d in debts), Decimal(0))
     budget = Decimal(request.monthly_budget) if request.monthly_budget is not None else minimums
     if request.strategy == "minimum":
         budget = minimums
     elif budget < minimums:
-        notes.append(f"the monthly budget {budget:.2f} is below the minimums {minimums:.2f}: the minimums are paid anyway")
+        notes.append(say("the monthly budget %(budget)s is below the minimums %(minimums)s: the minimums are paid anyway", budget=f"{budget:.2f}", minimums=f"{minimums:.2f}"))
         budget = minimums
     order = {"avalanche": lambda d: (-d["rate"], d["balance"]), "snowball": lambda d: (d["balance"], -d["rate"]), "minimum": lambda d: (d["balance"],)}[request.strategy]
     start = request.start or _add_month(today.replace(day=1))
@@ -127,7 +128,7 @@ def plan(entries: list, ledger: str, accounts: list[AccountInfo], rates: dict[st
     base_interest = sum((s["interest"] for s in base_state.values()), Decimal(0))
     base_cleared = all(s["paid_off"] for s in base_state.values())
     if not cleared:
-        notes.append(f"the debts are not cleared within {MAX_MONTHS // 12} years at this budget: it may not cover the interest")
+        notes.append(say("the debts are not cleared within %(years)s years at this budget: it may not cover the interest", years=MAX_MONTHS // 12))
     lines = [DebtLine(
         account=d["account"], balance=str(_cents(d["balance"])), rate=format(d["rate"].normalize(), "f"), rate_source=d["rate_source"],
         minimum=str(d["minimum"]), minimum_source=d["minimum_source"], paid_off=state[d["account"]]["paid_off"], months=state[d["account"]]["months"],

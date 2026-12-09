@@ -69,6 +69,10 @@ Click an account for its page, which has three forms:
 
 Name a pool, give its limit and currency, and put cards in it from their account pages. Clear a pool's name to remove it. See [Views](../concepts/views.md#credit-pools).
 
+## Language
+
+The interface is available in English and Simplified Chinese. It follows the browser's `Accept-Language`, and the language selector in the sidebar (also on the sign-in page) remembers your choice in a cookie. Only the interface's own text is translated: account names, narrations, your standing rules and other content from the ledger appear as written. The explanations that come from the services (check findings, forecast and debt notes, tax-rule notes) are translated in the interface only: an agent, and the API, always receive them in English.
+
 ## Notes
 
 - Every form carries a token tied to your session, and the browser's `Origin` is checked, so a page on another site cannot submit one.

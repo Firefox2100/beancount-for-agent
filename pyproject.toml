@@ -30,6 +30,7 @@ packages = ["src/beancount_mcp"]
 
 [dependency-groups]
 dev = [
+    "babel>=2.19.0",
     "httpx2>=2.16.2",
     "pillow>=13.0.0",
     "pypdfium2>=5.15.2",

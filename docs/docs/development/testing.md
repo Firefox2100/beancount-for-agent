@@ -17,6 +17,20 @@ Never test against a real ledger. Shared fixtures go in the `conftest.py` of the
 
 New behaviour needs a test at the layer it lives in. A web page needs a case in `test_ui.py`; a recipe needs cases for the lenient input paths and a check that the ledger is still healthy afterwards.
 
+## Translating the web interface
+
+The interface's text is written in English in the templates (`{% trans %}`, `_()`) and in Python (`gettext_`, `ngettext_`; `_N` marks a word for the catalogue without translating it where it stands), and a gettext catalogue per language translates it (`src/beancount_mcp/ui/locale/<language>/LC_MESSAGES/messages.po`). Babel is a development dependency; the service reads the compiled `messages.mo`, which is committed.
+
+```bash
+uv run python scripts/i18n.py extract   # find the strings, update every language's .po
+uv run python scripts/i18n.py compile   # write the .mo files
+uv run python scripts/i18n.py check     # stale .mo or untranslated string: fails
+```
+
+Text a service writes for a person (a check finding, a forecast note, a tax caveat) is written with `say` from `beancount_mcp/messages.py`: `say("%(n)s transaction(s) are flagged as pending", n=3)`. It returns the English text, which is all an agent or the API ever sees, and remembers the template and values. The interface looks the text up again and translates the template, so no model or tool schema changes. Write the template as a literal with named `%(value)s` fields (a literal percent is `%%`), and put numbers, dates and account names in values, not in the template. Prose that lives in a data file (the tax rates' `unverified` lists) is registered with `messages.static` and picked up by the extract command.
+
+A test runs the check, so a new string needs its translation in the same change. To add a language, add its code to `LANGUAGES` in `scripts/i18n.py` and in `ui/i18n.py`, then extract and translate.
+
 ## The generated files are tested
 
 Two generated artefacts are checked for staleness:
