@@ -38,8 +38,8 @@ CI（`ci.yml`）运行测试，检查契约、生成的参考页、版本和文�
 
 ## 一次性设置
 
-- **Docker Hub。** 添加仓库密钥 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，该令牌能够推送到 `firefox2100/beancount-mcp`。
-- **npm。** 只有已存在的包才能配置受信任发布者，所以第一个版本要在推送标签**之前**手动发布：
+- Docker Hub 需要仓库密钥 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`。该令牌必须能够推送到 `firefox2100/beancount-mcp`。
+- npm 只能为已经存在的包配置受信任发布者。因此，第一个版本需要在推送标签**之前**手动发布：
 
   ```bash
   uv run python scripts/release.py 1.0.0          # 写入版本和更新日志，然后提交

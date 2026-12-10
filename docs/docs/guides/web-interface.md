@@ -58,12 +58,17 @@ The accounts of a ledger, with their type, currencies, bank and the other names 
 
 Click an account for its page, which has three forms:
 
-**Also called.** Other names for the account, separated by commas (`BoC, 中国银行, 白金卡`). An agent takes any of them to mean this account; a name can belong to one account only.
+### Also called
 
+Other names for the account, separated by commas (`BoC, 中国银行, 白金卡`). An agent takes any of them to mean this account; a name can belong to one account only.
 
-**Bank details.** Sort code, account number, IBAN, SWIFT/BIC, card number and expiry, and so on, shown here in full. Leave a field empty to remove it. Values are validated and normalised. Agents see the sensitive ones masked and cannot set any. See [Accounts](../concepts/accounts.md#bank-details).
+### Bank details
 
-**How the service treats it.** The description agents read to recognise the account, statement day and due day, credit pool, interest rate and maturity date, and the default accounts for autopay, unbilled purchases, interest, settlement and gains. Saving checks the profile's revision, so a stale page cannot overwrite a newer one.
+Sort code, account number, IBAN, SWIFT/BIC, card number and expiry, and so on, shown here in full. Leave a field empty to remove it. Values are validated and normalised. Agents see the sensitive ones masked and cannot set any. See [Accounts](../concepts/accounts.md#bank-details).
+
+### How the service treats it
+
+The description agents read to recognise the account, statement day and due day, credit pool, interest rate and maturity date, and the default accounts for autopay, unbilled purchases, interest, settlement and gains. Saving checks the profile's revision, so a stale page cannot overwrite a newer one.
 
 ## Credit pools
 
@@ -71,7 +76,9 @@ Name a pool, give its limit and currency, and put cards in it from their account
 
 ## Language
 
-The interface is available in English and Simplified Chinese. It follows the browser's `Accept-Language`, and the language selector in the sidebar (also on the sign-in page) remembers your choice in a cookie. Only the interface's own text is translated: account names, narrations, your standing rules and other content from the ledger appear as written. The explanations that come from the services (check findings, forecast and debt notes, tax-rule notes) are translated in the interface only: an agent, and the API, always receive them in English.
+The interface is available in English and Simplified Chinese. It follows the browser's `Accept-Language`. The language selector in the sidebar and on the sign-in page remembers your choice in a cookie.
+
+Only the interface's own text is translated. Account names, narrations, standing rules and other ledger content appear as written. Explanations from the service, such as check findings, forecasts, debt notes and tax notes, are translated only for the interface. Agents and the API always receive them in English.
 
 ## Notes
 

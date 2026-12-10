@@ -2,11 +2,11 @@
 <header class="page-head"><div><h1>{% trans %}Analytics{% endtrans %}</h1><p>{% trans %}Totals over chosen days, grouped. Compare the first week of the month with the last, weekdays with weekends, or one month across every year. Amounts stay in the currency they happened in.{% endtrans %}</p></div></header>
 <div class="card"><form method="get"><div class="grid">
 <div><label for="preset">{% trans %}Compare{% endtrans %}</label><select id="preset" name="preset">{% for key, p in presets.items() %}<option value="{{ key }}" {% if form.preset == key %}selected{% endif %}>{{ p[0] }}</option>{% endfor %}</select></div>
-<div><label for="months">{% trans %}Only these months{% endtrans %}</label><input id="months" name="months" value="{{ form.months }}" placeholder="{{ _('11 or 11,12 (every year)') }}"></div>
+<div><label for="months">{% trans %}Only these months{% endtrans %}</label><input id="months" type="text" name="months" value="{{ form.months }}" placeholder="{{ _('11 or 11,12 (every year)') }}"></div>
 <div><label for="measure">{% trans %}Measure{% endtrans %}</label><select id="measure" name="measure">{% for m in ("spending", "income", "net") %}<option value="{{ m }}" {% if form.measure == m %}selected{% endif %}>{{ m|label }}</option>{% endfor %}</select></div>
 <div><label for="group_by">{% trans %}Group by{% endtrans %}</label><select id="group_by" name="group_by">{% for g in ("account", "payee", "tag", "year", "month", "week", "weekday", "none") %}<option value="{{ g }}" {% if form.group_by == g %}selected{% endif %}>{{ g|label }}</option>{% endfor %}</select></div>
-<div><label for="account">{% trans %}Only this group{% endtrans %}</label><input id="account" name="account" value="{{ form.account }}" placeholder="Expenses:Food"></div>
-<div><label for="text">{% trans %}Payee or narration contains{% endtrans %}</label><input id="text" name="text" value="{{ form.text }}"></div></div>
+<div><label for="account">{% trans %}Only this group{% endtrans %}</label><input id="account" type="text" name="account" value="{{ form.account }}" placeholder="Expenses:Food"></div>
+<div><label for="text">{% trans %}Payee or narration contains{% endtrans %}</label><input id="text" type="text" name="text" value="{{ form.text }}"></div></div>
 <div class="row"><button type="submit">{% trans %}Show{% endtrans %}</button></div></form></div>
 {% if problem %}<div class="flash error" role="status">{{ problem }}</div>{% endif %}
 {% if result %}

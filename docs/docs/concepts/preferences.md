@@ -2,7 +2,7 @@
 title: What agents should know
 ---
 
-Some things you would otherwise have to repeat in every conversation: that "BoC", "中国银行" and "白金卡" all mean one card, that you pay with one card unless you say otherwise, that foreign purchases always go on another, that your salary always lands in one account. You tell the service once, and every agent, in every harness, reads it before recording.
+Some facts should not need repeating in every conversation. `BoC`, `中国银行` and `白金卡` might all mean the same card; one card might be your usual choice for purchases; your salary might always land in one account. Tell the service once and every agent reads it before recording.
 
 ## Other names for an account
 
@@ -13,14 +13,14 @@ An account can have any number of other names (aliases), such as `BoC`, `中国�
 
 ## Standing rules
 
-A standing rule is a sentence in your own words, such as "Pay with the Barclays Rewards card unless I say otherwise", "Foreign purchases go on the BoC Platinum card" or "Salary always goes into Barclays Current". Agents follow them unless you say otherwise in the conversation, and ask when a rule does not settle the case. They are instructions to the agent, not to the service: nothing is recorded automatically, and every entry is still a proposal you review.
+A standing rule is a sentence in your own words, such as `Pay with the Barclays Rewards card unless I say otherwise`, `Foreign purchases go on the BoC Platinum card` or `Salary always goes into Barclays Current`. Agents follow it unless you say otherwise in the conversation. When the rule does not settle the case, they ask. A rule guides the agent; it never records anything by itself, and every entry remains a proposal for you to review.
 
 ## Where they are kept and who sets them
 
 Both live in the service's profile for the ledger (`preferences` and `aliases`), not in the ledger files.
 
-- **You** set them in the web interface: rules on the **Accounts** page under *What agents should know*, other names on each account's own page. The REST API has `PUT` and `DELETE` on `/ledgers/{id}/preferences/{rule}` and `/ledgers/{id}/aliases/{account}`.
-- **An agent** reads them with `get_preferences` (DeepSeek Harness: `finance_preferences`, and at the end of `finance_overview`), and sees each account's other names in `list_accounts`. The Claude Code plugin puts them in the briefing at the start of every session.
-- **An agent proposes** new ones when you tell it something that should last ("from now on…"): `propose_setup` with item `preference` or `aliases`. Like every setup change it waits in the inbox, shown in plain words, and is never applied without you.
+- Set them yourself in the web interface. Rules are under *What agents should know* on the **Accounts** page; other names are on each account's page. The REST API provides `PUT` and `DELETE` at `/ledgers/{id}/preferences/{rule}` and `/ledgers/{id}/aliases/{account}`.
+- Agents read rules with `get_preferences` (or `finance_preferences` in DeepSeek Harness) and see aliases in `list_accounts`. `finance_overview` also includes them, and the Claude Code plugin adds them to its session briefing.
+- When you say that something should apply from now on, an agent can submit `propose_setup` with item `preference` or `aliases`. The proposal waits in the inbox, written in plain language, until you approve it.
 
 The DeepSeek Harness dock shows them on its Overview tab.

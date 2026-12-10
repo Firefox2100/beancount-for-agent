@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -28,6 +29,8 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
  * ends and when the ledger or a tool group changes. Only the data is replaced, so what is being typed stays.
  */
 export function Page({ useProjection, sessionId, drafts, t }: Props) {
+  const tabsId = useId()
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const view = useProjection('beancount')
   const session = String(sessionId)
   const tabKey = `${session}:tab`
@@ -115,19 +118,47 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
   }
 
   const count = pending?.length ?? 0
+  const tabs: Array<{ id: Tab; label: BeancountKey }> = [
+    { id: 'overview', label: 'tabOverview' },
+    { id: 'planning', label: 'tabPlanning' },
+    { id: 'approval', label: 'tabApproval' },
+  ]
+  const moveTab = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+    let next: number | null = null
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+    if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = tabs.length - 1
+    if (next === null) return
+    const target = tabs[next]
+    if (target === undefined) return
+    event.preventDefault()
+    setTab(target.id)
+    tabRefs.current[next]?.focus()
+  }
   return (
     <div className={css.page} data-testid="beancount-page">
       <div className={css.bar}>
         <div className={css.tabs} role="tablist" aria-label={t('tabList')}>
-          <button type="button" role="tab" aria-selected={tab === 'overview'} className={css.tab} onClick={() => { setTab('overview') }}>{t('tabOverview')}</button>
-          <button type="button" role="tab" aria-selected={tab === 'planning'} className={css.tab} onClick={() => { setTab('planning') }}>{t('tabPlanning')}</button>
-          <button type="button" role="tab" aria-selected={tab === 'approval'} className={css.tab} onClick={() => { setTab('approval') }}>
-            {t('tabApproval')}{count > 0 && <span className={css.badge}>{count}</span>}
-          </button>
+          {tabs.map((item, index) => <button
+            key={item.id}
+            ref={(node) => { tabRefs.current[index] = node }}
+            id={`${tabsId}-${item.id}-tab`}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            aria-controls={`${tabsId}-${item.id}-panel`}
+            tabIndex={tab === item.id ? 0 : -1}
+            className={css.tab}
+            onKeyDown={(event) => { moveTab(index, event) }}
+            onClick={() => { setTab(item.id) }}
+          >
+            {t(item.label)}{item.id === 'approval' && count > 0 && <span className={css.badge}>{count}</span>}
+          </button>)}
         </div>
       </div>
       {tab === 'overview' && (
-        <Overview
+        <div id={`${tabsId}-overview-panel`} role="tabpanel" aria-labelledby={`${tabsId}-overview-tab`}><Overview
           t={t}
           data={overview}
           error={overviewError}
@@ -144,10 +175,10 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
             if (ledger === null) return
             void change(() => postJson('/refresh-rates', { ledger }))
           }}
-        />
+        /></div>
       )}
       {tab === 'planning' && (
-        <Planning
+        <div id={`${tabsId}-planning-panel`} role="tabpanel" aria-labelledby={`${tabsId}-planning-tab`}><Planning
           t={t}
           data={planning}
           error={planningError}
@@ -159,10 +190,10 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
             setStrategyState(nextStrategy)
             setBudgetState(nextBudget)
           }}
-        />
+        /></div>
       )}
       {tab === 'approval' && (
-        <Approval
+        <div id={`${tabsId}-approval-panel`} role="tabpanel" aria-labelledby={`${tabsId}-approval-tab`}><Approval
           t={t}
           items={pending}
           error={pendingError}
@@ -172,7 +203,7 @@ export function Page({ useProjection, sessionId, drafts, t }: Props) {
             await postJson('/resolve', { ledger: item.ledger, id: item.change.id, verb, note })
             refresh()
           }}
-        />
+        /></div>
       )}
     </div>
   )

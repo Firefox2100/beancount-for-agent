@@ -2,7 +2,7 @@
 title: 助手需要知道的事
 ---
 
-有些事情你本来得在每次对话里重复：“BoC”“中国银行”和“白金卡”指的是同一张卡；除非另说，你都用某一张卡付款；境外消费总是走另一张卡；工资总是进某一个账户。你只需告诉服务一次，所有宿主里的所有助手都会在记账前读到它。
+有些信息不该每次对话都重新交代。`BoC`、`中国银行` 和 `白金卡` 可能指同一张卡；日常消费可能固定使用一张卡；工资也可能总是进入同一个账户。只需告诉服务一次，所有助手都会在记账前读到这些信息。
 
 ## 账户的其他名称
 
@@ -13,14 +13,14 @@ title: 助手需要知道的事
 
 ## 长期规则
 
-长期规则就是用你自己的话写的一句话，例如“除非我另说，用 Barclays Rewards 卡付款”“境外消费走中国银行白金卡”或“工资总是进 Barclays Current”。除非你在对话中另有说明，助手都会遵守；规则不足以决定时，助手会询问。它们是给助手的指示，而不是给服务的：不会自动记录任何内容，每条分录仍然是需要你审核的提案。
+长期规则是用你自己的话写的一句话，例如 `除非我另说，用 Barclays Rewards 卡付款`、`境外消费走中国银行白金卡` 或 `工资总是进 Barclays Current`。除非你在当前对话中另有说明，助手会遵守这条规则。规则不足以作出决定时，助手会询问。规则只指导助手，不会自行记账；每条分录仍是需要你审核的提案。
 
 ## 保存在哪里、由谁设置
 
 两者都保存在该账本的服务配置（`preferences` 和 `aliases`）中，而不在账本文件里。
 
-- **你** 在网页界面中设置：规则在 **Accounts** 页面的“What agents should know”下，其他名称在每个账户自己的页面上。REST API 提供 `/ledgers/{id}/preferences/{rule}` 和 `/ledgers/{id}/aliases/{account}` 的 `PUT` 与 `DELETE`。
-- **助手** 用 `get_preferences` 读取（DeepSeek Harness：`finance_preferences`，以及 `finance_overview` 的末尾），并在 `list_accounts` 中看到每个账户的其他名称。Claude Code 插件会在每次会话开始的简报中带上它们。
-- 当你告诉助手某件应当长期有效的事（“从现在起……”）时，**助手会提议** 新的规则或名称：`propose_setup`，项目为 `preference` 或 `aliases`。和所有设置变更一样，它会以简明的文字等在收件箱里，没有你的批准绝不会生效。
+- 你可以在网页界面中设置它们。规则位于**账户**页面的**助手需要知道的事**下，其他名称则在各账户自己的页面中。REST API 在 `/ledgers/{id}/preferences/{rule}` 和 `/ledgers/{id}/aliases/{account}` 提供 `PUT` 与 `DELETE`。
+- 助手通过 `get_preferences` 读取规则（DeepSeek Harness 使用 `finance_preferences`），并在 `list_accounts` 中看到其他名称。`finance_overview` 也会返回这些信息，Claude Code 插件则把它们放进会话简报。
+- 当你说明某件事今后都应适用时，助手可以调用 `propose_setup`，并把项目设为 `preference` 或 `aliases`。提案会以简明文字留在收件箱中，直到你批准。
 
-DeepSeek Harness 侧边栏的 Overview 标签页也会显示它们。
+DeepSeek Harness 侧边栏的**概览**标签页也会显示它们。

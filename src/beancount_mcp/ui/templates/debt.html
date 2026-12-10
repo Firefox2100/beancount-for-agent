@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}{% trans %}Debt{% endtrans %} · Beancount{% endblock %}{% block body %}
 <header class="page-head"><div><h1>{% trans %}Paying off debt{% endtrans %}</h1><p>{% trans %}A month-by-month plan for the loans and cards you owe on. Rates come from each account's profile and a lender's minimum payment is assumed unless known, and the plan says which. It is a reference calculation, not advice.{% endtrans %}</p></div></header>
 <div class="card"><form method="get"><div class="grid">
-<div><label for="budget">{% trans %}Monthly budget for all debts{% endtrans %}</label><input id="budget" name="budget" value="{{ form.budget }}" placeholder="400"></div>
+<div><label for="budget">{% trans %}Monthly budget for all debts{% endtrans %}</label><input id="budget" type="text" name="budget" value="{{ form.budget }}" placeholder="400"></div>
 <div><label for="strategy">{% trans %}Strategy{% endtrans %}</label><select id="strategy" name="strategy">{% for value, label in (("avalanche", _("Highest rate first (least interest)")), ("snowball", _("Smallest balance first")), ("minimum", _("Minimums only"))) %}<option value="{{ value }}" {% if form.strategy == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></div>
 <div class="row"><button type="submit">{% trans %}Plan{% endtrans %}</button></div></form></div>
 {% if problem %}<div class="flash error" role="status">{{ problem }}</div>{% endif %}

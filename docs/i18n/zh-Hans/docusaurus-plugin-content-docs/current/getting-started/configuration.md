@@ -28,6 +28,7 @@ title: 配置
 | `BEANCOUNT_MCP_REFERENCE_RATES_FRESH_HOURS` | `24` | 已获取汇率的新鲜期，单位为小时。 |
 | `BEANCOUNT_MCP_REFERENCE_RATES_STALE_HOURS` | `12` | “使用旧数据并后台刷新”的额外宽限期，单位为小时。 |
 | `BEANCOUNT_MCP_AUTH_TOKEN` | 无 | 保护整个服务的不记名令牌。空值表示**不使用身份验证**。 |
+| `BEANCOUNT_MCP_APPROVAL_TOKEN` | 无 | 设置后，服务只在 `X-Approval-Token` 携带该令牌时接受 `X-Actor: user`，因此仅持有 Bearer 令牌的宿主无法冒充你。可信的本机回环环境可以留空。 |
 | `BEANCOUNT_MCP_OIDC_ENABLED` | `false` | 用通用的上游 OIDC 提供方保护 MCP。REST 和网页界面继续使用 `AUTH_TOKEN`。 |
 | `BEANCOUNT_MCP_PUBLIC_URL` | 无 | 服务对外可访问的源地址，用于 OAuth 元数据，不含 `/mcp`。启用 OIDC 时必填。 |
 | `BEANCOUNT_MCP_OIDC_CONFIG_URL` | 无 | 上游的 `/.well-known/openid-configuration` 地址。 |

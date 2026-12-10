@@ -39,6 +39,10 @@ function Card({ t, item, drafts, sessionKey, onResolve }: Omit<ApprovalProps, 'i
       {item.rows !== undefined && item.rows.length > 0
         ? (
             <table className={css.postings}>
+              <caption className={css.visuallyHidden}>{t('pending')}</caption>
+              <thead className={css.visuallyHidden}>
+                <tr><th scope="col">{t('account')}</th><th scope="col">{t('amount')}</th></tr>
+              </thead>
               <tbody>
                 {item.rows.map((row, index) => (
                   <tr key={`${row.account}-${index}`}>
@@ -51,7 +55,9 @@ function Card({ t, item, drafts, sessionKey, onResolve }: Omit<ApprovalProps, 'i
           )
         : <pre className={css.postings}>{item.text.split('\n').slice(2).join('\n')}</pre>}
       <div className={css.actions}>
+        <label className={css.visuallyHidden} htmlFor={`note-${item.change.id}`}>{t('note')}</label>
         <input
+          id={`note-${item.change.id}`}
           className={`${css.input} ${css.grow}`}
           placeholder={t('note')}
           value={note}

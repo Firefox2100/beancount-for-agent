@@ -32,6 +32,7 @@ claude plugin update beancount@beancount-mcp
 | --- | --- |
 | `url` | 服务地址，例如 `http://127.0.0.1:8421`。 |
 | `api_token` | 服务令牌。这是敏感选项，保存在设置文件之外。 |
+| `approval_token` | 仅当服务启用了 `BEANCOUNT_MCP_APPROVAL_TOKEN` 时才需要。审核命令会用它证明决定来自用户。 |
 | `tool_groups` | 向 Claude 提供哪些工具组。默认值 `all` 表示全部；也可以用逗号分隔 `planning`、`statements`、`receipts` 和 `setup`。`core` 始终启用。 |
 
 可在 Claude Code 中运行 `/plugin configure beancount@beancount-mcp`，也可以从终端配置：
@@ -54,7 +55,7 @@ printf '{"url":"http://127.0.0.1:8421","api_token":"<token>"}' \
 
 ## 在对话中批准
 
-提出提案后，模型可以用提案 ID 调用 `request_approval`。服务随后会通过 Claude Code 自己的输入对话框（一个 MCP 征求）询问你：它显示已保存的确切操作和一个“批准此提案”的勾选框。勾选并选择 **Accept** 才会记录该提案；**Decline**、按 Esc 或任何其他回答都会让它继续等待。模型只决定把自己的哪一个待处理提案放到你面前：问题、操作和答案都来自服务和你本人。
+提出提案后，模型可以用提案 ID 调用 `request_approval`。服务随后会打开 Claude Code 自带的 MCP 输入对话框，显示已保存的确切操作和 `批准此提案` 复选框。只有勾选并选择 **Accept** 才会记录该提案；选择 **Decline**、按 Esc 或给出其他回答，提案都会继续等待。模型只能选择把自己的哪一项待处理提案交给你；问题和操作来自服务，答案来自你。
 
 - 不回答该对话框就不会批准任何内容。模型无法回答它，而 `claude -p`（没有人可问）会取消它。
 - 只会为该客户端本可以获批的提案提问，并且你接受时服务会再检查一次。

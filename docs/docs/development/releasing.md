@@ -38,8 +38,8 @@ The publishing jobs (Docker Hub, npm, the GitHub release) do not depend on one a
 
 ## One-time setup
 
-- **Docker Hub.** Add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, a token that can push to `firefox2100/beancount-mcp`.
-- **npm.** A trusted publisher can only be configured for a package that already exists, so the first version is published by hand, **before** you push its tag:
+- For Docker Hub, add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The token must be able to push to `firefox2100/beancount-mcp`.
+- For npm, a trusted publisher can only be configured for a package that already exists. Publish the first version by hand **before** you push its tag:
 
   ```bash
   uv run python scripts/release.py 1.0.0          # versions and changelog, then commit

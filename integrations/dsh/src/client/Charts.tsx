@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { AllocationItem, PositionPoint } from './api.ts'
 import type { BeancountKey } from './locales.ts'
 import { grouped } from './money.ts'
@@ -37,15 +38,23 @@ const path = (values: Array<number | null>, y: (value: number) => number): strin
   .join(' ')
 
 export function PositionChart({ points, t }: { points: PositionPoint[]; t: T }) {
+  const titleId = useId()
+  const descriptionId = useId()
   const series = [
     { key: 'assets' as const, label: t('assets') },
     { key: 'liabilities' as const, label: t('liabilities') },
     { key: 'net' as const, label: t('netPosition') },
   ]
   const scale = scaleOf(series.flatMap(item => points.map(point => reference(point, item.key))))
+  const description = points.map(point => [
+    point.date,
+    ...series.map(item => `${item.label}: ${grouped(point[item.key].reference_value?.number ?? '—')} ${point[item.key].reference_value?.currency ?? ''}`),
+  ].join(', ')).join('; ')
   return (
     <div className={css.chartBlock}>
-      <svg className={css.lineChart} viewBox="0 0 320 150" role="img" aria-label={t('positionChart')}>
+      <svg className={css.lineChart} viewBox="0 0 320 150" role="img" aria-labelledby={`${titleId} ${descriptionId}`}>
+        <title id={titleId}>{t('positionChart')}</title>
+        <desc id={descriptionId}>{description}</desc>
         <line className={css.chartGrid} x1="16" y1={TOP} x2="304" y2={TOP} />
         <line className={css.chartGrid} x1="16" y1={(TOP + BOTTOM) / 2} x2="304" y2={(TOP + BOTTOM) / 2} />
         <line className={css.chartGrid} x1="16" y1={BOTTOM} x2="304" y2={BOTTOM} />
@@ -77,11 +86,16 @@ const SEGMENT_COLORS = [
 ]
 
 export function AllocationChart({ items, t }: { items: AllocationItem[]; t: T }) {
+  const titleId = useId()
+  const descriptionId = useId()
   let offset = 0
   const visible = items.filter(item => Number(item.share ?? 0) > 0)
+  const description = items.map(item => `${item.account}: ${grouped(item.share ?? '—')}%`).join('; ')
   return (
     <div className={css.allocationLayout}>
-      <svg className={css.donut} viewBox="0 0 120 120" role="img" aria-label={t('allocationChart')}>
+      <svg className={css.donut} viewBox="0 0 120 120" role="img" aria-labelledby={`${titleId} ${descriptionId}`}>
+        <title id={titleId}>{t('allocationChart')}</title>
+        <desc id={descriptionId}>{description}</desc>
         <circle className={css.donutTrack} cx="60" cy="60" r="42" />
         {visible.map((item, index) => {
           const share = Number(item.share)

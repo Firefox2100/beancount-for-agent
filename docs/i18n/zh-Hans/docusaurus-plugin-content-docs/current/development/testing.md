@@ -17,6 +17,20 @@ uv run pytest
 
 新行为必须在所在层有测试。新网页需要在 `test_ui.py` 中增加用例；新配方需要覆盖各种宽容输入路径，并检查操作后账本仍然健康。
 
+## 翻译网页界面
+
+模板中的界面文字先用英语编写，并以 `{% trans %}` 或 `_()` 标记。Python 代码使用 `gettext_` 和 `ngettext_`；`_N` 只把词语登记到翻译目录，不会在原位置翻译。每种语言的 gettext 目录位于 `src/beancount_mcp/ui/locale/<language>/LC_MESSAGES/messages.po`。Babel 是开发依赖；服务运行时读取已经编译并提交到仓库的 `messages.mo`。
+
+```bash
+uv run python scripts/i18n.py extract   # 查找字符串并更新所有语言的 .po
+uv run python scripts/i18n.py compile   # 生成 .mo
+uv run python scripts/i18n.py check     # .mo 过期或有字符串未翻译时失败
+```
+
+服务写给用户看的文字，例如检查结果、预测备注和税务提示，使用 `beancount_mcp/messages.py` 中的 `say`：`say("%(n)s transaction(s) are flagged as pending", n=3)`。API 和智能体始终收到英语；同时，`say` 会保留模板和值，网页界面可以再次查找并翻译模板。因此，翻译不会改变模型看到的内容或工具 schema。模板必须是带命名字段（如 `%(value)s`）的字面字符串；字面百分号写作 `%%`。数字、日期和账户名应作为值传入，不要拼进模板。税率文件的 `unverified` 列表等数据文件文字通过 `messages.static` 注册，也会被提取命令收集。
+
+测试会运行翻译检查，所以新增字符串时必须在同一次变更中补上翻译。添加语言时，请同时修改 `scripts/i18n.py` 和 `ui/i18n.py` 中的 `LANGUAGES`，然后执行提取和翻译。
+
 ## 生成文件也有测试
 
 两组生成内容会检查是否过期：

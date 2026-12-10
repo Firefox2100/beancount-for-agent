@@ -22,7 +22,7 @@ agent ── proposes ──▶ validated by a dry run ──▶ stored as pendi
 4. You review it, with the exact postings and who proposed it, and approve or reject.
 5. Approving **re-validates against the current ledger**, then commits. Independent proposals do not invalidate each other, so one approval does not stale the rest.
 
-**An entry and the accounts it needs** are one proposal. When an expense goes to a category that does not exist yet, or a payment comes from a card not yet in the books, the agent names the new account in `open_accounts` on the same call. The service opens it first, on the day of the entry, and validates and applies the whole change atomically, so you approve both at once and never one without the other. An account that is already open, listed twice, or dated after the entry is refused with the reason.
+An entry and any accounts it needs form one proposal. If an expense uses a new category, or a payment comes from a card not yet in the books, the agent includes the account in `open_accounts` on the same call. The service opens it on the entry date, then validates and applies the whole change atomically. You approve the accounts and entry together. An account that is already open, listed twice or dated after the entry is refused with the reason.
 
 A proposal that targets an existing transaction or record (an amendment or a deletion) fails approval with `409` if that entry was modified after the proposal was made, and stays pending.
 
@@ -41,7 +41,7 @@ An agent that works only through its tools has no reason to know these exist, an
 
 ## If the service stops mid-approval
 
-Approving writes the ledger and then the record, so a crash in between could have shown a proposal as still pending after it was already posted. The intent is therefore recorded first: the change is marked `applying` with the ledger version it was approved against before anything is written. If the process stops, the next read of that change settles it — approved, with the version the ledger now has, and a note that the approval was interrupted — instead of applying it twice. Retrying an approval that already went through answers `409`.
+Approval used to write the ledger before updating the proposal record. A crash between those writes could leave a posted change looking pending. The service now marks the change `applying`, together with the ledger version approved, before it writes anything. If the process stops, the next read settles the change as approved, records the ledger's current version and notes the interruption. It does not apply the operation twice. Retrying an approval that already completed returns `409`.
 
 ## Callers
 

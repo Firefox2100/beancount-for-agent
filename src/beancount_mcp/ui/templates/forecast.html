@@ -3,10 +3,10 @@
 <header class="page-head"><div><h1>{% trans %}Forecast{% endtrans %}</h1><p>{% trans %}Expected balance of your cash accounts. Planned items are placed on their dates and ordinary spending is simulated from your past days, so you see a range. It is a projection, not a promise.{% endtrans %}</p></div></header>
 <div class="card"><form method="get"><div class="grid">
 <div><label for="days">{% trans %}Days ahead{% endtrans %}</label><input id="days" type="number" name="days" min="1" max="365" value="{{ form.days }}"></div>
-<div><label for="spend">{% trans %}Test a payment{% endtrans %}</label><input id="spend" name="spend" value="{{ form.spend }}" placeholder="1200"></div>
+<div><label for="spend">{% trans %}Test a payment{% endtrans %}</label><input id="spend" type="text" name="spend" value="{{ form.spend }}" placeholder="1200"></div>
 <div><label for="on">{% trans %}On{% endtrans %}</label><input id="on" type="date" name="on" value="{{ form.on }}"></div>
-<div><label for="label">{% trans %}What for{% endtrans %}</label><input id="label" name="label" value="{{ form.label }}"></div>
-<div><label for="buffer">{% trans %}Stay above{% endtrans %}</label><input id="buffer" name="buffer" value="{{ form.buffer }}"></div></div>
+<div><label for="label">{% trans %}What for{% endtrans %}</label><input id="label" type="text" name="label" value="{{ form.label }}"></div>
+<div><label for="buffer">{% trans %}Stay above{% endtrans %}</label><input id="buffer" type="text" name="buffer" value="{{ form.buffer }}"></div></div>
 <div class="row"><button type="submit">{% trans %}Forecast{% endtrans %}</button></div></form></div>
 {% if problem %}<div class="flash error" role="status">{{ problem }}</div>{% endif %}
 {% if result %}{% set r = result %}
@@ -17,7 +17,7 @@
 <div class="table-wrap"><table><thead><tr><th scope="col">{% trans %}Date{% endtrans %}</th><th scope="col">{% trans %}Low{% endtrans %}</th><th scope="col">{% trans %}Middle{% endtrans %}</th><th scope="col">{% trans %}High{% endtrans %}</th><th scope="col">{% trans %}Planned items only{% endtrans %}</th></tr></thead><tbody>{% for b in r.bands %}<tr><td>{{ b.date }}</td><td class="amt">{{ b.low|num }}</td><td class="amt">{{ b.middle|num }}</td><td class="amt">{{ b.high|num }}</td><td class="amt">{{ b.committed_only|num }}</td></tr>{% endfor %}</tbody></table></div>
 <p>{% trans %}Lowest reached: about{% endtrans %} <strong>{{ r.lowest.middle|num }} {{ r.currency }}</strong> {% trans date_of_middle_low=r.lowest.date_of_middle_low, low=r.lowest.low|num, chance_below_buffer=r.lowest.chance_below_buffer, buffer=form.buffer, monthly_spending=r.monthly_spending|num %}around {{ date_of_middle_low }} (a bad case, 1 in 10: {{ low }}). {{ chance_below_buffer }}% of futures dip below {{ buffer }} at some point. Ordinary spending is expected at {{ monthly_spending }} a month.{% endtrans %}</p>
 {% if r.commitments %}<div class="table-wrap"><table><thead><tr><th scope="col">{% trans %}Planned{% endtrans %}</th><th scope="col">{% trans %}Amount{% endtrans %}</th></tr></thead><tbody>{% for c in r.commitments %}<tr><td>{{ c.date }} · {{ c.title }}</td><td class="amt">{{ c.amount|num }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
-{% for g in r.goals %}<p class="small">{% trans goal=g.goal, needed_monthly=g.needed_monthly|num, expected_surplus=g.expected_surplus|num, verdict=g.verdict %}Goal {{ goal }}: needs {{ needed_monthly }} a month, expected surplus {{ expected_surplus }} — {{ verdict }}.{% endtrans %}</p>{% endfor %}
+{% for g in r.goals %}<p class="small">{% trans goal=g.goal, needed_monthly=g.needed_monthly|num, expected_surplus=g.expected_surplus|num, verdict=g.verdict %}Goal {{ goal }} needs {{ needed_monthly }} a month. Expected surplus: {{ expected_surplus }}. {{ verdict }}.{% endtrans %}</p>{% endfor %}
 <details class="small muted"><summary>{% trans %}Assumptions{% endtrans %}</summary><ul>{% for a in r.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></details>
 {% for n in r.notes %}<p class="muted small">{{ n }}</p>{% endfor %}
 {% endif %}
