@@ -173,7 +173,8 @@ async def set_language(request: Request):
     chosen = str(form.get("language", ""))
     response = RedirectResponse(_safe_next(str(form.get("next", ""))), status_code=303)
     if chosen in i18n.LANGUAGES:
-        response.set_cookie(i18n.COOKIE, chosen, max_age=365 * 24 * 3600, path="/ui", samesite="strict")
+        response.set_cookie(i18n.COOKIE, chosen, max_age=365 * 24 * 3600, path="/ui", httponly=True, samesite="strict",
+                            secure=request.url.scheme == "https")
     return response
 
 
