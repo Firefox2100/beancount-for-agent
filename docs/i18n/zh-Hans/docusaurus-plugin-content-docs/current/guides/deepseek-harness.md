@@ -5,7 +5,7 @@ title: DeepSeek Harness
 `integrations/dsh` 中的 `dsh-beancount` 插件提供完整的原生集成。它注册原生工具，直接调用服务的[智能体 API](../reference/agent-api.md)，不需要配置 MCP 服务器。DeepSeek Harness（DSH）插件本身就是客户端，因此可以在会话中保存当前账簿，按需隐藏工具，并把审批流程放进 Harness。
 
 :::caution DSH 仍处于公开测试阶段
-DSH 的补丁版本之间可能出现不兼容。插件接受 `>=0.2.2-rc.1 <0.2.3-0`，开发基准为 `0.2.2-rc.1`。上界选用 0.2.3 的最早预发布版本，因此不会误纳入下一补丁线的 alpha 版本。版本范围只表示可以安装，不代表每个版本都经过测试。`0.2.2-rc.1` 至 `0.2.2-rc.5` 均已通过插件测试，完整列表位于 `integrations/dsh/scripts/dsh-compat.mjs`。
+DSH 的补丁版本之间可能出现不兼容。插件接受 `>=0.3.0-rc.1 <0.3.1-0`，开发基准为 `0.3.0-rc.1`。上界选用 0.3.1 的最早预发布版本，因此不会误纳入下一补丁线的 alpha 版本。版本范围只表示可以安装，不代表每个版本都经过测试。`0.3.0-rc.1` 已通过插件测试；0.2.2 线不再覆盖，因为 DSH 0.2.3 移除了插件原先使用的逐步工具条件，完整列表位于 `integrations/dsh/scripts/dsh-compat.mjs`。
 :::
 
 ## 安装

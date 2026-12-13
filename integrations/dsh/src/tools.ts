@@ -107,6 +107,8 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
     group,
     definition: defineTool({
       name,
+      // The tool talks to the finance service, whatever machine the conversation's commands run on.
+      host: 'independent',
       description,
       parameters: cardable(name) ? { ...parameters, ...CARD_PARAMS } : parameters,
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
@@ -616,6 +618,7 @@ export function reviewTool(deps: ReviewDeps): ToolDefinition {
   const { finance } = deps
   return defineTool({
     name: 'finance_review',
+    host: 'independent',
     description: 'Offer one of your pending proposals to the user as a card in the conversation, and act on their answer. The card shows the exact postings, and only the user can answer it: you cannot approve your own proposal, and you cannot word its question or buttons. Use it right after proposing a change while the user is there, instead of telling them to open the page.',
     parameters: {
       change: string('The proposal id from the proposal you just made. Defaults to your latest pending proposal.'),

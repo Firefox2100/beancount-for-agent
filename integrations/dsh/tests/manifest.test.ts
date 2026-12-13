@@ -52,7 +52,7 @@ describe("the manifest declares a bundle the host can load", () => {
   test("it installs on the releases the compatibility list names, and stops before the next patch line", () => {
     expect(manifest.engines.dsh).toBe(DSH_ENGINES);
     expect(manifest.engines.dsh).toContain(`>=${DSH_RELEASES[0]} `);
-    // `<0.2.3-0` is the lowest pre-release of the next line: a plain `<0.2.3` would admit its alphas.
+    // `<0.3.1-0` is the lowest pre-release of the next line: a plain `<0.3.1` would admit its alphas.
     expect(manifest.engines.dsh).toMatch(/<[^ ]+-0$/);
     for (const [name, range] of Object.entries(manifest.peerDependencies)) {
       if (name.startsWith("@deepseek-ai/dsh")) expect(range).toBe(DSH_PACKAGE_PEERS);

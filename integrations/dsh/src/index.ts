@@ -14,13 +14,14 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-storage-domain'
 import type {} from '@deepseek-ai/dsh-user-questions'
+import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { Finance } from './finance.ts'
 import { judge } from './guard.ts'
 import { createRoutes, type CredentialStatus, type SessionHandle } from './routes.ts'
 import { Config, settingsOf, type Accessors } from './settings.ts'
 import { applyChange, defaultLedgerState, fold, initialState, isGroup, viewSchema } from './state.ts'
 import { ledgerDomain } from './store.ts'
-import { type CardAsk, financeTools, reviewTool } from './tools.ts'
+import { type CardAsk, financeTools, type GroupedTool, reviewTool } from './tools.ts'
 import type { BeancountView, LedgerState, StateRecord } from './types.ts'
 
 export { Config }
@@ -28,7 +29,7 @@ export { Config }
 /** The Loader entry id, and the settings namespace. */
 export const name = 'beancount'
 
-export const inject = ['tools', 'sessionProjections', 'sessions', 'commands', 'storageDomain']
+export const inject = ['tools', 'sessionProjections', 'sessions', 'commands', 'storageDomain', 'agents']
 
 const SKILL_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'finance', 'SKILL.md')
 const USAGE = '/finance ledger <id> | tools <record|analysis> <on|off> | status'
@@ -68,6 +69,28 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
   // this, so a new conversation inherits it instead of starting over with "which ledger?".
   const LAST = 'last'
 
+  // Which tools each agent sees. A provider that knows when its state changes adds the tools for the agent then
+  // (DSH 0.3 removed the per-step `when` condition), so this runs on creation, on every change of the groups, and when
+  // the service's abilities may have changed.
+  const available = new AgentToolRegistry()
+  const registered = new Set<string>()
+  const grouped: GroupedTool[] = []
+  const offer = (agent: Agent): void => {
+    const state = stateOf(agent.session)
+    available.set(agent, grouped
+      .filter(({ group, definition, needs }) => registered.has(definition.name) && (group === 'core' || state.groups[group]) && (needs === undefined || finance.can(needs)))
+      .map(({ definition }) => definition.name))
+  }
+  const offerAll = (): void => { for (const agent of ctx.agents.list()) offer(agent) }
+  ctx.effect(() => ctx.tools.include(available), 'dsh-beancount: tools')
+  ctx.on('agent/created', ({ agent }) => { offer(agent) })
+  // The receipts ability is read from the service and may change while a conversation runs.
+  ctx.effect(() => {
+    const timer = setInterval(offerAll, 60_000)
+    timer.unref()
+    return () => clearInterval(timer)
+  }, 'dsh-beancount: abilities')
+
   const projection = await ctx.sessionProjections.register({
     key: 'beancount',
     stateVersion: 1,
@@ -92,6 +115,8 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     const next = applyChange(current, change)
     await records.put(key, next)
     await records.put(LAST, { ledger: next.ledger, groups: { ...next.groups } })
+    // The groups decide which tools this conversation's agents see, so a change reaches them now.
+    for (const agent of ctx.agents.list()) if (agent.session === session) offer(agent)
   }
 
   /**
@@ -127,13 +152,14 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     update: (agent, change) => write(agent.session, change),
   })) {
     if (needs === undefined || finance.can(needs)) catalogue[group].push(definition.name)
-    ctx.tools.register(
-      definition,
-      group === 'core' && needs === undefined
-        ? undefined
-        : { when: ({ agent }) => (group === 'core' || stateOf(agent.session).groups[group]) && (needs === undefined || finance.can(needs)) },
-    )
+    grouped.push({ group, definition, ...(needs === undefined ? {} : { needs }) })
+    ctx.effect(() => {
+      registered.add(definition.name)
+      const remove = available.register(definition)
+      return () => { registered.delete(definition.name); remove() }
+    }, `dsh-beancount: tool ${definition.name}`)
   }
+  offerAll()
 
   // The card rides DSH's own user-question service, which every dsh-base profile mounts. Without it the tool is not
   // registered at all, and the dock page stays the only way to approve.
@@ -145,7 +171,13 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
       ask: askCard,
     })
     if (!catalogue.core.includes(definition.name)) catalogue.core.push(definition.name)
-    scoped.effect(() => scoped.tools.register(definition), 'dsh-beancount: review card')
+    if (!grouped.some(item => item.definition.name === definition.name)) grouped.push({ group: 'core', definition })
+    scoped.effect(() => {
+      registered.add(definition.name)
+      const remove = available.register(definition)
+      offerAll()
+      return () => { registered.delete(definition.name); remove(); offerAll() }
+    }, 'dsh-beancount: review card')
   })
 
   ctx.on('tools/pre-execute', async (exec, next) => {

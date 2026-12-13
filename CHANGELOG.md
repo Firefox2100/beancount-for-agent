@@ -13,6 +13,12 @@ Claude Code and Codex plugins) carries the same version number, even when its ow
 **Web interface**
 - The web interface is available in Simplified Chinese as well as English. It follows the browser's language, and a selector in the sidebar (and on the sign-in page) remembers your choice. Ledger content is shown as written. The explanations the services write (check findings, forecast, debt and pattern notes, tax-rule notes and caveats, account type help) are translated here too, while agents and the API still receive them in English.
 
+### Changed
+
+**The DeepSeek Harness plugin**
+- The plugin now targets DeepSeek Harness `0.3.0-rc.1` (`>=0.3.0-rc.1 <0.3.1-0`) and no longer installs on the 0.2.2 line. DSH removed the per-step `when` condition for tools, so the plugin now adds the tools each conversation sees itself (through an `AgentToolRegistry`) whenever its tool groups, the service's receipt ability or the conversation change. Its tools declare that they do not depend on the machine a command runs on, so they keep working when a conversation uses a remote execution host.
+- Zod is 4.6.6, matching DSH, and the plugin's dock page builds against React 19. Node.js 24.22.3 or newer is required, as DSH itself now requires.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added

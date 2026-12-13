@@ -5,7 +5,7 @@ title: DeepSeek Harness
 The plugin in `integrations/dsh` (`dsh-beancount`) is the fully native integration. It registers **native tools** that call the service's [agent API](../reference/agent-api.md) directly, so there is no MCP server to configure. DeepSeek Harness (DSH) plugins act as a client of their own, so this integration can hold the active ledger in the session, hide tools until you ask for them, and put approvals inside the harness.
 
 :::caution DSH is a public beta
-It breaks between patch releases. The plugin accepts `>=0.2.2-rc.1 <0.2.3-0` and is developed against `0.2.2-rc.1`. The upper bound is the lowest pre-release of 0.2.3, so the range stops before the next patch line rather than admitting its alphas. A range says what it *installs on*; it is not a promise that it was tested there. Every release of the 0.2.2 line, `0.2.2-rc.1` through `0.2.2-rc.5`, has been run against the plugin; the list lives in `integrations/dsh/scripts/dsh-compat.mjs`.
+It breaks between patch releases. The plugin accepts `>=0.3.0-rc.1 <0.3.1-0` and is developed against `0.3.0-rc.1`. The upper bound is the lowest pre-release of 0.3.1, so the range stops before the next patch line rather than admitting its alphas. A range says what it *installs on*; it is not a promise that it was tested there. `0.3.0-rc.1` has been run against the plugin; the 0.2.2 line is no longer covered, because DSH 0.2.3 removed the per-step tool condition the plugin used; the list lives in `integrations/dsh/scripts/dsh-compat.mjs`.
 :::
 
 ## Install
