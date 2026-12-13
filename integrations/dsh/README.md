@@ -10,11 +10,12 @@ service's `/agent/*` HTTP surface directly, with no MCP server to configure.
 - **Session ledger**: the conversation works on one ledger, held in the session. The model switches it with
   `finance_use_ledger`; you switch it in the page or with `/finance ledger <id>`. Tools never show a ledger argument.
 - **Tool groups**: `record` (on by default) and `analysis` (off until you turn it on) can be switched per session, in
-  the page or with `/finance tools <group> <on|off>`. DSH notes in the conversation when a tool appears.
+  the page or with `/finance tools <group> <on|off>`; the tools an agent may call change at its next step, with no
+  message added to the conversation.
 - **Guard**: shell and file tools are refused when they reach a ledger file, the sidecar folder, DSH's credential store
   or the service's environment. The arguments are read as paths, not as words: a commit message or a note that names the
-  file format goes through, a quoted absolute path does not. Folders added to `guardPaths` are protected as paths — what
-  is inside them, not everything that starts with the same letters.
+  file format goes through, a quoted path does not. Folders added to `guardPaths` are protected as paths — what is
+  inside them, not everything that starts with the same letters.
 - **Skill** (`finance`): how the books are modelled, for models that do not know Beancount.
 - **Page** (right dock): overview of the active ledger, and approving or rejecting everything still pending, including
   what other sessions proposed. These calls are made by the host as you, with the stored token, and never appear in the

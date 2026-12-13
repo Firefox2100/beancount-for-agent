@@ -47,8 +47,11 @@ export function apply(ctx: Context): void {
   }, Page)), 'dsh-beancount: page')
 
   const settings = new SettingsController(ctx.configForms.get<BeancountSettings>(ENTRY_ID))
-  ctx.effect(() => () => { settings.dispose() }, 'dsh-beancount: settings controller')
-  settings.start()
+  // Started inside the effect, so a reload starts the controller again rather than only disposing the old one.
+  ctx.effect(() => {
+    settings.start()
+    return () => { settings.dispose() }
+  }, 'dsh-beancount: settings controller')
   const face = settings.inject()
   ctx.effect(
     () => ctx.configForms.whileServed([ENTRY_ID], () => ctx.slots.inject('settings.section', () => ctx.slots.register({

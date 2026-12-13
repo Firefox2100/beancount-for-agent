@@ -40,7 +40,7 @@ const CARD_PARAMS = {
   card: { type: 'boolean', description: 'Show the approval card for this proposal in the same call, when the user is there to answer it.' },
   language: { type: 'string', enum: [...LANGUAGES], description: 'The language the user writes in, for the card\'s fixed wording. Defaults to English.' },
   says: { type: 'string', description: 'An optional remark for the user, shown on the card as yours. It is not the question.' },
-} as unknown as ParameterSchemaSpec
+} as const satisfies ParameterSchemaSpec
 
 export interface ToolDeps {
   finance: Finance
@@ -309,7 +309,7 @@ export function financeTools(deps: ToolDeps): GroupedTool[] {
         type: 'array',
         description: 'The entries of this batch: {date, payee?, narration, postings: [{account, amount}]}, one object per ledger entry.',
         items: { type: 'object', additionalProperties: true },
-      } as unknown as ParameterSchemaSpec['items'],
+      } as const satisfies ParameterSchemaSpec[string],
       note: string('Why, for the approver.'),
     }, async ({ args, session, ledger, signal }) => {
       if (ledger === undefined) throw new FinanceError('Choose a ledger first with finance_use_ledger.')

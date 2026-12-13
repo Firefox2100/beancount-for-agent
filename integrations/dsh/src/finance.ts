@@ -68,20 +68,33 @@ export class Finance {
   }
 
   private abilities: { receipts: boolean } = { receipts: false }
-  private checkedAt = 0
+  private attemptedAt = 0
 
   /**
-   * Whether the service lets an agent read receipts. `when` conditions are synchronous, so this answers from what was last
-   * heard and refreshes in the background once a minute: the first step after a start may not offer the tool yet.
+   * Whether the service lets an agent read receipts, as last heard. It answers from the snapshot alone: offering tools
+   * is synchronous and the set is captured before a step starts, so the question must not reach for the network.
    */
   can(ability: 'receipts'): boolean {
-    if (Date.now() - this.checkedAt > 60_000) {
-      this.checkedAt = Date.now()
-      this.user<{ receipts: { text: boolean; images: boolean } }>('GET', '/agent/capabilities')
-        .then((found) => { this.abilities = { receipts: found.receipts.text || found.receipts.images } })
-        .catch(() => { this.abilities = { receipts: false } })
-    }
     return this.abilities[ability]
+  }
+
+  /**
+   * Ask the service what an agent may do there, at most once every 30 seconds, and report whether the answer changed so
+   * the caller offers the tools again only when it did. A service that cannot be reached leaves the snapshot alone: a
+   * tool that worked a moment ago does not disappear because one status call failed.
+   */
+  async probe(): Promise<boolean> {
+    if (Date.now() - this.attemptedAt < 30_000) return false
+    this.attemptedAt = Date.now()
+    try {
+      const found = await this.user<{ receipts: { text: boolean; images: boolean } }>('GET', '/agent/capabilities', { timeoutMs: 5_000 })
+      const receipts = found.receipts.text || found.receipts.images
+      const changed = receipts !== this.abilities.receipts
+      this.abilities = { receipts }
+      return changed
+    } catch {
+      return false
+    }
   }
 
   /** Store the image the user attached, as the user. The model never supplies the bytes: the plugin takes them from the session. */

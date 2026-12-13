@@ -78,6 +78,12 @@ describe('guard, what is a path and what is a word', () => {
     expect(judge('read', { path: store }, options)).toMatch(/finance tools instead/)
     expect(judge('bash', { command: `cat ${ledger}` }, options)).toMatch(/finance tools instead/)
     expect(judge('bash', { command: `cat ${ledger} | head` }, options)).toMatch(/finance tools instead/)
+    // Quoting is the shell's, not the caller's prose: a quoted relative name reaches the same file.
+    expect(judge('bash', { command: `cat "${ledger}"` }, options)).toMatch(/finance tools instead/)
+    expect(judge('bash', { command: `bash -c "cat ${ledger}"` }, options)).toMatch(/finance tools instead/)
+    expect(judge('pwsh', { command: `Get-Content '${ledger}'` }, options)).toMatch(/finance tools instead/)
+    // A quoted word that escapes a character is a search pattern, which is prose.
+    expect(judge('bash', { command: `grep -c x '\\.beancount'` }, options)).toBeUndefined()
   })
 
   it('protects what is inside a configured folder, and only that', () => {
@@ -101,4 +107,3 @@ describe('guard, what is a path and what is a word', () => {
     expect(judge('bash', { command: `ls -la /data/${sidecar}/` }, options)).toMatch(/finance tools instead/)
   })
 })
-

@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -14,6 +17,7 @@ from beancount import loader
 from beancount_mcp.ledger import read
 from beancount_mcp.ledger.edit import apply_operation
 from beancount_mcp.ledger.errors import ChangeRejected, StaleVersion
+from beancount_mcp.ledger.lock import LedgerLock
 from beancount_mcp.ledger.receipts import DOCUMENTS_DIR
 from beancount_mcp.ledger.layout import MAIN_FILE, SIDECAR_DIR
 from beancount_mcp.models.ledger import LedgerOptions
@@ -42,6 +46,11 @@ class AppliedChange:
 
 
 APPLY_ATTEMPTS = 3
+
+# Written before a change replaces any ledger file, and removed once every replacement is done, so a crash in between
+# leaves the intended content's hashes behind: the next read can prove whether the change landed, did not land, or
+# landed only partly, instead of guessing from the ledger's version.
+JOURNAL_FILE = ".apply-journal.json"
 
 
 @dataclass(frozen=True)
@@ -97,7 +106,8 @@ class Ledger:
     id: str
     root: Path
     layout: Layout
-    lock: threading.RLock = field(default_factory=threading.RLock, compare=False)
+    # The store hands out one LedgerLock per ledger; a Ledger built directly (a test, a script) falls back to a thread lock.
+    lock: LedgerLock | threading.RLock = field(default_factory=threading.RLock, compare=False)
 
     @property
     def main_file(self) -> Path:
@@ -242,7 +252,7 @@ class Ledger:
                 return AppliedChange(version=version, **touched)
             if self.version() != version:
                 raise _ChangedUnderneath()
-            self._commit_from(stage)
+            self._commit_from(stage, version)
             self.forget()
         return AppliedChange(version=self.version(), **touched)
 
@@ -261,17 +271,74 @@ class Ledger:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(path.read_bytes())
 
-    def _commit_from(self, stage: Path) -> None:
+    def _commit_from(self, stage: Path, version: str) -> None:
+        """Put the staged files in place, journalled so an interrupted commit can be settled on the next read."""
+        changes: list[tuple[Path, bytes, bytes]] = []
         for path in sorted(stage.rglob("*.beancount")):
             relative = path.relative_to(stage)
             target = self.root / relative
             content = path.read_bytes()
-            if target.exists() and target.read_bytes() == content:
+            before = target.read_bytes() if target.exists() else b""
+            if target.exists() and before == content:
                 continue
+            changes.append((relative, content, before))
+        if not changes:
+            return
+        journal = self.root / JOURNAL_FILE
+        journal.write_text(
+            json.dumps(
+                {
+                    "version": version,
+                    "files": {
+                        relative.as_posix(): {"before": _sha(before), "after": _sha(content)}
+                        for relative, content, before in changes
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        # Every new file is written beside its target first, so the replacements below only rename names that already
+        # exist, which is the smallest window the file system can offer for N files.
+        temps = []
+        for relative, content, _before in changes:
+            target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_name(target.name + ".tmp")
             temp.write_bytes(content)
+            temps.append((temp, target))
+        for temp, target in temps:
             _replace(temp, target)
+        journal.unlink(missing_ok=True)
+
+    def settle_journal(self) -> str | None:
+        """How far an interrupted commit of this ledger got, and then clear its journal.
+
+        `None` means there was nothing to settle. `done` and `untouched` are proof: every file holds the journal's
+        after-content, or every file holds its before-content. `partial` means the commit stopped between files, which
+        no re-read can repair; the caller reports it rather than guess.
+        """
+        journal = self.root / JOURNAL_FILE
+        if not journal.is_file():
+            return None
+        try:
+            recorded = json.loads(journal.read_text(encoding="utf-8")).get("files", {})
+        except (OSError, ValueError):
+            journal.unlink(missing_ok=True)
+            return "partial"
+        landed = untouched = 0
+        for relative, hashes in recorded.items():
+            target = self.root / relative
+            current = _sha(target.read_bytes() if target.is_file() else b"")
+            if current == hashes.get("after"):
+                landed += 1
+            elif current == hashes.get("before"):
+                untouched += 1
+        journal.unlink(missing_ok=True)
+        if landed == len(recorded):
+            return "done"
+        if untouched == len(recorded):
+            return "untouched"
+        return "partial"
 
 
 class _ChangedUnderneath(Exception):
@@ -295,14 +362,25 @@ def _replace(temp: Path, target: Path, tries: int = 10) -> None:
 
 
 def _introduced_errors(baseline: list, current: list) -> list:
-    allowed = Counter(error.message for error in baseline)
+    # The position matters: two errors with the same text at different lines are different errors.
+    allowed = Counter(_error_key(error) for error in baseline)
     introduced = []
     for error in current:
-        if allowed[error.message] > 0:
-            allowed[error.message] -= 1
+        key = _error_key(error)
+        if allowed[key] > 0:
+            allowed[key] -= 1
         else:
             introduced.append(error)
     return introduced
+
+
+def _error_key(error) -> tuple:
+    source = error.source or {}
+    return (source.get("filename"), source.get("lineno"), error.message)
+
+
+def _sha(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
 
 
 def _convert_error(error, base: Path) -> LedgerError:

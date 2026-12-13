@@ -59,6 +59,20 @@ Everything that changes a ledger is an `Operation` (`models/operations.py`): add
 - Hashes used for identity and versions are SHA-256.
 - The version comes from git through `hatch-vcs`. Do not hard-code one.
 
+## Concurrency
+
+Two writers on one ledger must not interleave. Each ledger directory has a `.ledger.lock` file that every write path
+holds — approvals, direct edits, profile saves, and the recovery of an interrupted approval — as a re-entrant lock in
+the process plus an exclusive lock on the file, so a second process (a `dsh` service beside the API, two workers) waits
+rather than interleaves. A wait of 10 seconds raises `LedgerBusy`, which the API answers with `503` and the code
+`ledger_busy`.
+
+A commit touches several files and cannot rename them atomically. `ledger/engine.py` therefore writes every new file
+beside its target, records the before/after SHA-256 of each file in `.apply-journal.json`, renames the files, and
+deletes the journal. If the process dies in between, the approval is not guessed at from the ledger version (an
+unrelated human edit moves that too): `Ledger.settle_journal()` compares the files with the journal and answers
+`done`, `partial`, or `untouched`, and the change service settles the proposal accordingly.
+
 ## Toolchain
 
 Python 3.12 managed with `uv` (add dependencies with `uv add`), Beancount 3, FastAPI, FastMCP, `pydantic-settings`, Jinja2. The JavaScript workspace uses pnpm. Run the server with `uv run beancount-mcp`.

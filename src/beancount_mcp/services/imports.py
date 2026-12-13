@@ -184,6 +184,11 @@ class ImportService:
             if transaction.meta.get("cleared") not in (None, "", ends):
                 continue
             candidates.append((transaction.date, posted, transaction.id))
+        # Bucket by amount: a line only ever matches a transaction of exactly its amount, so this keeps the scan
+        # proportional to the lines rather than to the whole account history.
+        by_amount: dict[Decimal, list[tuple[dt.date, str]]] = {}
+        for date, amount, transaction_id in candidates:
+            by_amount.setdefault(amount, []).append((date, transaction_id))
         used: set[str] = set()
         result: dict[int, tuple[LineStatus, str | None]] = {}
         for line in lines:
@@ -194,15 +199,15 @@ class ImportService:
             # Nearest first: two purchases of the same amount on different days must not swap.
             match = min(
                 (
-                    c for c in candidates
-                    if c[2] not in used and c[1] == line.amount and abs(c[0] - line.date) <= window
+                    (abs(date - line.date), transaction_id)
+                    for date, transaction_id in by_amount.get(line.amount, ())
+                    if transaction_id not in used and abs(date - line.date) <= window
                 ),
-                key=lambda c: abs(c[0] - line.date),
                 default=None,
             )
             if match is not None:
-                used.add(match[2])
-                result[line.number] = (LineStatus.POSSIBLE_DUPLICATE, match[2])
+                used.add(match[1])
+                result[line.number] = (LineStatus.POSSIBLE_DUPLICATE, match[1])
             else:
                 result[line.number] = (LineStatus.NEW, None)
         return result

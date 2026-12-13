@@ -264,7 +264,12 @@ _OPTION_LINE = re.compile(r'^option\s+"([^"]+)"\s+"([^"]*)"\s*$')
 
 
 def _set_option(stage: Path, operation: SetOption) -> dict:
-    """Edit the option lines of the entry-point file, leaving every other line as it is."""
+    """Edit the option lines of the entry-point file, leaving every other line as it is.
+
+    This is the one line of ledger text built by hand: an option line is not a directive, so Beancount's printer has
+    nothing to render it with. `SetOption` forbids quotes, backslashes and control characters in the value, so the
+    f-string cannot break the quoting.
+    """
     main = stage / MAIN_FILE
     lines = main.read_text(encoding="utf-8").split("\n")
     found = [(i, m.group(2)) for i, line in enumerate(lines) if (m := _OPTION_LINE.match(line)) and m.group(1) == operation.name]

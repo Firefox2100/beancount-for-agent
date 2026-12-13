@@ -97,6 +97,24 @@ def test_bank_details_are_edited_in_full_and_validated(client, ledger):
     assert client.get(ledger).json()["errors"] == []
 
 
+def test_a_bank_details_save_from_a_stale_page_is_refused_whole(client, ledger):
+    account = "Assets:Bank"
+    url = f"/ui/ledgers/main/accounts/{account}/details"
+    shown = re.search(r'name="details_sha256" value="([0-9a-f]+)"',
+                      client.get(f"/ui/ledgers/main/accounts/{account}").text).group(1)
+    followed(client, post(client, url, details_sha256=shown, bank_name="Barclays", sort_code="20 12 34"))
+
+    fresh = re.search(r'name="details_sha256" value="([0-9a-f]+)"',
+                      client.get(f"/ui/ledgers/main/accounts/{account}").text).group(1)
+    assert fresh != shown
+    followed(client, post(client, url, details_sha256=fresh, bank_name="HSBC", sort_code="20 12 34"))
+
+    refused = followed(client, post(client, url, details_sha256=shown, bank_name="Lloyds", sort_code="20 12 34"))
+    assert 'class="flash error"' in refused and "meanwhile" in refused
+    info = next(a for a in client.get(f"{ledger}/accounts").json() if a["name"] == account)
+    assert info["details"]["bank_name"] == "HSBC"
+
+
 def test_profile_and_pools_are_saved_through_forms(client, ledger):
     pools = followed(client, post(client, "/ui/ledgers/main/pools", name0="family", limit0="5000", currency0="gbp"))
     assert "Pools saved" in pools and 'value="family"' in pools

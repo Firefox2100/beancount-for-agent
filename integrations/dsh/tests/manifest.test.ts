@@ -33,12 +33,21 @@ describe("the manifest declares a bundle the host can load", () => {
 
   test("it exports what DSH imports, including the sources and the patch", () => {
     expect(Object.keys(manifest.exports)).toEqual(
-      expect.arrayContaining([".", "./package.json", "./cordis.patch.yml", "./locale/*.json", "./src/*", "./client"]),
+      expect.arrayContaining([".", "./package.json", "./cordis.patch.yml", "./icon", "./locale/*.json", "./src/*", "./client"]),
     );
     for (const target of Object.values(manifest.exports)) {
       const path = String(target);
       if (!path.includes("*")) expect(exists(path), path).toBe(true);
     }
+  });
+
+  test("the client injects exactly the services it uses", () => {
+    expect(manifest.dsh.client.inject).toEqual([
+      "@deepseek-ai/dsh-client-locale",
+      "@deepseek-ai/dsh-client-ui-settings",
+      "@deepseek-ai/dsh-client-ui-sidebar-right",
+      "@deepseek-ai/dsh-client-ui-slots",
+    ]);
   });
 
   test("it packs every runtime file and the catalogue metadata", () => {

@@ -76,6 +76,10 @@ class PendingChange(BaseModel):
         default=None,
         description="The ledger version the approval started from, so an interrupted approval can tell whether the ledger was written.",
     )
+    profile_version: str | None = Field(
+        default=None,
+        description="The profile's version an approval started from: a profile item changes no ledger file, so it needs its own witness.",
+    )
 
 
 class NewAccount(BaseModel):

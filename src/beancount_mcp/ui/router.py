@@ -2,6 +2,8 @@ import re
 import asyncio
 import datetime as dt
 import hmac
+import hashlib
+import json
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlparse
@@ -13,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from beancount_mcp.ledger.errors import LedgerStoreError
 from beancount_mcp.models.analytics import BreakdownRequest, Sample
@@ -122,14 +125,17 @@ def _matches(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode(), b.encode())
 
 
-def render(request: Request, template: str, status_code: int = 200, **context) -> HTMLResponse:
+async def render(request: Request, template: str, status_code: int = 200, **context) -> HTMLResponse:
     auth = _auth(request)
     cookie = request.cookies.get(COOKIE)
     found = re.match(r"/ui/ledgers/([^/]+)", request.url.path)
     context.setdefault("nav_ledger", context.get("ledger") or (found.group(1) if found else None))
     context.setdefault("flash", request.query_params.get("flash"))
     context.setdefault("flash_kind", request.query_params.get("kind", "ok"))
-    return TEMPLATES.TemplateResponse(
+    # Jinja renders in the constructor, which is request work that must not hold the event loop: every page loads the
+    # whole context (accounts, balances, a description per row) and template rendering is CPU-bound.
+    return await run_in_threadpool(
+        TEMPLATES.TemplateResponse,
         request,
         template,
         {"csrf": auth.csrf_token(cookie), "login_enabled": auth.enabled, "languages": i18n.LANGUAGES, "language": i18n.current(), "html_lang": i18n.HTML_LANG[i18n.current()], **context},
@@ -182,7 +188,7 @@ async def set_language(request: Request):
 async def login_page(request: Request, next: str | None = None):
     if not _auth(request).enabled:
         return RedirectResponse("/ui/", status_code=303)
-    return render(request, "login.html", next=_safe_next(next))
+    return await render(request, "login.html", next=_safe_next(next))
 
 
 @router.post("/login")
@@ -194,7 +200,7 @@ async def login(request: Request):
         raise HTTPException(403, gettext_("cross-site request refused"))
     if not auth.token_matches(form.get("token", "")):
         await asyncio.sleep(0.5)
-        return render(request, "login.html", status_code=401, next=_safe_next(form.get("next")),
+        return await render(request, "login.html", status_code=401, next=_safe_next(form.get("next")),
                       flash=gettext_("That is not the service token."), flash_kind="error")
     response = RedirectResponse(_safe_next(form.get("next")), status_code=303)
     response.set_cookie(COOKIE, auth.issue(), max_age=SESSION_SECONDS, httponly=True, samesite="strict",
@@ -224,7 +230,7 @@ async def inbox(request: Request):
             "id": info.id,
             "changes": [{"change": c, "blocks": describe(c.operation)} for c in sorted(pending, key=lambda c: c.created_at)],
         })
-    return render(request, "inbox.html", nav_ledger=groups[0]["id"] if groups else None, groups=groups, total=sum(len(g["changes"]) for g in groups))
+    return await render(request, "inbox.html", nav_ledger=groups[0]["id"] if groups else None, groups=groups, total=sum(len(g["changes"]) for g in groups))
 
 
 @protected.post("/ledgers/{ledger}/changes/{change_id}/{verb}")
@@ -245,7 +251,7 @@ async def receipts_page(request: Request, ledger: str):
     ledgers, _, _ = _services(request)
     service = request.app.state.receipt_service
     recent = (await ledgers.list_transactions(ledger, limit=100_000)).items[-40:]
-    return render(request, "receipts.html", ledger=ledger, items=await service.listing(ledger), recent=list(reversed(recent)), access=service.access)
+    return await render(request, "receipts.html", ledger=ledger, items=await service.listing(ledger), recent=list(reversed(recent)), access=service.access)
 
 
 @protected.post("/ledgers/{ledger}/receipts")
@@ -299,7 +305,7 @@ async def goals_page(request: Request, ledger: str):
     ledgers, _, _ = _services(request)
     accounts = sorted({":".join(a.name.split(":")[:depth]) for a in await ledgers.list_accounts(ledger)
                        if a.close_date is None and a.name.startswith("Assets") for depth in (2, len(a.name.split(":")))})
-    return render(request, "goals.html", ledger=ledger, items=await request.app.state.view_service.goals(ledger), accounts=accounts)
+    return await render(request, "goals.html", ledger=ledger, items=await request.app.state.view_service.goals(ledger), accounts=accounts)
 
 
 @protected.post("/ledgers/{ledger}/goals")
@@ -336,7 +342,7 @@ async def budgets_page(request: Request, ledger: str):
     views = request.app.state.view_service
     groups = sorted({":".join(a.name.split(":")[:depth]) for a in await ledgers.list_accounts(ledger)
                      if a.close_date is None and a.name.startswith("Expenses") for depth in (1, 2, len(a.name.split(":")))})
-    return render(request, "budgets.html", ledger=ledger, today_ordinal=dt.date.today().toordinal(), items=await views.budgets(ledger), groups=groups,
+    return await render(request, "budgets.html", ledger=ledger, today_ordinal=dt.date.today().toordinal(), items=await views.budgets(ledger), groups=groups,
                   suggestions=await views.budget_suggestions(ledger))
 
 
@@ -393,7 +399,7 @@ async def reports_page(request: Request, ledger: str, start: str = "", end: str 
         (gettext_("This month"), today.replace(day=1), today), (gettext_("Last month"), last_month_end.replace(day=1), last_month_end),
         (gettext_("Last 90 days"), today - dt.timedelta(days=89), today), (gettext_("This year"), today.replace(month=1, day=1), today),
     ]
-    return render(request, "reports.html", ledger=ledger, report=report, problem=problem, presets=presets,
+    return await render(request, "reports.html", ledger=ledger, report=report, problem=problem, presets=presets,
                   form={"start": start or (report.start.isoformat() if report else ""), "end": end or (report.end.isoformat() if report else ""),
                         "interval": interval, "compare": compare == "on", "account": account})
 
@@ -424,7 +430,7 @@ async def analytics_page(
     except (ValueError, LedgerStoreError, ValidationError) as exc:
         problem = _problem(exc)
     form = {"preset": preset, "months": months, "measure": measure, "group_by": group_by, "account": account, "text": text}
-    return render(request, "analytics.html", ledger=ledger, result=result, problem=problem, form=form, presets=analytics_presets())
+    return await render(request, "analytics.html", ledger=ledger, result=result, problem=problem, form=form, presets=analytics_presets())
 
 
 @protected.get("/ledgers/{ledger}/forecast")
@@ -452,7 +458,7 @@ async def forecast_page(request: Request, ledger: str, days: int = 90, spend: st
             "band": " ".join(f"{x(p[0]):.1f},{y(p[3]):.1f}" for p in points) + " " + " ".join(f"{x(p[0]):.1f},{y(p[1]):.1f}" for p in reversed(points)),
             "middle": " ".join(f"{x(p[0]):.1f},{y(p[2]):.1f}" for p in points), "top": f"{high:,.0f}", "bottom": f"{low:,.0f}",
         }
-    return render(request, "forecast.html", ledger=ledger, result=result, problem=problem, chart=chart,
+    return await render(request, "forecast.html", ledger=ledger, result=result, problem=problem, chart=chart,
                   form={"days": days, "spend": spend, "on": on, "buffer": buffer, "label": label})
 
 
@@ -465,13 +471,13 @@ async def debt_page(request: Request, ledger: str, budget: str = "", strategy: s
         plan = await request.app.state.view_service.debt_plan(ledger, asked)
     except (ValueError, LedgerStoreError) as exc:
         problem = _problem(exc)
-    return render(request, "debt.html", ledger=ledger, plan=plan, problem=problem, form={"budget": budget, "strategy": strategy})
+    return await render(request, "debt.html", ledger=ledger, plan=plan, problem=problem, form={"budget": budget, "strategy": strategy})
 
 
 @protected.get("/ledgers/{ledger}/investments")
 async def investments_page(request: Request, ledger: str):
     """What is held, at cost and at the latest recorded prices."""
-    return render(request, "investments.html", ledger=ledger, held=await request.app.state.view_service.holdings(ledger))
+    return await render(request, "investments.html", ledger=ledger, held=await request.app.state.view_service.holdings(ledger))
 
 
 @protected.get("/ledgers/{ledger}/tax")
@@ -499,7 +505,7 @@ async def tax_page(request: Request, ledger: str, year: str = ""):
     from beancount_mcp.models.tax import KIND_HELP
 
     held = await views.holdings(ledger)
-    return render(request, "tax.html", ledger=ledger, held=held, summary=summary, problem=problem, settings=settings, regime=regime, rows=rows, kinds=kinds, help=KIND_HELP, year=year)
+    return await render(request, "tax.html", ledger=ledger, held=held, summary=summary, problem=problem, settings=settings, regime=regime, rows=rows, kinds=kinds, help=KIND_HELP, year=year)
 
 
 @protected.post("/ledgers/{ledger}/tax/marks")
@@ -530,7 +536,7 @@ async def recurring_page(request: Request, ledger: str):
     ledgers, _, _ = _services(request)
     views = request.app.state.view_service
     accounts = sorted(a.name for a in await ledgers.list_accounts(ledger) if a.close_date is None)
-    return render(request, "recurring.html", ledger=ledger, accounts=accounts,
+    return await render(request, "recurring.html", ledger=ledger, accounts=accounts,
                   items=await views.recurring(ledger, 30, 60), suggestions=await views.recurring_suggestions(ledger))
 
 
@@ -578,7 +584,7 @@ async def imports_page(request: Request, ledger: str):
     service = request.app.state.import_service
     accounts = sorted(a.name for a in await ledgers.list_accounts(ledger)
                       if a.close_date is None and a.name.split(":")[0] in ("Assets", "Liabilities"))
-    return render(request, "imports.html", ledger=ledger, items=await service.summaries(ledger), accounts=accounts, formats=service.formats())
+    return await render(request, "imports.html", ledger=ledger, items=await service.summaries(ledger), accounts=accounts, formats=service.formats())
 
 
 @protected.post("/ledgers/{ledger}/imports")
@@ -603,7 +609,7 @@ async def import_page(request: Request, ledger: str, import_id: str):
         review = await request.app.state.reconciliation_service.review(ledger, import_id, False, 2000)
     except LedgerStoreError as exc:
         raise HTTPException(404, _problem(exc)) from None
-    return render(request, "import.html", ledger=ledger, review=review)
+    return await render(request, "import.html", ledger=ledger, review=review)
 
 
 @protected.post("/ledgers/{ledger}/imports/{import_id}/reconcile")
@@ -667,7 +673,7 @@ async def overview(request: Request, ledger: str, interval: str = "month"):
                       "held": held(balances.get(a.name, {}))} for a in rows],
         })
     chart = line_chart(position.points, ("assets", "liabilities", "net")) if position else {}
-    return render(request, "overview.html", ledger=ledger, interval=interval, position=position, problem=problem,
+    return await render(request, "overview.html", ledger=ledger, interval=interval, position=position, problem=problem,
                   chart=chart, roots=roots, due=due, scheduled=scheduled, watched=watched, findings=findings, latest=position.points[-1] if position and position.points else None)
 
 
@@ -682,7 +688,7 @@ async def history(request: Request, ledger: str):
     _, changes, _ = _services(request)
     resolved = [c for c in await changes.list(ledger, None) if c.status != ChangeStatus.PENDING]
     resolved.sort(key=lambda c: c.resolved_at or c.created_at, reverse=True)
-    return render(request, "history.html", ledger=ledger,
+    return await render(request, "history.html", ledger=ledger,
                   items=[{"change": c, "blocks": describe(c.operation)} for c in resolved[:50]])
 
 
@@ -693,7 +699,7 @@ async def accounts(request: Request, ledger: str):
     listed = [a for a in await ledgers.list_accounts(ledger) if a.close_date is None]
     view = await request.app.state.profile_service.get(ledger)
     rules = sorted(view.profile.preferences.items())
-    return render(request, "accounts.html", ledger=ledger, accounts=listed, errors=status.errors, rules=rules)
+    return await render(request, "accounts.html", ledger=ledger, accounts=listed, errors=status.errors, rules=rules)
 
 
 @protected.post("/ledgers/{ledger}/preferences")
@@ -720,10 +726,11 @@ async def account_page(request: Request, ledger: str, account: str):
         raise HTTPException(404, gettext_("no such account"))
     view = await profiles.get(ledger)
     open_names = sorted(a.name for a in await ledgers.list_accounts(ledger) if a.close_date is None)
-    return render(
+    return await render(
         request, "account.html", ledger=ledger, info=info,
         fields=[(name, gettext_(DETAIL_LABELS[name]), name in SENSITIVE_FIELDS) for name in DETAIL_FIELDS],
         profile=view.profile.accounts.get(account, AccountProfile()), profile_version=view.version,
+        details_sha256=_details_hash(info.details),
         warnings=[w for w in view.warnings if w.startswith(account)], pools=sorted(view.profile.pools),
         account_fields=PROFILE_ACCOUNT_FIELDS, open_names=open_names,
         aliases=list(view.profile.aliases[account].names) if account in view.profile.aliases else [],
@@ -749,6 +756,10 @@ async def save_details(request: Request, ledger: str, account: str, form: dict =
     info = next((a for a in await ledgers.list_accounts(ledger) if a.name == account), None)
     if info is None:
         raise HTTPException(404, gettext_("no such account"))
+    shown = form.get("details_sha256", "")
+    if shown and shown != _details_hash(info.details):
+        return back(path, gettext_(
+            "Another change saved these bank details meanwhile. Reload the page and try again."), "error")
     changed, cleared = {}, []
     for name in DETAIL_FIELDS:
         new, old = form.get(name, "").strip(), info.details.get(name, "")
@@ -772,6 +783,18 @@ def _text(form: dict, name: str) -> str | None:
     return form.get(name, "").strip() or None
 
 
+def _details_hash(details: dict[str, str]) -> str:
+    """The fingerprint the bank-details form was rendered from.
+
+    Fava's editor pins each save to the hash of the text it showed; a save whose
+    hash no longer matches is refused instead of overwriting the newer text. The
+    same rule applies here with the details as the edited unit: pinning the
+    ledger version instead would fail after any concurrent transaction.
+    """
+    canonical = json.dumps(sorted(details.items()), ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 @protected.post("/ledgers/{ledger}/accounts/{account}/profile")
 async def save_profile(request: Request, ledger: str, account: str, form: dict = Depends(checked_form)):
     _, _, profiles = _services(request)
@@ -783,7 +806,7 @@ async def save_profile(request: Request, ledger: str, account: str, form: dict =
                   ("description", "statement_day", "due_day", "pool", "maturity_date", "interest_rate", *PROFILE_ACCOUNT_FIELDS)}
         updated = AccountProfile(**values, recipes=existing.recipes)
         profile = view.profile.model_copy(update={"accounts": {**view.profile.accounts, account: updated}})
-        await profiles.put(ledger, profile, USER, form.get("profile_version") or None)
+        await profiles.put(ledger, profile, USER, form.get("profile_version") or view.version)
     except (ValidationError, LedgerStoreError) as exc:
         return back(path, _problem(exc), "error")
     return back(path, gettext_("Profile saved."))
@@ -794,7 +817,7 @@ async def pools_page(request: Request, ledger: str):
     _, _, profiles = _services(request)
     view = await profiles.get(ledger)
     rows = [(name, pool.limit.number, pool.limit.currency) for name, pool in sorted(view.profile.pools.items())]
-    return render(request, "pools.html", ledger=ledger, rows=rows + [("", "", "")], profile_version=view.version)
+    return await render(request, "pools.html", ledger=ledger, rows=rows + [("", "", "")], profile_version=view.version)
 
 
 @protected.post("/ledgers/{ledger}/pools")

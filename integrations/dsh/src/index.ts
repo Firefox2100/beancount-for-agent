@@ -69,28 +69,6 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
   // this, so a new conversation inherits it instead of starting over with "which ledger?".
   const LAST = 'last'
 
-  // Which tools each agent sees. A provider that knows when its state changes adds the tools for the agent then
-  // (DSH 0.3 removed the per-step `when` condition), so this runs on creation, on every change of the groups, and when
-  // the service's abilities may have changed.
-  const available = new AgentToolRegistry()
-  const registered = new Set<string>()
-  const grouped: GroupedTool[] = []
-  const offer = (agent: Agent): void => {
-    const state = stateOf(agent.session)
-    available.set(agent, grouped
-      .filter(({ group, definition, needs }) => registered.has(definition.name) && (group === 'core' || state.groups[group]) && (needs === undefined || finance.can(needs)))
-      .map(({ definition }) => definition.name))
-  }
-  const offerAll = (): void => { for (const agent of ctx.agents.list()) offer(agent) }
-  ctx.effect(() => ctx.tools.include(available), 'dsh-beancount: tools')
-  ctx.on('agent/created', ({ agent }) => { offer(agent) })
-  // The receipts ability is read from the service and may change while a conversation runs.
-  ctx.effect(() => {
-    const timer = setInterval(offerAll, 60_000)
-    timer.unref()
-    return () => clearInterval(timer)
-  }, 'dsh-beancount: abilities')
-
   const projection = await ctx.sessionProjections.register({
     key: 'beancount',
     stateVersion: 1,
@@ -119,6 +97,21 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     for (const agent of ctx.agents.list()) if (agent.session === session) offer(agent)
   }
 
+  // Which tools each agent sees. DSH 0.3 removed the step-time `when` condition: a provider adds the tools for an
+  // agent when it knows the agent's state changed — on creation, when the conversation's groups change, and when the
+  // service turns out to offer an ability it did not when the last answer was given.
+  const available = new AgentToolRegistry()
+  const registered = new Set<string>()
+  const grouped: GroupedTool[] = []
+  /** What one agent may call: registered tools, in a group it switched on, whose capability the service has. */
+  function offer(agent: Agent): void {
+    const state = stateOf(agent.session)
+    available.set(agent, grouped
+      .filter(({ group, definition, needs }) => registered.has(definition.name) && (group === 'core' || state.groups[group]) && (needs === undefined || finance.can(needs)))
+      .map(({ definition }) => definition.name))
+  }
+  const offerAll = (): void => { for (const agent of ctx.agents.list()) offer(agent) }
+
   /**
    * The newest image among the user's messages in this session, read back from the attachment store. Nothing the model
    * wrote is used: only what the user sent. DSH stores the normalized image, which is what the model saw.
@@ -139,9 +132,6 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     return { name: `attached.${extension}`, type: stored.ref.mediaType, bytes: stored.data }
   }
 
-  // What this deployment actually offers: a tool whose capability is missing is never registered, so the page must not
-  // list it either. The page reads this map from `/overview`.
-  const catalogue: Record<'core' | 'record' | 'analysis', string[]> = { core: [], record: [], analysis: [] }
   // Set once the profile's question service is there, so a write tool can carry the card in the same call.
   let askCard: CardAsk | undefined
   for (const { group, definition, needs } of financeTools({
@@ -151,7 +141,6 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
     stateOf: agent => stateOf(agent.session),
     update: (agent, change) => write(agent.session, change),
   })) {
-    if (needs === undefined || finance.can(needs)) catalogue[group].push(definition.name)
     grouped.push({ group, definition, ...(needs === undefined ? {} : { needs }) })
     ctx.effect(() => {
       registered.add(definition.name)
@@ -159,7 +148,33 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
       return () => { registered.delete(definition.name); remove() }
     }, `dsh-beancount: tool ${definition.name}`)
   }
+  // After the loop: `include` takes a live view of the registry, and the tools it shows are registered by then.
+  ctx.effect(() => ctx.tools.include(available), 'dsh-beancount: tools')
+
+  // What this deployment actually offers: a tool whose capability is missing is not offered, so the page must not list
+  // it either. The page reads this map from `/overview`, and it follows the registrations and the abilities.
+  const catalogue: Record<'core' | 'record' | 'analysis', string[]> = { core: [], record: [], analysis: [] }
+  const catalogueOf = (): void => {
+    for (const group of ['core', 'record', 'analysis'] as const) catalogue[group].length = 0
+    for (const { group, definition, needs } of grouped) {
+      if (registered.has(definition.name) && (needs === undefined || finance.can(needs))) catalogue[group].push(definition.name)
+    }
+  }
+  // Asked at load, when a new conversation starts and after a call to the service: those are the moments the answer
+  // can plausibly have changed, and with nothing else retrying it a service that was still starting would stay unknown.
+  const refresh = async (): Promise<void> => {
+    if (!await finance.probe()) return
+    offerAll()
+    catalogueOf()
+  }
+  catalogueOf()
   offerAll()
+  void refresh()
+  ctx.on('agent/created', ({ agent }) => { offer(agent); void refresh() })
+  ctx.on('tools/post-execute', async (exec, _result, next) => {
+    if (exec.name.startsWith('finance_')) void refresh()
+    return next()
+  })
 
   // The card rides DSH's own user-question service, which every dsh-base profile mounts. Without it the tool is not
   // registered at all, and the dock page stays the only way to approve.
@@ -170,12 +185,12 @@ export async function apply(ctx: Context, config: Accessors): Promise<void> {
       stateOf: agent => stateOf(agent.session),
       ask: askCard,
     })
-    if (!catalogue.core.includes(definition.name)) catalogue.core.push(definition.name)
     if (!grouped.some(item => item.definition.name === definition.name)) grouped.push({ group: 'core', definition })
     scoped.effect(() => {
       registered.add(definition.name)
       const remove = available.register(definition)
       offerAll()
+      catalogueOf()
       return () => { registered.delete(definition.name); remove(); offerAll() }
     }, 'dsh-beancount: review card')
   })

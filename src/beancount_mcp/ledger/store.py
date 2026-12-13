@@ -12,6 +12,7 @@ from beancount_mcp.ledger.errors import (
     LedgerNotFound,
     UnsupportedStructure,
 )
+from beancount_mcp.ledger.lock import LedgerLock
 from beancount_mcp.ledger.layout import MAIN_FILE, initial_files, structure_problems
 from beancount_mcp.models import LEDGER_ID_RE, CreateLedgerRequest, Layout
 
@@ -24,7 +25,7 @@ class LedgerStore:
         # (the default `data_dir` is the relative `data`), so a relative root would make every document look missing.
         self.data_dir = Path(data_dir).resolve()
         self.layout = layout
-        self._locks: dict[str, threading.RLock] = {}
+        self._locks: dict[str, LedgerLock] = {}
         self._locks_guard = threading.RLock()
 
     def list_ids(self) -> list[str]:
@@ -69,7 +70,12 @@ class LedgerStore:
         layout = sidecar.read_layout(root)
         if layout is None:
             layout = self._detect_layout(ledger_id, root)
-            sidecar.write_layout(root, layout)
+            # Remembering the layout is a convenience, not part of reading: a read-only data directory (a backup, a
+            # checkout) must still open, and two processes detecting at once must not fail each other.
+            try:
+                sidecar.write_layout(root, layout)
+            except OSError:
+                pass
         return Ledger(ledger_id, root, layout, self._lock_for(ledger_id))
 
     def _detect_layout(self, ledger_id: str, root: Path) -> Layout:
@@ -82,9 +88,9 @@ class LedgerStore:
             reasons.append(f"{candidate}: {'; '.join(problems)}")
         raise UnsupportedStructure(f"{ledger_id} matches no supported layout ({' | '.join(reasons)})")
 
-    def _lock_for(self, ledger_id: str) -> threading.RLock:
+    def _lock_for(self, ledger_id: str) -> LedgerLock:
         with self._locks_guard:
-            return self._locks.setdefault(ledger_id, threading.RLock())
+            return self._locks.setdefault(ledger_id, LedgerLock(self._root(ledger_id)))
 
     def _root(self, ledger_id: str) -> Path:
         if not LEDGER_ID_RE.match(ledger_id):

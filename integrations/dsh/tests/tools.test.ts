@@ -338,12 +338,13 @@ describe('the finance tools', () => {
     }
   })
 
-  it('learn from the service whether receipts can be read, and say no until it answers', async () => {
+  it('learn from the service whether receipts can be read, without asking on every question', async () => {
     service = await stubService({ 'GET /agent/capabilities': { body: { receipts: { text: false, images: true } } } })
     const finance = new Finance(() => ({ baseUrl: service?.url ?? '', tokenRef: 'T', approvalTokenRef: 'A', timeoutMs: 2000, guard: true, guardPaths: [] }), async () => 'tok')
     expect(finance.can('receipts')).toBe(false)
-    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(await finance.probe()).toBe(true)
     expect(finance.can('receipts')).toBe(true)
+    expect(await finance.probe()).toBe(false)
     expect(service?.requests).toHaveLength(1)
   })
 

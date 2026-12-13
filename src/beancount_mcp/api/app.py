@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -9,6 +11,7 @@ from beancount_mcp.config import Settings, load_settings
 from beancount_mcp.imports import default_importers
 from beancount_mcp.imports.registry import ImporterRegistry
 from beancount_mcp.ledger import errors
+from beancount_mcp.ledger.lock import LedgerBusy
 from beancount_mcp.ledger.store import LedgerStore
 from beancount_mcp.mcp_server import create_mcp
 from beancount_mcp.mcp_server.auth import oidc_provider
@@ -27,7 +30,7 @@ from beancount_mcp.services.profiles import ProfileService
 from beancount_mcp.services.reference_rates import ReferenceRateService
 from beancount_mcp.services.views import ViewService
 
-_STATUS_BY_ERROR: dict[type[errors.LedgerStoreError], int] = {
+_STATUS_BY_ERROR: dict[type[Exception], int] = {
     errors.InvalidLedgerId: 422,
     errors.LedgerNotFound: 404,
     errors.LedgerExists: 409,
@@ -46,7 +49,11 @@ _STATUS_BY_ERROR: dict[type[errors.LedgerStoreError], int] = {
     errors.ImportRefused: 422,
     errors.ReceiptRefused: 422,
     errors.UnsupportedProfile: 409,
+    # Another process holds the ledger: not the caller's fault, and retryable.
+    LedgerBusy: 503,
 }
+
+_log = logging.getLogger("beancount_mcp.api")
 
 
 def create_app(settings: Settings | None = None, registry: RecipeRegistry | None = None, importers: ImporterRegistry | None = None, ocr: OcrRegistry | None = None) -> FastAPI:
@@ -142,13 +149,20 @@ def create_app(settings: Settings | None = None, registry: RecipeRegistry | None
 
     @app.exception_handler(errors.LedgerStoreError)
     async def store_error(_: Request, exc: errors.LedgerStoreError) -> JSONResponse:
-        status = next((code for kind, code in _STATUS_BY_ERROR.items() if isinstance(exc, kind)), 422)
+        status = next((code for kind, code in _STATUS_BY_ERROR.items() if isinstance(exc, kind)), 500)
+        if status == 500:
+            # Nothing here knew what this error is: that is a defect or a disk problem, not a bad request.
+            _log.error("unhandled ledger error: %s", exc)
         return JSONResponse({"detail": str(exc), "code": exc.code, **exc.details}, status_code=status)
 
     @app.exception_handler(errors.ChangeRejected)
     async def change_rejected(_: Request, exc: errors.ChangeRejected) -> JSONResponse:
         detail = {"detail": str(exc), "code": exc.code, "errors": [error.model_dump() for error in exc.errors]}
         return JSONResponse(detail, status_code=422)
+
+    @app.exception_handler(LedgerBusy)
+    async def ledger_busy(_: Request, exc: LedgerBusy) -> JSONResponse:
+        return JSONResponse({"detail": str(exc), "code": "ledger_busy"}, status_code=503)
 
     token = settings.auth_token.get_secret_value() if settings.auth_token is not None else None
     install_ui(app, token)

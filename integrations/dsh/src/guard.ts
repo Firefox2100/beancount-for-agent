@@ -121,7 +121,8 @@ const expand = (value: string): string | undefined => {
 
 const spelled = (text: string): boolean =>
   text.startsWith('/')
-  || text.startsWith('\\')
+  // A single leading backslash is a rooted path on Windows, but `\.` is also how a regular expression escapes a dot.
+  || (text.startsWith('\\') && !text.startsWith('\\.'))
   || /^[A-Za-z]:/.test(text)
   || /^\.{1,2}[\\/]/.test(text)
 
@@ -188,6 +189,8 @@ const candidates = (field: string, split: boolean): Candidate[] => {
       continue
     }
     if (char === '"' || char === "'") {
+      // A quoted region starts a new word: `cat "2026.beancount"` names two arguments, not `cat2026.beancount`.
+      flush()
       quote = char
       quoted = true
       continue
@@ -219,7 +222,11 @@ const reaches = (field: string, split: boolean, roots: readonly string[]): boole
   if (SERVICE_ENV.test(field)) return true
   return candidates(field, split).some(candidate => {
     const name = basename(candidate.text)
-    const names = candidate.spelled || !candidate.quoted
+    // Quoting is the shell's, not a claim that the word is prose: `cat "2026.beancount"` opens the same file. A quoted
+    // word with an escape in it is how a search spells the extension (`\.beancount`), and that stays prose. A commit
+    // message is masked before this (`-m`), which is the one place prose really is prose.
+    const pattern = candidate.quoted && !candidate.spelled && candidate.text.includes('\\')
+    const names = !pattern
     if (LEDGER.test(candidate.text) || inSidecar(candidate.text)) return names
     // A credential file is refused wherever it is spelled as a path, and wherever the text still says where it lives.
     if (CREDENTIALS.test(name)) return names || nearStore(candidate.text)
@@ -233,16 +240,31 @@ interface Argument {
   split: boolean
 }
 
+/** Flags whose value is a message rather than a path: `git commit -m "… .beancount …"` is ordinary prose. */
+const MESSAGE_FLAGS = new Set(['-m', '--message', '-am'])
+
+/** The same command line with the value of each message flag taken out, so only arguments can name a file. */
+const withoutMessages = (command: string): string =>
+  command.replace(/(^|[\s;|&])(?:-am|--message|-m)(?:\s+|=)("[^"]*"|'[^']*'|[^\s;|&]+)/g, '$1 ')
+
 const collected = (value: unknown, under: string | undefined, found: Argument[]): void => {
   if (typeof value === 'string') {
-    if (under === undefined || !PROSE.has(under)) found.push({ text: value, split: true })
+    if (under === undefined || !PROSE.has(under)) found.push({ text: withoutMessages(value), split: true })
     return
   }
   if (Array.isArray(value)) {
     // Each element is already one argument: an element is a message with spaces in it, not a command line to split.
+    let message = false
     for (const item of value) {
       if (typeof item === 'string') {
-        if (under === undefined || !PROSE.has(under)) found.push({ text: item, split: false })
+        // The word after `-m` or `--message` is the message itself: a commit or a note may name the files it is about.
+        if (message) {
+          message = false
+        } else if (MESSAGE_FLAGS.has(item)) {
+          message = true
+        } else if (!item.startsWith('--message=')) {
+          if (under === undefined || !PROSE.has(under)) found.push({ text: item, split: false })
+        }
       } else collected(item, under, found)
     }
     return

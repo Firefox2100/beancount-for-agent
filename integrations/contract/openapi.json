@@ -5820,6 +5820,18 @@
             "title": "Phase",
             "type": "string"
           },
+          "profile_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The profile's version an approval started from: a profile item changes no ledger file, so it needs its own witness.",
+            "title": "Profile Version"
+          },
           "provenance": {
             "anyOf": [
               {
@@ -6703,6 +6715,18 @@
             ],
             "title": "Phase",
             "type": "string"
+          },
+          "profile_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The profile's version an approval started from: a profile item changes no ledger file, so it needs its own witness.",
+            "title": "Profile Version"
           },
           "provenance": {
             "anyOf": [

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 
 from beancount_mcp.ledger.engine import Ledger
 from beancount_mcp.ledger import profile_items
@@ -14,6 +15,17 @@ from beancount_mcp.models.recurring import Recurring
 from beancount_mcp.models.declarative import RecipeDefinition
 from beancount_mcp.recipes import declarative
 from beancount_mcp.recipes.registry import RecipeRegistry
+
+# "The version the profile was loaded at"; distinct from None, which a caller uses to mean "do not check".
+_LOADED = object()
+
+
+def _replaced[T](items: dict[str, T], key: str, value: T | None) -> dict[str, T]:
+    """`items` without `key`, plus `value` when one was given: one item set or removed, the rest untouched."""
+    rest = {name: item for name, item in items.items() if name != key}
+    if value is not None:
+        rest[key] = value
+    return rest
 
 
 class ProfileService:
@@ -35,34 +47,23 @@ class ProfileService:
         """Add, replace or (with `None`) remove one recurring item. For users only, like the rest of the profile."""
         if caller.actor == "agent":
             raise ApprovalRequired("recurring items are set by the user")
-
-        def run() -> ProfileView:
-            ledger = self._store.open(ledger_id)
-            store = ProfileStore(ledger.root)
-            profile, version = store.load()
-            recurring = {k: v for k, v in profile.recurring.items() if k != rid}
-            if item is not None:
-                recurring[rid] = item
-            store.save(profile.model_copy(update={"recurring": recurring}), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(
+            self._change,
+            ledger_id,
+            lambda profile: profile.model_copy(
+                update={"recurring": _replaced(profile.recurring, rid, item)}
+            ),
+        )
 
     async def set_budget(self, ledger_id: str, bid: str, budget: Budget | None, caller: Caller) -> ProfileView:
         """Add, replace or (with `None`) remove one budget. For users only, like the rest of the profile."""
         if caller.actor == "agent":
             raise ApprovalRequired("budgets are set by the user")
-
-        def run() -> ProfileView:
-            store = ProfileStore(self._store.open(ledger_id).root)
-            profile, version = store.load()
-            budgets = {k: v for k, v in profile.budgets.items() if k != bid}
-            if budget is not None:
-                budgets[bid] = budget
-            store.save(profile.model_copy(update={"budgets": budgets}), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(
+            self._change,
+            ledger_id,
+            lambda profile: profile.model_copy(update={"budgets": _replaced(profile.budgets, bid, budget)}),
+        )
 
     async def set_item(self, ledger_id: str, item: str, item_id: str, value: dict | None, caller: Caller) -> ProfileView:
         """Add, replace or (with `None`) remove one profile item, validated exactly as an approved proposal would be. Users only."""
@@ -72,44 +73,28 @@ class ProfileService:
             parsed = profile_items.parse(item, item_id, value)
         except ValueError as error:
             raise RecipeError(str(error)) from None
-
-        def run() -> ProfileView:
-            store = ProfileStore(self._store.open(ledger_id).root)
-            profile, version = store.load()
-            store.save(profile_items.apply(profile, item, item_id, parsed), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(
+            self._change,
+            ledger_id,
+            lambda profile: profile_items.apply(profile, item, item_id, parsed),
+        )
 
     async def set_tax_mark(self, ledger_id: str, account: str, mark: TaxMark | None, caller: Caller) -> ProfileView:
         """Mark an account for the tax summary, or (with `None`) clear it. An agent proposes this through the setup flow instead."""
         if caller.actor == "agent":
             raise ApprovalRequired("tax marks are set by the user")
-
-        def run() -> ProfileView:
-            store = ProfileStore(self._store.open(ledger_id).root)
-            profile, version = store.load()
-            marks = {k: v for k, v in profile.tax_marks.items() if k != account}
-            if mark is not None:
-                marks[account] = mark
-            store.save(profile.model_copy(update={"tax_marks": marks}), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(
+            self._change,
+            ledger_id,
+            lambda profile: profile.model_copy(update={"tax_marks": _replaced(profile.tax_marks, account, mark)}),
+        )
 
     async def set_tax_regime(self, ledger_id: str, regime: str, caller: Caller) -> ProfileView:
         """Choose which tax rules the summary follows. For users only."""
         if caller.actor == "agent":
             raise ApprovalRequired("the tax regime is chosen by the user")
         tax.regime(regime)
-
-        def run() -> ProfileView:
-            store = ProfileStore(self._store.open(ledger_id).root)
-            profile, version = store.load()
-            store.save(profile.model_copy(update={"tax_regime": regime}), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(self._change, ledger_id, lambda profile: profile.model_copy(update={"tax_regime": regime}))
 
     async def set_recipe(self, ledger_id: str, rid: str, definition: RecipeDefinition | None, caller: Caller) -> ProfileView:
         """Add, replace or (with `None`) remove one recipe defined as data. For users only: it changes what agents can do."""
@@ -119,34 +104,34 @@ class ProfileService:
             found = declarative.problems(definition, {r.id for r in self._registry.all()}, rid)
             if found:
                 raise RecipeError(f"recipe {rid} cannot be saved: " + "; ".join(found))
-
-        def run() -> ProfileView:
-            store = ProfileStore(self._store.open(ledger_id).root)
-            profile, version = store.load()
-            store.save(profile_items.apply(profile, "recipe", rid, definition), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(self._change, ledger_id, lambda profile: profile_items.apply(profile, "recipe", rid, definition))
 
     async def set_goal(self, ledger_id: str, gid: str, goal: Goal | None, caller: Caller) -> ProfileView:
         """Add, replace or (with `None`) remove one goal. For users only, like the rest of the profile."""
         if caller.actor == "agent":
             raise ApprovalRequired("goals are set by the user")
-
-        def run() -> ProfileView:
-            store = ProfileStore(self._store.open(ledger_id).root)
-            profile, version = store.load()
-            goals = {k: v for k, v in profile.goals.items() if k != gid}
-            if goal is not None:
-                goals[gid] = goal
-            store.save(profile.model_copy(update={"goals": goals}), version)
-            return self._view(ledger_id)
-
-        return await asyncio.to_thread(run)
+        return await asyncio.to_thread(
+            self._change,
+            ledger_id,
+            lambda profile: profile.model_copy(update={"goals": _replaced(profile.goals, gid, goal)}),
+        )
 
     def _put(self, ledger_id: str, profile: Profile, expected_version: str | None) -> ProfileView:
+        return self._change(ledger_id, lambda _: profile, expected_version)
+
+    def _change(
+        self, ledger_id: str, change: Callable[[Profile], Profile], expected_version: str | None | object = _LOADED
+    ) -> ProfileView:
+        """Load, change and save the profile while holding the ledger's lock.
+
+        A profile write races the same way a ledger write does: the change service saves profiles under this lock when
+        it approves a proposal, so a plain save from a form would overwrite that approval.
+        """
         ledger = self._store.open(ledger_id)
-        ProfileStore(ledger.root).save(profile, expected_version)
+        with ledger.lock:
+            store = ProfileStore(ledger.root)
+            profile, version = store.load()
+            store.save(change(profile), version if expected_version is _LOADED else expected_version)
         return self._view(ledger_id)
 
     def _view(self, ledger_id: str) -> ProfileView:

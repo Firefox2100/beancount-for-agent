@@ -115,9 +115,13 @@ class ChangeService:
         ledger = self._store.open(ledger_id)
         store = PendingStore(ledger.root)
         with ledger.lock:
-            for change in store.list(ChangeStatus.PENDING):
-                self._recovered(ledger, change)
-            return store.list(status)
+            # One scan: settling interrupted approvals may change a pending change's status, so the list is filtered
+            # after recovery rather than re-read.
+            changes = store.list(None)
+            for change in changes:
+                if change.status is ChangeStatus.PENDING:
+                    self._recovered(ledger, change)
+            return [change for change in changes if status is None or change.status is status]
 
     def _recovered(self, ledger: Ledger, change: PendingChange) -> PendingChange:
         """Settle a change whose approval was interrupted between writing the ledger and recording the decision."""
@@ -125,15 +129,31 @@ class ChangeService:
             return change
         store = PendingStore(ledger.root)
         current = ledger.version()
-        if change.before_version is not None and current != change.before_version:
-            # The ledger moved while the approval was being written. The write either landed or somebody else edited the
-            # ledger; applying it again could post the entry twice, so it is settled as approved and the note says so.
-            change.status = ChangeStatus.APPROVED
-            change.resolved_at = _now()
-            change.resolution_note = "recovered after an interrupted approval: the ledger changed while it was being written, so check it"
-            change.result_version = current
+        # The commit journals what it was about to write, so this can tell "landed" from "did not land" by content
+        # rather than by a version that somebody else's edit would also move.
+        settled = ledger.settle_journal()
+        landed = settled == "done"
+        partial = settled == "partial"
+        if settled is None and change.before_version is not None:
+            # No journal at all: the write either finished (and cleared it) or predates the journal. Fall back to the
+            # version, which is all this case ever had.
+            landed = current != change.before_version
+        elif settled is None and isinstance(change.operation, SetProfileItem):
+            profile, version = ProfileStore(ledger.root).load()
+            landed = change.profile_version is not None and version != change.profile_version
         change.phase = "proposed"
         change.before_version = None
+        change.profile_version = None
+        if partial:
+            change.status = ChangeStatus.APPROVED
+            change.resolved_at = _now()
+            change.resolution_note = "recovered after an interrupted approval: the ledger was only partly written, so check the entry files"
+            change.result_version = current
+        elif landed:
+            change.status = ChangeStatus.APPROVED
+            change.resolved_at = _now()
+            change.resolution_note = "recovered after an interrupted approval: the change had been written"
+            change.result_version = current
         store.save(change)
         return change
 
@@ -234,6 +254,8 @@ class ChangeService:
             # than applied a second time.
             change.phase = "applying"
             change.before_version = ledger.version()
+            if isinstance(change.operation, SetProfileItem):
+                change.profile_version = ProfileStore(ledger.root).load()[1]
             store.save(change)
             try:
                 if isinstance(change.operation, SetProfileItem):
@@ -249,6 +271,7 @@ class ChangeService:
                 # apply() validates on a staged copy, so a refusal wrote nothing.
                 change.phase = "proposed"
                 change.before_version = None
+                change.profile_version = None
                 store.save(change)
                 raise
             change.status = ChangeStatus.APPROVED
@@ -257,6 +280,7 @@ class ChangeService:
             change.result_version = applied.version
             change.phase = "proposed"
             change.before_version = None
+            change.profile_version = None
             store.save(change)
             return change
 
@@ -316,4 +340,3 @@ def _require_pending(change: PendingChange) -> PendingChange:
 def _fingerprint(ledger: Ledger, operation: Operation) -> str | None:
     target = _target_id(operation)
     return None if target is None else ledger.fingerprint(target)
-
